@@ -418,6 +418,8 @@ static void close_one(SxMenu *m)
         m->win->on_destroy = NULL;
         m->win->on_outside = NULL;
         m->win->data = NULL;
+        if (m->win->grab && m->parent && m->parent->win)    /* pressed here, the mouse is back over the parent: */
+            m->parent->win->grab = m->parent->view;         /* letting go chooses there */
         if (m->view)
             m->view->data = NULL;
         m->view = NULL;
@@ -557,6 +559,21 @@ static void view_motion(SxWidget *wd, int x, int y)
     sx_window_redraw(m->win);
 }
 
+/* the same with a button held down: letting go chooses the item under the mouse, so the colour goes along.
+ * Outside nothing is chosen, nothing is coloured */
+static void view_drag(SxWidget *wd, int x, int y)
+{
+    SxMenu *m = wd->data;
+    if (!m)
+        return;
+    if (x >= 0 && y >= 0 && x < wd->w && y < wd->h) {
+        view_motion(wd, x, y);
+    } else if (m->hot >= 0) {
+        m->hot = -1;
+        sx_window_redraw(m->win);
+    }
+}
+
 static void view_release(SxWidget *wd, int x, int y, int inside)
 {
     (void) x;
@@ -683,7 +700,7 @@ static int view_scroll(SxWidget *wd, int x, int y, int dir)
     return 1;
 }
 
-static const SxClass VIEW = { .name = "menu", .motion = view_motion, .press = view_press,
+static const SxClass VIEW = { .name = "menu", .motion = view_motion, .drag = view_drag, .press = view_press,
                               .release = view_release, .key = view_key, .scroll = view_scroll };
 
 static void on_outside(SxWindow *w, void *data)

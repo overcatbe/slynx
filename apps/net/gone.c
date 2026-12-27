@@ -160,7 +160,7 @@ int gone_end(void)
         for (int i = 0; i < N_SEEN; i++)
             known |= !strcmp(HERE[k], SEEN[i].ip);
         if (!known && N_SEEN < MAX_SEEN) {
-            snprintf(SEEN[N_SEEN].ip, sizeof SEEN[0].ip, "%s", HERE[k]);
+            snprintf(SEEN[N_SEEN].ip, sizeof SEEN[0].ip, "%.45s", HERE[k]);
             SEEN[N_SEEN++].since = 0;
         }
     }

@@ -1845,7 +1845,12 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     case XK_f: case XK_F: toggle_style(1); return 1;
     case XK_o: case XK_O: toggle_style(0); return 1;
     case XK_g: case XK_G: SNAP = (SNAP + 1) % 3; say(NULL); return 1;
-    case XK_Escape: select_all(0); say(NULL); sx_widget_redraw(CANVAS); return 1;
+    case XK_Escape:
+        if (!count_selected() && sx_window_is_full(w)) {
+            sx_window_full(w, 0);
+            return 1;
+        }
+        select_all(0); say(NULL); sx_widget_redraw(CANVAS); return 1;
     }
     return 0;
 }

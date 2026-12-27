@@ -18,7 +18,7 @@ set: Action 1 to 5 | commands with a button, run in a terminal | none
 
 == WireGuard
 
-[Server, WireGuard > page:server/wireguard] switches tunnels Up & Down, Details shows wg show. Find tunnels reads the names from /etc/wireguard, which only root can read. Create new generates the keys, writes the configuration, shows the public key for the other side.
+[Server, WireGuard > page:server/wireguard] switches tunnels Up & Down, Details shows wg show. Find tunnels reads the names from /etc/wireguard, which only root can read. Create new generates the keys, writes the configuration, shows the public key for the other side. Example with every field: [AIchatSX, WireGuard for the phone > doc:aichatsx].
 
 == Remote machines
 

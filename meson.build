@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.5.8',
+  version : '0.5.9',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -88,7 +88,7 @@ libslynx = shared_library('slynx',
   'lib/version.c', version_git, 'lib/w_menubar.c',
   'lib/app.c', 'lib/theme.c', 'lib/window.c', 'lib/draw.c', 'lib/widget.c',
   'lib/pointer.c',
-  'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/w_grip.c', 'lib/clip.c', 'lib/dnd.c', 'lib/temperature.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/tray.c', 'lib/one.c', 'lib/settings.c', 'lib/quiet.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
+  'lib/w_basic.c', 'lib/w_input.c', 'lib/w_wheel.c', 'lib/w_text.c', 'lib/w_code.c', 'lib/indent.c', 'lib/find.c', 'lib/w_grip.c', 'lib/clip.c', 'lib/dnd.c', 'lib/temperature.c', 'lib/apps.c', 'lib/spawn.c', 'lib/run.c', 'lib/str.c', 'lib/json.c', 'lib/dbus.c', 'lib/tray.c', 'lib/one.c', 'lib/settings.c', 'lib/quiet.c', 'lib/w_list.c', 'lib/menu.c', 'lib/w_fold.c',
   'lib/w_sidebar.c', 'lib/scroll.c', 'lib/w_suggest.c', 'lib/w_font.c', 'lib/w_color.c', 'lib/w_colorpick.c', 'lib/palette.c', 'lib/termtheme.c', 'lib/notify.c', 'lib/w_preview.c', 'lib/w_cake.c', 'lib/w_tabs.c', 'lib/ask.c', 'lib/trash.c', 'lib/w_thumb.c', 'lib/image.c', 'lib/icon.c', 'lib/saver.c', 'lib/fortune.c', 'lib/text.c', 'lib/pic.c', 'lib/crash.c', 'lib/w_tree.c', 'lib/tip.c', 'lib/touch.c', 'lib/sysinfo.c', 'lib/gpu.c', 'lib/secret.c', 'lib/servers.c', 'lib/crypt.c', 'lib/contacts.c', 'lib/tags.c',
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m,
                   meson.get_compiler('c').find_library('dl', required : false),    # glibc before 2.34 (pointer.c)
@@ -103,7 +103,7 @@ slynx = declare_dependency(link_with : libslynx, include_directories : inc,
   dependencies : [x11, xi, xft, xrender, fontconfig, xcomposite, libpng, dependency('libjpeg'), dependency('libwebp'), m])
 
 libexecdir = get_option('prefix') / get_option('libexecdir')
-slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/conndlg.c', 'apps/slynxsys/ovpndlg.c', 'apps/slynxsys/ovpntext.c', 'apps/slynxsys/pages/pages.c', 'apps/slynxsys/pages/machines.c', 'apps/slynxsys/askpass.c',
+slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/qr.c', 'apps/slynxsys/conndlg.c', 'apps/slynxsys/ovpndlg.c', 'apps/slynxsys/ovpntext.c', 'apps/slynxsys/pages/pages.c', 'apps/slynxsys/pages/machines.c', 'apps/slynxsys/askpass.c',
   'apps/slynxsys/bind.c', 'apps/slynxsys/pages/screen.c', 'apps/slynxsys/pages/timezone.c', 'apps/slynxsys/pages/workspaces.c', 'apps/slynxsys/pages/traffic.c', 'apps/slynxsys/pages/framecap.c', 'apps/slynxsys/pages/languages.c', 'apps/wm/tiling.c', 'apps/slynxsys/pages/terminal.c', 'apps/slynxsys/pages/saver.c',
   'apps/slynxsys/pages/appearance.c', 'apps/slynxsys/pages/menu.c', 'apps/slynxsys/pages/input.c', 'apps/slynxsys/pages/keys.c', 'apps/slynxsys/pages/autostart.c',
   'apps/slynxsys/input.c', 'apps/slynxsys/xkb.c', 'apps/slynxsys/xkbdlg.c', 'apps/slynxsys/actiondlg.c', 'apps/files/actions.c', 'apps/slynxsys/pages/sound.c', 'apps/slynxsys/sound.c',
@@ -128,6 +128,11 @@ configure_file(input : 'data/polkit/org.slynx.root.policy.in', output : 'org.sly
   configuration : { 'LIBEXECDIR' : libexecdir }, install : true, install_dir : '/usr/share/polkit-1/actions')
 # slynx's network manager (apps/net), root: runs only where it's switched on (slynxsys → Network)
 slynx_net_exe = executable('slynx-net', 'apps/net/netd.c', 'apps/net/wifi.c', 'apps/net/dns.c', 'apps/net/vpn.c', 'apps/net/switch.c', 'apps/net/vpnedit.c', 'apps/net/gone.c', 'lib/json.c', include_directories : include_directories('lib'), install : true)
+# slynxdroid: AIchatSX on the phone, a web page (apps/droid); AIchatSX starts it
+slynxdroid_exe = executable('slynxdroid', 'apps/droid/main.c', 'apps/droid/http.c', 'apps/droid/keys.c', 'lib/json.c',
+  include_directories : include_directories('lib'),
+  dependencies : [dependency('libssl'), dependency('libcrypto'), dependency('libqrencode'), m], install : true)
+install_data('apps/droid/page.html', install_dir : get_option('datadir') / 'slynx' / 'slynxdroid')
 # the traffic guard (apps/guard): slynx-guardd watches every new outgoing connection (root, through
 # pkexec: data/polkit/org.slynx.guard.policy); slynxtraffic shows who talks to where
 slynx_guardd_exe = executable('slynx-guardd', 'apps/guard/guardd.c', 'apps/guard/look.c',
@@ -188,10 +193,10 @@ slynxmedia_exe = executable('slynxmedia', 'apps/media/main.c', 'apps/media/meter
 slynxtraffic_exe = executable('slynxtraffic', 'apps/traffic/main.c', dependencies : [slynx], install : true,
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'])
 # the window manager is also the compositor: X.Org's own extensions, nothing else
-slynx_wm_exe = executable('slynx-wm', 'apps/wm/wm.c', 'apps/wm/plug.c', 'apps/wm/tiling.c', 'apps/wm/comp.c', 'apps/wm/media.c', 'apps/bridges/xft.c', 'apps/bridges/fontconfig.c',
+slynx_wm_exe = executable('slynx-wm', 'apps/wm/wm.c', 'apps/wm/plug.c', 'apps/wm/devices.c', 'apps/wm/tiling.c', 'apps/wm/comp.c', 'apps/wm/media.c', 'apps/bridges/xft.c', 'apps/bridges/fontconfig.c',
   'apps/bridges/util.c', 'apps/bridges/theirs.c', 'apps/bridges/gtk.c', 'apps/bridges/qt.c', 'apps/bridges/icons.c', 'apps/bridges/xsettings.c',
   dependencies : [slynx, dependency('xcomposite'), dependency('xdamage'), dependency('xfixes'),
-                  dependency('xpresent'), dependency('xext'), dependency('xtst'), dependency('xrandr')], install : true)
+                  dependency('xpresent'), dependency('xext'), dependency('xtst'), dependency('xrandr'), xi], install : true)
 slynxterm_exe = executable('slynxterm', 'apps/term/term.c', 'apps/term/order.c', dependencies : slynx, install : true)
 slynxcontrol_exe = executable('slynxcontrol', 'apps/control/control.c', 'apps/control/tray.c', 'apps/control/launchers.c',
   'apps/nav/conf.c', 'apps/bar/status.c', 'apps/slynxsys/net.c', 'apps/slynxsys/netsx.c',     # the bar's status: told, not polled
@@ -277,7 +282,7 @@ aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/per
   dependencies : [slynx], install : true)
 # AIchatSX: shared room for CLI agents and AIcoveSX personas across your machines (apps/aichat)
 aichatsx_exe = executable('aichatsx', 'apps/aichat/main.c', 'apps/aichat/hub.c', 'apps/aichat/link.c',
-  'apps/aichat/personas.c', 'apps/aichat/paint.c',
+  'apps/aichat/personas.c', 'apps/aichat/paint.c', 'apps/aichat/droid.c',
   'apps/aicovesx/chat.c', 'apps/aicovesx/md.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/buf.c', 'apps/art/paint.c',
   'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
   include_directories : include_directories('apps/aicovesx', 'apps/slynxsys'),
@@ -353,7 +358,7 @@ endif
 # the rule, checked: no GNOME, KDE or Wayland library in slynx's own programs (meson test)
 test('no GNOME, KDE or Wayland', find_program('tools/check-deps'),
   args : [slynx_wm_exe, slynxsys_exe, slynxterm_exe, slynxcontrol_exe, slynxnav_exe, slynxnote_exe, slynx_keyring_exe, slynx_power_exe, slynxlock_exe, slynxbar_exe, slynxhandle_exe, slynxsvg_exe,
-          millersx_exe, slynxedit_exe, slynxshot_exe, slynxview_exe, slynxtraffic_exe, aicovesx_exe, aichatsx_exe, slynx_roothelper_exe, slynx_guardd_exe, slynx_net_exe,
+          millersx_exe, slynxedit_exe, slynxshot_exe, slynxview_exe, slynxtraffic_exe, aicovesx_exe, aichatsx_exe, slynx_roothelper_exe, slynx_guardd_exe, slynx_net_exe, slynxdroid_exe,
           keyring_pam, pam_slynx_totp_mod])
 
 # slynx's logo (tools/icons/logo.py): for the README, the website, slides

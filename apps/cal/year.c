@@ -1475,7 +1475,7 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     case XK_Home: pick(cal_today()); return 1;
     case XK_Return: case XK_KP_Enter: case XK_Insert: add_date(Y.pick); return 1;
     case XK_Delete: if (Y.n_hits) on_delete(NULL, NULL); return 1;
-    case XK_Escape: sx_window_close(Y.win); return 1;
+    case XK_Escape: return sx_esc_closes(Y.win, ks, 0, NULL);
     default: return 0;
     }
 }

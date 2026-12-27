@@ -37,7 +37,8 @@ key: Super+↓ | restore, then minimise
 key: Super+←, Super+→ | left, right half
 key: Super+PgDn, Super+PgUp | next, previous window in a zone
 key: Alt+F10 | maximise, restore
-key: Alt+F11 | full screen
+key: Alt+F11 | full screen, for any window
+key: F11 | full screen, in slynx's own programs; Esc leaves it, except in slynxterm
 key: Alt+F7, Alt+F8 | move, resize with the arrow keys; Shift: one pixel, Enter: done, Esc: cancel
 
 Fixed:
@@ -53,13 +54,17 @@ key: Media keys | volume, mute, microphone, touchpad, brightness
 
 Screens arranged anew (another one left of or above the main one): every window moves with its own screen, stays where it was on it.
 
+== Keyboard, mouse, touchpad
+
+One plugged in later, or back after sleep, gets the layout and repeat rate in use, and the speed and touchpad settings from [Input > page:system/input]. The devices already there are not changed.
+
 == Window menu
 
 Minimise, Maximise, Fullscreen, Move, Resize, To workspace, Always on top, On every workspace, Add to a bar…, Change icon…, Close.
 
 == Workspaces, tiling
 
-One to eight workspaces. A workspace is free or has a template of zones: Halves, Top and bottom, Thirds, 2×2. The lines between the zones are dragged in the picture. A program can be set for each zone, for a terminal a folder too. It starts in its zone at login.
+One to eight workspaces. A workspace is free or has a template of zones: Halves, Top and bottom, Thirds, 2×2, 2/1 (2 left, 1 right), 1/2 (1 left, 2 right). The zones count from left to right, then down; in the last two shapes column by column. The lines between the zones are dragged in the picture. A program can be set for each zone, for a terminal a folder too. It starts in its zone at login.
 
 On a workspace with a template:
 
@@ -83,7 +88,8 @@ A window in full screen is drawn without the compositor: less latency, the frame
 set: How many | 1 to 8 workspaces | 1
 set: Alt+Tab: windows of all workspaces | on, off | off
 set: Scroll on the desktop changes workspace | on, off | off
-set: Template for, Shape | Free, Halves, Top and bottom, Thirds, 2×2 | Free
+set: Dragging a window to the screen edge changes workspace | hold the window at the left or right edge for half a second; Esc takes it back | off
+set: Template for, Shape | Free, Halves, Top and bottom, Thirds, 2×2, 2/1, 1/2 | Free
 set: Gap | 0 to 24 pt between zones | 0
 
 Under [Appearance, Screen > page:desktop/appearance/Screen]:

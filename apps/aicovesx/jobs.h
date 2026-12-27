@@ -19,6 +19,7 @@ typedef struct {
     int year, month, day;           /* once */
     int paused;
     int tools;                      /* TOOL_* (history.h): what it may use */
+    int post;                       /* its result goes into AIchatSX too */
     char model[128];                /* the model it starts when none runs ("" the persona's) */
     char *task;                     /* what to do, in words (malloc'd, never NULL) */
     char *other;                    /* head lines it doesn't know, kept (never NULL) */

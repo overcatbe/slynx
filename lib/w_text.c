@@ -1157,7 +1157,13 @@ static void destroy(SxWidget *w)
     }
 }
 
-static const SxClass TEXT = { .name = "text", .paint = paint, .size = size, .press = press, .key = key,
+static int types(SxWidget *w)
+{
+    (void) w;
+    return 1;
+}
+
+static const SxClass TEXT = { .name = "text", .types = types, .paint = paint, .size = size, .press = press, .key = key,
                               .drag = drag, .release = release, .motion = motion,
                               .destroy = destroy, .scroll = scroll, .swipe = 1 };
 

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
 /* Tiling templates: a workspace may have one (slynxsys → Appearance → Screen).
- * Four shapes, their dividers where you put them, a program per zone.
+ * Six shapes, their dividers where you put them, a program per zone.
  * Only the reading and the arithmetic live here; slynx-wm (wm.c) puts the windows. */
 #ifndef SLYNX_TILING_H
 #define SLYNX_TILING_H
@@ -11,11 +11,11 @@
 #define TILE_MAX_DESKS 8
 #define TILE_MAX_ZONES 4
 
-enum { TILE_NONE, TILE_HALVES, TILE_VHALVES, TILE_THIRDS, TILE_QUAD };
+enum { TILE_NONE, TILE_HALVES, TILE_VHALVES, TILE_THIRDS, TILE_QUAD, TILE_LEFT2, TILE_RIGHT2, TILE_KINDS };
 
 typedef struct {
     int kind;                           /* TILE_NONE: a free workspace (chaos) */
-    double a, b;                        /* the dividers, 0 … 1 (thirds: both; 2×2: a across, b down) */
+    double a, b;                        /* the dividers, 0 … 1 (thirds: both; 2×2, left2, right2: a across, b down) */
     int gap_pt, gap;                    /* between the zones and round them (0 none): as set, and in pixels here */
     char app[TILE_MAX_ZONES][128];      /* each zone's program (desktop file id), "" none */
     char dir[TILE_MAX_ZONES][256];      /* its folder (terminals), "" none */

@@ -5,7 +5,9 @@
  *
  *   layout = menu, app:chromium.desktop, drawer:Editors[slynxedit.desktop;geany.desktop], windows | tray, clock
  *
- * The left side (top, standing) before "|", the right side (bottom) after it. "windows" is on one bar
+ * The left side (top, standing) before "|", the right side (bottom) after it. Two places are fixed: the menu
+ * is first and the windows are last on the left side (they take the room left over: what comes after them
+ * is on the far end). An older line with another order is read in this one. "windows" is on one bar
  * only (slynxsys sees to it). No layout line yet: one made from the older switches (menu, launchers,
  * windows … = yes/no) and slynxcontrol's launchers, so a bar looks as it did. */
 #ifndef SLYNX_BAR_LAYOUT_H
@@ -13,9 +15,9 @@
 #include <stddef.h>
 
 enum { L_MENU, L_APP, L_DRAWER, L_WINDOWS, L_TRAY, L_DESKS, L_NET, L_SND, L_CLIP, L_CLOCK, L_BAT, L_KBD, L_MUSIC, L_OSK,
-       L_BT, L_LOCKS, L_TEMP, L_QUIET, L_KINDS };   /* L_KBD: the layout in use; L_OSK: slynxkbd, the on-screen keyboard;
+       L_BT, L_LOCKS, L_TEMP, L_QUIET, L_SEP, L_KINDS };   /* L_KBD: the layout in use; L_OSK: slynxkbd, the on-screen keyboard;
                                   * L_LOCKS: Caps Lock and Num Lock, for keyboards without lights;
-                                  * L_TEMP: the screens' colour temperature; L_QUIET: do not disturb */
+                                  * L_TEMP: the screens' colour temperature; L_QUIET: do not disturb; L_SEP: a line between two, as many as you like */
 
 #define LAYOUT_MAX 64           /* entries on one bar */
 #define DRAWER_MAX 12           /* programs in one drawer */
@@ -30,6 +32,8 @@ typedef struct {
 
 /* bar n's layout (prog: "bar", "bar2" …) into out; how many */
 int layout_read(const char *prog, int n, LayoutEnt *out, int max);
+/* the menu first, the windows last on the left side; 1: something moved */
+int layout_order(LayoutEnt *e, int count);
 /* into the bar's settings (not saved: sx_settings_save does that) */
 void layout_put(const char *prog, const LayoutEnt *e, int count);
 const char *layout_word(int kind);          /* "menu", "windows" … ("app", "drawer" for those) */

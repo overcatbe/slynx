@@ -36,6 +36,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <ftw.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -144,36 +145,42 @@ static void size_text(long long b, char *out, size_t n)
         snprintf(out, n, "%lld KB", (b + 1023) / 1024);
 }
 
-/* a job's text with "paused: yes" (the line changed, or added at the top) */
+/* a head line's key is this one, as jobs.c reads them: any case, spaces around it */
+static int key_is(const char *l, size_t len, const char *key)
+{
+    const char *colon = memchr(l, ':', len);
+    if (!colon)
+        return 0;
+    while (l < colon && isspace((unsigned char) *l))
+        l++;
+    while (colon > l && isspace((unsigned char) colon[-1]))
+        colon--;
+    return (size_t) (colon - l) == strlen(key) && !strncasecmp(l, key, strlen(key));
+}
+
+/* a job's text for somebody else: "paused: yes" on top, and no "post:" (into AIchatSX): both are the user's to
+ * choose. The task, after the first empty line, stays as it is */
 static char *job_paused(const char *text)
 {
-    size_t n = strlen(text);
-    char *o = malloc(n + 32);
+    static const char TOP[] = "paused: yes\n";
+    char *o = malloc(strlen(text) + sizeof TOP);
     if (!o)
         return NULL;
-    size_t k = 0;
-    int done = 0;
+    size_t k = sizeof TOP - 1;
+    memcpy(o, TOP, k);
     for (const char *l = text; *l;) {
-        size_t len = strcspn(l, "\n");
-        if (!done && !strncmp(l, "paused:", 7)) {
-            k += (size_t) sprintf(o + k, "paused: yes");
-            done = 1;
-        } else {
-            memcpy(o + k, l, len);
-            k += len;
+        size_t len = strcspn(l, "\n"), whole = len + (l[len] == '\n');
+        if (strspn(l, " \t\r\f\v") >= len) {     /* the task begins */
+            strcpy(o + k, l);
+            return o;
         }
-        l += len;
-        if (*l == '\n')
-            o[k++] = *l++;
+        if (!key_is(l, len, "paused") && !key_is(l, len, "post")) {
+            memcpy(o + k, l, whole);
+            k += whole;
+        }
+        l += whole;
     }
     o[k] = 0;
-    if (!done) {                        /* none: at the top */
-        char *t = malloc(k + 16);
-        if (t)
-            sprintf(t, "paused: yes\n%s", o);
-        free(o);
-        return t;
-    }
     return o;
 }
 

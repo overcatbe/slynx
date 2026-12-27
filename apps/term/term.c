@@ -2078,6 +2078,10 @@ static void own(Atom which);            /* the clipboard, further down */
 static int on_window_key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
     (void) data;
+    if (ks == XK_F11 && !(state & (ShiftMask | ControlMask | Mod1Mask | Mod4Mask)) && !w->app->embed) {
+        sx_window_full(w, -1);          /* as every slynx program (and the other terminals); Esc is the program's */
+        return 1;
+    }
     if (!FIND.open || w->focus != FIND.entry)
         return 0;
     if (ks == XK_Escape) {
@@ -2337,9 +2341,11 @@ static int view_key(SxWidget *wd, KeySym ks, const char *text, unsigned state)
         { XK_KP_Delete, 3 }, { XK_KP_Prior, 5 }, { XK_KP_Next, 6 }, { XK_F5, 15 }, { XK_F6, 17 }, { XK_F7, 18 },
         { XK_F8, 19 }, { XK_F9, 20 }, { XK_F10, 21 }, { XK_F11, 23 }, { XK_F12, 24 },
     };
+    /* F11 is full screen (on_window_key): Shift+F11 is the program's F11 then */
+    int plain = ks == XK_F11 && mod == 2 && !wd->win->app->embed;
     for (size_t i = 0; !seq && i < sizeof TILDE / sizeof TILDE[0]; i++)
         if (ks == TILDE[i].ks) {
-            if (mod > 1)
+            if (mod > 1 && !plain)
                 snprintf(buf, sizeof buf, "\033[%d;%d~", TILDE[i].n, mod);
             else
                 snprintf(buf, sizeof buf, "\033[%d~", TILDE[i].n);

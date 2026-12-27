@@ -18,6 +18,9 @@
  *   [category-icons]                (a category's own icon, chosen in slynxsys: a slynx icon's name)
  *   Mail=folder-documents
  *
+ *   [program-names]                 (your own name for a program, in the menu only)
+ *   thunderbird.desktop=Post
+ *
  *   [layout]                        (the menu as sorted in slynxsys, in order: a program, "-" a separator,
  *   menu=@slynxsys;-;slynxterm.desktop;[Games];-;@run;[Session];      "@run" one of its own rows (NAV_KEY),
  *   category=Games;steam.desktop;[Emulators];                         "[Games]" a category, its line below;
@@ -519,6 +522,8 @@ void conf_load(Conf *c)
             free_strings(v, n);
         } else if (!strcmp(group, "category-icons") && *key && *val) {
             conf_set_cat_icon(c, key, val);
+        } else if (!strcmp(group, "program-names") && *key && *val) {
+            conf_set_program_name(c, key, val);
         }
     }
     free(line);
@@ -624,36 +629,59 @@ static void put_rows(FILE *f, const Conf *c, int h)
     fputc('\n', f);
 }
 
+/* a list of pairs, key=value: the categories' icons, the programs' names */
+static const char *pair_get(char **key, char **val, int n, const char *k)
+{
+    for (int i = 0; i < n; i++)
+        if (!strcmp(key[i], k))
+            return val[i];
+    return NULL;
+}
+
+static void pair_set(char ***key, char ***val, int *n, const char *k, const char *v)     /* v NULL or "": the pair goes */
+{
+    int i = 0;
+    while (i < *n && strcmp((*key)[i], k))
+        i++;
+    if (i < *n) {
+        char *now = v && *v ? strdup(v) : NULL;     /* first: v may be the old one */
+        free((*val)[i]);
+        (*val)[i] = now;
+        if (!now) {
+            free((*key)[i]);
+            --*n;
+            (*key)[i] = (*key)[*n];
+            (*val)[i] = (*val)[*n];
+        }
+        return;
+    }
+    if (!v || !*v)
+        return;
+    *key = realloc(*key, (size_t) (*n + 1) * sizeof **key);
+    *val = realloc(*val, (size_t) (*n + 1) * sizeof **val);
+    (*key)[*n] = strdup(k);
+    (*val)[*n] = strdup(v);
+    ++*n;
+}
+
 const char *conf_cat_icon(const Conf *c, const char *cat)
 {
-    for (int i = 0; i < c->n_icon; i++)
-        if (!strcmp(c->icon_cat[i], cat))
-            return c->icon_name[i];
-    return NULL;
+    return pair_get(c->icon_cat, c->icon_name, c->n_icon, cat);
 }
 
 void conf_set_cat_icon(Conf *c, const char *cat, const char *icon)
 {
-    for (int i = 0; i < c->n_icon; i++)
-        if (!strcmp(c->icon_cat[i], cat)) {
-            free(c->icon_name[i]);
-            if (icon && *icon) {
-                c->icon_name[i] = strdup(icon);
-            } else {                    /* none: the line goes */
-                free(c->icon_cat[i]);
-                c->n_icon--;
-                c->icon_cat[i] = c->icon_cat[c->n_icon];
-                c->icon_name[i] = c->icon_name[c->n_icon];
-            }
-            return;
-        }
-    if (!icon || !*icon)
-        return;
-    c->icon_cat = realloc(c->icon_cat, (size_t) (c->n_icon + 1) * sizeof *c->icon_cat);
-    c->icon_name = realloc(c->icon_name, (size_t) (c->n_icon + 1) * sizeof *c->icon_name);
-    c->icon_cat[c->n_icon] = strdup(cat);
-    c->icon_name[c->n_icon] = strdup(icon);
-    c->n_icon++;
+    pair_set(&c->icon_cat, &c->icon_name, &c->n_icon, cat, icon);
+}
+
+const char *conf_program_name(const Conf *c, const char *id)
+{
+    return pair_get(c->name_id, c->name_own, c->n_name, id);
+}
+
+void conf_set_program_name(Conf *c, const char *id, const char *name)
+{
+    pair_set(&c->name_id, &c->name_own, &c->n_name, id, name);
 }
 
 int conf_save(const Conf *c)
@@ -688,6 +716,11 @@ int conf_save(const Conf *c)
         fprintf(f, "\n[category-icons]\n");
         for (int i = 0; i < c->n_icon; i++)
             fprintf(f, "%s=%s\n", c->icon_cat[i], c->icon_name[i]);
+    }
+    if (c->n_name) {
+        fprintf(f, "\n[program-names]\n");
+        for (int i = 0; i < c->n_name; i++)
+            fprintf(f, "%s=%s\n", c->name_id[i], c->name_own[i]);
     }
     fprintf(f, "\n[session]\n");
     for (int i = 0; i < N_ACTIONS; i++)

@@ -28,6 +28,7 @@ key: Ctrl+0 | reset the zoom
 key: Shift+PgUp, Shift+PgDn | scroll one screen
 key: Shift+Home, Shift+End | top, bottom of the scrollback
 key: → | accept the suggestion
+key: F11 | full screen and back; Shift+F11 goes to the program
 
 In the find bar: Enter finds the next match up, Shift+Enter down, Ctrl+Shift+C copies the match, Esc closes the bar. Case is ignored for A-Z. A match has to be within one line of the window.
 

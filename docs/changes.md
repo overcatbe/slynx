@@ -3,6 +3,51 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.5.9
+
+### New
+
+- AIchatSX on the phone: the chat as a web page, through WireGuard only, for paired phones. slynxsys → AI → AIchatSX: switch, network, Pair phone… with a QR code, list of paired phones. Off by default. Needs OpenSSL (libssl).
+- AIchatSX: your line waits 2 seconds before it is sent, Esc brings it back into the input line.
+- AIcoveSX, jobs: Post the result in AIchatSX. The answer & its pictures appear in Main, also on linked machines & the phone. Off by default.
+- AIchatSX: linked machines show each other's avatars, without copying files. Both need this version.
+- slynxbar: separators, slynxsys → Programs → slynxbar → Add separator.
+- slynx-wm: two new tiling shapes, "2/1" (2 left, 1 right) & "1/2" (1 left, 2 right): slynxsys → Appearance → Workspaces.
+- slynx-wm: a window dragged to the left or right edge of the screen and held there goes to the next workspace: slynxsys → Appearance → Workspaces, "Dragging a window to the screen edge changes workspace". Off by default.
+- slynxedit, Text menu: Find, Find and replace, Find in the folder, Go to line, Duplicate lines, each with its key.
+- slynxedit: Join lines (Ctrl+J), Upper case (Ctrl+U), Lower case (Ctrl+L), Capitalize (Ctrl+Alt+U) (random_guy).
+- slynxsys → slynxnav, Your menu: Rename… & Icon… for a program, with a right click (random_guy).
+- F11: full screen in every slynx program, on any desktop. Esc leaves it, except in slynxterm.
+- Ctrl+Shift+U in every text field but passwords: a character by its Unicode number, b0 & Space for °. Keyboards that write special characters this way work in slynx too (SCerovec).
+- slynxedit: Save all (Ctrl+Shift+A), Terminal window in the file's folder (Ctrl+T). Ctrl+D & Ctrl+. with a part of a line selected duplicate that part (SCerovec).
+- slynxedit, View menu: Full screen, Line numbers, Wrap long lines, Spaces and tabs, Indentation lines, Column view, Folder, Terminal.
+- slynxedit: blocks can be closed, with the triangle beside the line number or View → Close all blocks. By the brackets in C, CSS, JavaScript, PHP, JSON, Rust, Go, by the indentation in Python, YAML, HTML, shell, Lua, Perl, SQL (random_guy).
+- slynxedit: vertical indentation lines, in View or for good in slynxsys → slynxedit (random_guy).
+- slynxedit: Indent & Remove indentation, for the selected lines or the whole file, by the brackets: C, CSS, JavaScript, PHP, JSON, Rust, Go.
+- slynxsys → slynxedit: suggestions accepted with →, Tab or both; line numbers & auto-indent on or off (random_guy).
+- slynxsys → slynxedit → Keys: every command can have its own keys, e.g. Ctrl+D for Comment on or off (random_guy, SCerovec).
+- slynxedit: Text → Columns… (Ctrl+Shift+B), a rectangle by its columns & lines: Copy, Cut, Delete, Sort, Insert before. The mouse sets it while the bar is open (SCerovec).
+- slynxedit, Find: wildcards, regular expressions (also in Replace, with \1), all open files, selection only (SCerovec).
+
+### Fixed
+
+- Menus: with a mouse button held down, the colour follows the mouse, also into submenus; letting go chooses that entry.
+- slynxlock: the screensaver also starts when the screen was locked by hand, after its usual time. Until now only when the screen locked on its own (SCerovec).
+- slynx-wm: a keyboard plugged in later, or back after sleep, had the layout & repeat rate X gives it (US, slow), a mouse or touchpad no speed. The new device now gets your settings (SCerovec).
+- slynx-wm: Super+D left a window open when there were several (nocreazexy80).
+- slynx-wm: Esc while dragging a maximised window left it oversized & no longer maximised.
+- slynx-wm: could crash when a window on a tiled workspace closed while it was being dragged.
+- slynxedit: line numbers no longer run into the status line (brobr); the status line follows the cursor.
+- slynxedit: Alt+↓ with the last lines selected could put the cursor behind the end of the file.
+- AIcoveSX: jobs of an imported persona are always paused. A job file with a line like "PAUSED: no" started on its own.
+- slynxedit, column view: Ctrl+N in the right column opens the new file there.
+- slynxbar: Menu is always first & Open windows last on the left side. Programs added with "Add to a bar…" or ticked in the list ended up on the right edge. Existing bars are corrected automatically.
+- No gcc warnings with -O2 (brobr).
+
+### Tested with
+
+- The AI servers' versions are those of 0.5.1.
+
 ## 0.5.8
 
 ### New

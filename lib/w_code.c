@@ -14,7 +14,9 @@
  *   mouse         a click places the cursor (with Shift: selects up to it), dragging selects, a double
  *                 click a word, a triple click the line; the wheel scrolls; a longer text than shown has
  *                 a bar on the right: its thumb dragged scrolls, a click beside it jumps there
- *   lines         Ctrl+/ comments them in or out (the language's own marks), Ctrl+D doubles them,
+ *   lines         commented in or out (the language's own marks), doubled, joined, their letters big or small: the
+ *                 program calls these (sx_code_toggle_comment …). Ctrl+/ and Ctrl+D do two of them here,
+ *                 unless the program has keys of its own for them (sx_code_commands);
  *                 Alt+↑ / Alt+↓ move them; Enter after { ( [ (or : in Python) goes one step in, a } typed
  *                 on an empty line goes one step out; the bracket matching the one at the cursor is marked
  *   undo          every change is an insert or a delete; typing in a row is one step
@@ -24,17 +26,28 @@
  *   suggestions   sx_code_suggest, as slynxterm's: typing at a line's end (only spaces after the
  *                 cursor), from two letters on, the rest of a word quiet after the cursor: the nearest
  *                 in the text (above first), then the program's (slynxedit: the other open files),
- *                 then the language's own words. → takes it; anything else and it's gone
+ *                 then the language's own words. → takes it (or Tab: sx_code_suggest_keys);
+ *                 anything else and it's gone
+ *
+ *   folding       sx_code_folding: a triangle beside the number of a line that opens a block; a click closes
+ *                 the block: its lines are there as always, they take no rows (line_rows: 0). What changes the
+ *                 lines in a closed block, or puts the cursor in it, opens it first; a selection with closed
+ *                 lines in it: the first Delete (or typing, cut, paste) only opens them, so nothing goes unseen
  *
  * It tells (on_change) after every change. */
 #define _GNU_SOURCE
 #include "slynx.h"
+#include "indent.h"
 #include <ctype.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/time.h>
+#include <langinfo.h>
+#include <locale.h>
 #include <wchar.h>
+#include <wctype.h>
 #include <X11/keysym.h>
 
 enum { T_TEXT, T_KEYWORD, T_TYPE, T_STRING, T_COMMENT, T_NUMBER, T_PREPROC, T_TAG };
@@ -68,6 +81,11 @@ typedef struct {
     int tab, spaces;                /* tab width; Tab inserts spaces */
     int lang;
     unsigned char *state;           /* per line: in a comment / string at its start (a cache) */
+    int *fold;                      /* per line: a closed block begins here: how many lines after it are hidden; 0 */
+    unsigned char *hid;             /* per line: hidden (worked out from fold: hide_again) */
+    int n_fold;                     /* how many are closed; 0: fold and hid needn't be asked */
+    int folding;                    /* sx_code_folding */
+    int *blk, blk_n, blk_ok;        /* per line: the lines a block that begins here would hide; worked out when painted */
     int state_ok;                   /* lines below this need it worked out again */
     Op *undo, *redo;
     int n_undo, cap_undo, n_redo, cap_redo, group, last_kind;
@@ -86,6 +104,16 @@ typedef struct {
     int n_marks, cap_marks, cur_mark;
     SxCallback on_scroll;           /* sx_code_on_scroll: the view moved by a hand (wheel, bar, keys, mouse) */
     void *scroll_data;
+    int no_numbers, no_indent;      /* sx_code_numbers, sx_code_autoindent: off */
+    int no_commands;                /* sx_code_commands */
+    int guides;                     /* sx_code_guides */
+    int block_on;                   /* sx_code_block: */
+    SxCodeBlock block;
+    SxCallback on_pick;             /* sx_code_on_pick */
+    void *pick_data;
+    int picking;                    /* the mouse is at it, */
+    int pick_a, pick_b;             /* from this column to this one (-1: the selection's own) */
+    int take_keys;                  /* SX_TAKE_…: the keys that take a suggestion; 0: → */
     int suggest;                    /* sx_code_suggest: the rest of a word, quiet after the cursor */
     char sug[128];                  /* that rest ("" none), for the cursor at sug_l, sug_c */
     int sug_l, sug_c;
@@ -116,6 +144,10 @@ static void reserve(Code *c, int lines)
     c->len = realloc(c->len, sizeof *c->len * (size_t) m);
     c->cap = realloc(c->cap, sizeof *c->cap * (size_t) m);
     c->state = realloc(c->state, (size_t) m);
+    c->fold = realloc(c->fold, sizeof *c->fold * (size_t) m);
+    c->hid = realloc(c->hid, (size_t) m);
+    memset(c->fold + c->max, 0, sizeof *c->fold * (size_t) (m - c->max));
+    memset(c->hid + c->max, 0, (size_t) (m - c->max));
     c->max = m;
 }
 
@@ -144,6 +176,8 @@ static void insert_lines(Code *c, int at, int count)
     memmove(&c->line[at + count], &c->line[at], sizeof *c->line * (size_t) (c->n - at));
     memmove(&c->len[at + count], &c->len[at], sizeof *c->len * (size_t) (c->n - at));
     memmove(&c->cap[at + count], &c->cap[at], sizeof *c->cap * (size_t) (c->n - at));
+    memmove(&c->fold[at + count], &c->fold[at], sizeof *c->fold * (size_t) (c->n - at));
+    memset(&c->fold[at], 0, sizeof *c->fold * (size_t) count);
     for (int i = 0; i < count; i++) {
         c->line[at + i] = NULL;
         c->cap[at + i] = 0;
@@ -161,12 +195,92 @@ static void remove_lines(Code *c, int at, int count)
     memmove(&c->line[at], &c->line[at + count], sizeof *c->line * (size_t) (c->n - at - count));
     memmove(&c->len[at], &c->len[at + count], sizeof *c->len * (size_t) (c->n - at - count));
     memmove(&c->cap[at], &c->cap[at + count], sizeof *c->cap * (size_t) (c->n - at - count));
+    memmove(&c->fold[at], &c->fold[at + count], sizeof *c->fold * (size_t) (c->n - at - count));
+    memset(&c->fold[c->n - count], 0, sizeof *c->fold * (size_t) count);
     c->n -= count;
+}
+
+/* ---- closed blocks ---- */
+static int hidden(const Code *c, int l)
+{
+    return c->n_fold && l >= 0 && l < c->n && c->hid[l];
+}
+
+static void hide_again(Code *c)         /* hid and n_fold from fold */
+{
+    int end = -1;
+    c->n_fold = 0;
+    for (int l = 0; l < c->n; l++) {
+        c->hid[l] = l <= end;
+        if (c->fold[l] <= 0)
+            continue;
+        if (l + c->fold[l] >= c->n)
+            c->fold[l] = c->n - 1 - l;
+        c->n_fold += c->fold[l] > 0;
+        if (l + c->fold[l] > end)
+            end = l + c->fold[l];
+    }
+    while (c->n_fold && c->top > 0 && c->top < c->n && c->hid[c->top])
+        c->top--, c->top_row = 0;
+}
+
+static int shown_at(const Code *c, int l)       /* line l, or the line whose closed block it is in */
+{
+    while (l > 0 && hidden(c, l))
+        l--;
+    return l;
+}
+
+static int shown_up(const Code *c, int l)       /* the line shown above, below line l; -1: none */
+{
+    return l > 0 ? shown_at(c, l - 1) : -1;
+}
+
+static int shown_down(const Code *c, int l)
+{
+    do
+        l++;
+    while (l < c->n && hidden(c, l));
+    return l < c->n ? l : -1;
+}
+
+/* the closed blocks with one of the lines a … b hidden in them open; 1: there were some */
+static int unfold(Code *c, int a, int b)
+{
+    int any = 0;
+    if (!c->n_fold)
+        return 0;
+    for (int h = 0; h < b && h < c->n; h++)
+        if (c->fold[h] && h + c->fold[h] >= a)
+            c->fold[h] = 0, any = 1;
+    if (any) {
+        hide_again(c);
+        sx_widget_redraw(&c->base);
+    }
+    return any;
+}
+
+/* before lines a … b become other lines: no closed block may lose its first line or a part of itself */
+static void unfold_for(Code *c, int a, int b)
+{
+    if (!c->n_fold)
+        return;
+    unfold(c, a, b);
+    int any = 0;
+    for (int h = a; h <= b && h < c->n; h++)
+        if (c->fold[h])
+            c->fold[h] = 0, any = 1;
+    if (any)
+        hide_again(c);
 }
 
 /* the two primitives every change is made of; both return where the cursor goes */
 static void raw_insert(Code *c, int l, int col, const char *s, int *el, int *ec)
 {
+    int more = strchr(s, '\n') != NULL;
+    if (more)
+        unfold_for(c, l, l);
+    c->blk_ok = 0;
     if (c->n_marks) {                   /* the marks after it move on; typed at a mark's edge stays outside */
         size_t pos = off_of(c, l, col), k = strlen(s);
         for (int i = 0; i < c->n_marks; i++) {
@@ -207,6 +321,8 @@ static void raw_insert(Code *c, int l, int col, const char *s, int *el, int *ec)
     free(rest);
     if (l < c->state_ok)
         c->state_ok = l;
+    if (more && c->n_fold)
+        hide_again(c);
 }
 
 /* the text between two places (l1,c1) before (l2,c2), malloc'd */
@@ -229,6 +345,9 @@ static char *range_text(Code *c, int l1, int c1, int l2, int c2)
 
 static void raw_delete(Code *c, int l1, int c1, int l2, int c2)
 {
+    if (l2 > l1)
+        unfold_for(c, l1, l2);
+    c->blk_ok = 0;
     if (c->n_marks) {                   /* the marks move back; one inside what goes shrinks */
         size_t a = off_of(c, l1, c1), b = off_of(c, l2, c2), d = b - a;
         for (int i = 0; i < c->n_marks; i++) {
@@ -246,6 +365,8 @@ static void raw_delete(Code *c, int l1, int c1, int l2, int c2)
         remove_lines(c, l1 + 1, l2 - l1);
     if (l1 < c->state_ok)
         c->state_ok = l1;
+    if (l2 > l1 && c->n_fold)
+        hide_again(c);
 }
 
 /* ---- undo ---- */
@@ -413,6 +534,39 @@ static int byte_at(Code *c, int l, int want)       /* a column → the byte plac
     return i;
 }
 
+/* a sign that belongs to the one before it (an accent of its own, U+0301): never parted from it */
+static int joins(const char *s, int len)
+{
+    wchar_t ch;
+    mbstate_t st = { 0 };
+    size_t n = (unsigned char) *s < 0x80 ? 0 : mbrtowc(&ch, s, (size_t) len, &st);
+    return n && n < (size_t) -2 && wcwidth(ch) == 0;
+}
+
+/* line l's part of the rectangle b, in bytes; 0: the line ends before it begins */
+static int block_in(Code *c, const SxCodeBlock *b, int l, int *from, int *to)
+{
+    int x = 0, i = 0, nb;
+    *from = -1;
+    while (i < c->len[l]) {
+        int with = i > 0 && joins(c->line[l] + i, c->len[l] - i);
+        if (!with && b->c2 >= 0 && x >= b->c2 && x >= b->c1)
+            break;
+        if (*from < 0 && x >= b->c1 && !with)
+            *from = i;
+        if (c->line[l][i] == '\t') {
+            x = (x / c->tab + 1) * c->tab, i++;
+        } else {
+            x += ch_cols(c->line[l] + i, c->len[l] - i, &nb);
+            i += nb;
+        }
+    }
+    *to = i;
+    if (*from < 0)                      /* right at its end: something can go in, nothing is there */
+        *from = i;
+    return x >= b->c1;
+}
+
 static int prev_char(Code *c, int l, int i)
 {
     if (i <= 0)
@@ -445,12 +599,14 @@ static int rows(Code *c)
 
 static int gutter(Code *c)
 {
+    if (c->no_numbers)                  /* a margin, for the marks' bars */
+        return c->folding ? 2 * c->cw : c->cw;
     int digits = 1;
     for (int n = c->n; n >= 10; n /= 10)
         digits++;
     if (digits < 3)
         digits = 3;
-    return (digits + 2) * c->cw;
+    return (digits + (c->folding ? 3 : 2)) * c->cw;
 }
 
 /* wrapping: how many columns a row has, how many rows a line takes */
@@ -488,16 +644,18 @@ static int row_starts(Code *c, int l, int *st)
 
 static int line_rows(Code *c, int l)
 {
+    if (hidden(c, l))
+        return 0;
     if (!c->wrap)
         return 1;
     int st[MAX_ROWS];
     return row_starts(c, l, st);
 }
 
-/* wrapping counts rows, not lines: all of them, how far down the view starts, the view from there */
+/* wrapping and closed blocks: rows are counted, not lines: all of them, how far down the view starts, the view from there */
 static int all_rows(Code *c)
 {
-    if (!c->wrap)
+    if (!c->wrap && !c->n_fold)
         return c->n;
     int s = 0;
     for (int l = 0; l < c->n; l++)
@@ -507,7 +665,7 @@ static int all_rows(Code *c)
 
 static int view_row(Code *c)
 {
-    if (!c->wrap)
+    if (!c->wrap && !c->n_fold)
         return c->top;
     int s = c->top_row;
     for (int l = 0; l < c->top && l < c->n; l++)
@@ -522,6 +680,8 @@ static void row_line(Code *c, int row, int *l, int *r)     /* which line's which
         row = 0;
     while (ln < c->n - 1 && row >= line_rows(c, ln))
         row -= line_rows(c, ln++);
+    if (hidden(c, ln))                  /* the text ends in a closed block */
+        ln = shown_at(c, ln), row = 1 << 30;
     int lr = line_rows(c, ln);
     *l = ln;
     *r = row < lr ? row : lr - 1;
@@ -529,7 +689,7 @@ static void row_line(Code *c, int row, int *l, int *r)     /* which line's which
 
 static void view_to(Code *c, int row)
 {
-    if (!c->wrap) {
+    if (!c->wrap && !c->n_fold) {
         c->top = row;
         c->top_row = 0;
         return;
@@ -549,10 +709,12 @@ static void col_row(const int *st, int n, int col, int *row, int *x)
 
 static void follow(Code *c)                         /* the cursor in view */
 {
+    if (hidden(c, c->cl))               /* in a closed block: it opens */
+        unfold(c, c->cl, c->cl);
     if (c->base.h < c->lh || c->lh <= 0)
         return;                         /* no room yet (not laid out): nothing to scroll; it used to scroll a line */
-    if (c->wrap) {                      /* rows, not lines: the cursor's row in view */
-        int r = rows(c), st[MAX_ROWS], nst = row_starts(c, c->cl, st), crow, cx;
+    if (c->wrap || c->n_fold) {         /* rows, not lines: the cursor's row in view */
+        int r = rows(c), st[MAX_ROWS], nst = c->wrap ? row_starts(c, c->cl, st) : (st[0] = 0, 1), crow, cx;
         col_row(st, nst, column(c, c->cl, c->cc), &crow, &cx);
         if (c->cl < c->top || (c->cl == c->top && crow < c->top_row)) {
             c->top = c->cl;
@@ -563,21 +725,50 @@ static void follow(Code *c)                         /* the cursor in view */
             used += line_rows(c, l);
         if (used > r)
             view_to(c, view_row(c) + used - r);
-        c->left = 0;
-        return;
+        if (c->wrap) {
+            c->left = 0;
+            return;
+        }
+    } else {
+        int r = rows(c);
+        if (c->cl < c->top)
+            c->top = c->cl;
+        if (c->cl >= c->top + r)
+            c->top = c->cl - r + 1;
+        if (c->top < 0)
+            c->top = 0;
     }
-    int r = rows(c);
-    if (c->cl < c->top)
-        c->top = c->cl;
-    if (c->cl >= c->top + r)
-        c->top = c->cl - r + 1;
-    if (c->top < 0)
-        c->top = 0;
     int x = column(c, c->cl, c->cc) * c->cw, room = c->base.w - gutter(c) - c->cw;
     if (x < c->left)
         c->left = x - 4 * c->cw < 0 ? 0 : x - 4 * c->cw;
     if (x > c->left + room)
         c->left = x - room + 4 * c->cw;
+}
+
+static void a_third_down(Code *c)       /* the cursor's line a third down the view (go to line, a hit) */
+{
+    if (!c->n_fold) {
+        c->top = c->cl - rows(c) / 3 < 0 ? 0 : c->cl - rows(c) / 3;
+        c->top_row = 0;
+        return;
+    }
+    int row = 0;
+    for (int l = 0; l < c->cl; l++)
+        row += line_rows(c, l);
+    view_to(c, row - rows(c) / 3 < 0 ? 0 : row - rows(c) / 3);
+}
+
+/* before the selection is deleted or typed over: closed lines in it open and stay for now; 1: there were some */
+static int sel_opened(Code *c)
+{
+    int l1, c1, l2, c2;
+    if (!c->n_fold || c->readonly || !has_sel(c))
+        return 0;
+    sel_range(c, &l1, &c1, &l2, &c2);
+    for (int l = l1; l <= l2; l++)
+        if (hidden(c, l))
+            return unfold(c, l1, l2);
+    return 0;
 }
 
 /* ---- the languages ---- */
@@ -1062,6 +1253,7 @@ static void sb_to(Code *c, int y)       /* the thumb's top at y: the lines follo
 }
 
 static int bracket_pair(Code *c, int *l1, int *c1, int *l2, int *c2);
+static int indent_of(Code *c, int l);
 
 /* a column's row (y) or its column in that row (x) */
 static int rcol(const int *st, int n, int col, int want_row)
@@ -1073,6 +1265,150 @@ static int rcol(const int *st, int n, int col, int want_row)
 
 static void open_font(Code *c, int points);
 
+/* line l's indentation in columns; -1: nothing but spaces in it */
+static int indent_cols(Code *c, int l)
+{
+    int k = 0, col = 0;
+    for (; k < c->len[l]; k++)
+        if (c->line[l][k] == ' ')
+            col++;
+        else if (c->line[l][k] == '\t')
+            col = (col / c->tab + 1) * c->tab;
+        else
+            return col;
+    return -1;
+}
+
+/* the text's own step of indentation (2 in most YAML, whatever the Tab key types): the one lines go
+ * further in by most often, in the first 2000; none: the Tab key's */
+static int guide_step(Code *c)
+{
+    int often[17] = { 0 }, before = 0, best = 0;
+    for (int l = 0; l < c->n && l < 2000; l++) {
+        int k = indent_cols(c, l);
+        if (k < 0)
+            continue;
+        if (k - before >= 2 && k - before <= 16)
+            often[k - before]++;
+        before = k;
+    }
+    for (int i = 2; i <= 16; i++)
+        if (often[i] > often[best])
+            best = i;
+    return best ? best : c->tab > 1 ? c->tab : 2;
+}
+
+/* how far in line l's guides go: its indentation; an empty line's: the lesser of the lines around it
+ * (looked for 500 lines far), so a block's guides aren't broken by it */
+static int guide_cols(Code *c, int l)
+{
+    int k = indent_cols(c, l), up = -1, down = -1;
+    if (k >= 0)
+        return k;
+    for (int i = l - 1; i >= 0 && i > l - 500 && up < 0; i--)
+        up = indent_cols(c, i);
+    for (int i = l + 1; i < c->n && i < l + 500 && down < 0; i++)
+        down = indent_cols(c, i);
+    return up < 0 || down < 0 ? 0 : up < down ? up : down;
+}
+
+/* the languages lib/indent.c can read; 0: another */
+static int indent_kind(Code *c)
+{
+    switch (c->lang) {
+    case L_C: return IND_C;
+    case L_CSS: return IND_CSS;
+    case L_JS: return IND_JS;
+    case L_PHP: return IND_PHP;
+    case L_JSON: return IND_JSON;
+    case L_RUST: return IND_RUST;
+    case L_GO: return IND_GO;
+    }
+    return 0;
+}
+
+/* where blocks begin and how many lines each would hide: by the brackets, else by the indentation
+ * (Python, YAML, HTML, shell …: the lines further in than this one) */
+static void find_blocks(Code *c)
+{
+    if (c->blk_ok && c->blk_n == c->n)
+        return;
+    int *b = realloc(c->blk, sizeof *b * (size_t) c->n);
+    if (!b)
+        return;
+    c->blk = b, c->blk_n = c->n, c->blk_ok = 1;
+    memset(b, 0, sizeof *b * (size_t) c->n);
+    int kind = indent_kind(c);
+    if (kind) {
+        indent_blocks(c->line, c->len, c->n, kind, b);
+        return;
+    }
+    switch (c->lang) {
+    case L_PYTHON: case L_YAML: case L_SHELL: case L_LUA: case L_HTML: case L_PERL: case L_SQL:
+        break;
+    default:
+        return;
+    }
+    int *open = malloc(sizeof *open * (size_t) c->n), *in = malloc(sizeof *in * (size_t) c->n), n = 0, last = -1;
+    for (int l = 0; open && in && l <= c->n; l++) {     /* open: the lines whose block may still go on */
+        int k = l < c->n ? indent_cols(c, l) : 0;
+        if (k < 0)
+            continue;
+        while (n && in[n - 1] >= k) {
+            n--;
+            b[open[n]] = last - open[n];    /* as far as the last line with something in it */
+        }
+        open[n] = l, in[n++] = k;
+        if (l == c->n)
+            break;
+        last = l;
+    }
+    free(open);
+    free(in);
+}
+
+static void fold_close(Code *c, int l)
+{
+    find_blocks(c);
+    if (l < 0 || l >= c->n || !c->blk_ok || !c->blk[l] || c->fold[l])
+        return;
+    c->fold[l] = c->blk[l];
+    hide_again(c);
+}
+
+/* the cursor, the selection's other end and the view out of what was just closed */
+static void fold_closed(Code *c)
+{
+    if (hidden(c, c->al))
+        c->al = shown_at(c, c->al), c->ac = c->len[c->al];
+    if (hidden(c, c->cl))
+        c->cl = shown_at(c, c->cl), c->cc = c->len[c->cl];
+    if (hidden(c, c->top))
+        c->top = shown_at(c, c->top), c->top_row = 0;
+    c->want = column(c, c->cl, c->cc);
+    c->sug[0] = 0;
+    sx_widget_redraw(&c->base);
+}
+
+static void fold_toggle(Code *c, int l)
+{
+    if (c->fold[l]) {
+        c->fold[l] = 0;
+        hide_again(c);
+    } else {
+        fold_close(c, l);
+    }
+    fold_closed(c);
+}
+
+/* what stands after a closed block's first line: … and its last line when that is only the closing one */
+static void fold_tail(Code *c, int l, char *out, size_t n)
+{
+    int e = l + c->fold[l], k = indent_of(c, e);
+    int closes = k < c->len[e] && strchr("}])", c->line[e][k]) && c->len[e] - k < 12;
+    snprintf(out, n, " … %s", closes ? c->line[e] + k : "");
+}
+
 static void paint(SxWidget *w, SxCanvas *cv)
 {
     if (((Code *) w)->fonts_seen != w->win->app->fonts_serial)
@@ -1083,6 +1419,7 @@ static void paint(SxWidget *w, SxCanvas *cv)
     XftColor kc[8];
     int own_sel, term = code_palette(a, &tt, kc, c->lang == L_DIFF, &own_sel);    /* the desktop theme's, or the terminal theme's */
     SxTheme *t = &tt;
+    sx_canvas_clip(cv, w->x, w->y, w->w, w->h);     /* a last row half in view ends at our edge, not on what's below */
     /* the darker colour of the sidebars: easier on the eyes for long reading */
     sx_fill(cv, &t->sidebar, w->x, w->y, w->w, w->h);
     int g = gutter(c), r = rows(c) + 1;
@@ -1110,13 +1447,27 @@ static void paint(SxWidget *w, SxCanvas *cv)
     int nrst = 1;
 #define RX(col) (x0 + rcol(rst, nrst, col, 0) * c->cw)
 #define RY(col) (y + rcol(rst, nrst, col, 1) * c->lh)
+    if (c->folding)
+        find_blocks(c);
+    if (hidden(c, c->top))
+        c->top = shown_at(c, c->top), c->top_row = 0;
+    int skipped = 0;
     if (!c->wrap)
         c->top_row = 0;
     else if (c->top < c->n && c->top_row >= line_rows(c, c->top))   /* narrower now: fewer rows */
         c->top_row = line_rows(c, c->top) - 1;
     int yrow = -c->top_row;             /* wrapping: the top line's first rows above the view */
+    int step = c->guides ? guide_step(c) : 0;
+    XftColor guide;
+    sx_color_mix(a, &t->sidebar, &t->dim, 35, &guide);
     size_t line_off = off_of(c, c->top, 0);     /* where each line begins in the whole text */
     for (int l = c->top; l < c->n && yrow < r; line_off += (size_t) c->len[l] + 1, l++) {
+        if (hidden(c, l)) {
+            skipped = 1;
+            continue;
+        }
+        if (skipped)                    /* what begins in a closed block may end after it (a comment) */
+            st = state_at(c, l), skipped = 0;
         nrst = c->wrap ? row_starts(c, l, rst) : (rst[0] = 0, 1);
         int nr = nrst, y = w->y + yrow * c->lh;
         yrow += nr;
@@ -1147,15 +1498,23 @@ static void paint(SxWidget *w, SxCanvas *cv)
         char num[16];
         snprintf(num, sizeof num, "%d", l + 1);
         int nw = (int) strlen(num) * c->cw;
-        if (y >= w->y) {                /* its first row in view */
+        if (y >= w->y && !c->no_numbers) {      /* its first row in view */
             sx_canvas_clip(cv, w->x, y, g, c->lh);
-            sx_text_draw(cv, c->font, l == c->cl ? &t->fg : &t->dim, w->x + g - c->cw - nw, y + base0, num, (int) strlen(num));
+            sx_text_draw(cv, c->font, l == c->cl ? &t->fg : &t->dim, w->x + g - (c->folding ? 2 : 1) * c->cw - nw, y + base0, num,
+                         (int) strlen(num));
             sx_canvas_unclip(cv);
+        }
+        if (c->folding && y >= w->y && (c->fold[l] || (c->blk_ok && c->blk[l]))) {     /* ▾ a block, ▸ a closed one */
+            double e = c->cw * 0.36, mx = w->x + g - 1.25 * c->cw, my = y + c->lh / 2.0;
+            if (c->fold[l])
+                sx_triangle(cv, &t->accent, mx - e * 0.7, my - e, mx + e * 0.9, my, mx - e * 0.7, my + e);
+            else
+                sx_triangle(cv, &t->dim, mx - e, my - e * 0.7, mx + e, my - e * 0.7, mx, my + e * 0.9);
         }
         sx_canvas_clip(cv, w->x + g, w->y, w->w - g, w->h);
         int x0 = w->x + g - c->left;
         /* the selection on this line (row by row when it wraps) */
-        if (sel_on && l >= l1 && l <= l2) {
+        if (sel_on && l >= l1 && l <= l2 && !(c->picking && c->block_on)) {
             int from = l == l1 ? column(c, l, c1) : 0, to = l == l2 ? column(c, l, c2) : column(c, l, c->len[l]) + 1;
             while (from < to) {
                 int fr, fx;
@@ -1164,6 +1523,25 @@ static void paint(SxWidget *w, SxCanvas *cv)
                 sx_fill(cv, &sel, RX(from), RY(from), (until - from) * c->cw, c->lh);
                 from = until;
             }
+        }
+        if (c->block_on && l >= c->block.l1 && l <= c->block.l2) {      /* the columns meant, the same way */
+            int ba, bb;
+            block_in(c, &c->block, l, &ba, &bb);
+            int from = column(c, l, ba), to = column(c, l, bb);
+            while (from < to) {
+                int fr, fx;
+                col_row(rst, nrst, from, &fr, &fx);
+                int row_end = fr + 1 < nrst ? rst[fr + 1] : 1 << 30, until = to < row_end ? to : row_end;
+                sx_fill(cv, &sel, RX(from), RY(from), (until - from) * c->cw, c->lh);
+                from = until;
+            }
+        }
+        if (step) {                     /* the indentation's lines, on its first row (the others start at the left) */
+            int in = guide_cols(c, l), wide = sx_line_px(a, 1);
+            if (nrst > 1 && in > rst[1])
+                in = rst[1];
+            for (int k = 0; k < in; k += step)
+                sx_fill(cv, &guide, x0 + k * c->cw, y, wide, c->lh);
         }
         /* the text, in runs of the same colour (a run ends at a tab and where a row ends) */
         if (c->len[l] + 1 > kinds_n) {
@@ -1248,6 +1626,11 @@ static void paint(SxWidget *w, SxCanvas *cv)
             col += cols;
             b = e;
         }
+        if (c->n_fold && c->fold[l]) {  /* closed: … } */
+            char tail[32];
+            fold_tail(c, l, tail, sizeof tail);
+            sx_text_draw(cv, c->font, &t->dim, RX(col), RY(col) + base0, tail, (int) strlen(tail));
+        }
         /* spaces as ·, tabs as →, quietly */
         if (c->show_ws) {
             int cc2 = 0;
@@ -1297,6 +1680,7 @@ static void paint(SxWidget *w, SxCanvas *cv)
         sx_fill(cv, &track, w->x + w->w - bw, w->y, bw, w->h);
         sx_rrect(cv, &thumb, w->x + w->w - bw + sx_pt(a, 1.5), w->y + ty, bw - sx_pt(a, 3), th, sx_pt(a, 2.25));
     }
+    sx_canvas_unclip(cv);
 }
 
 /* ---- changes of several pieces, undone as one ---- */
@@ -1336,6 +1720,14 @@ static void sel_lines(Code *c, int *a, int *b)
     *a = l1, *b = l2;
 }
 
+/* the same, a closed block at their end with all of its lines: what is done to its first is done to it */
+static void sel_blocks(Code *c, int *a, int *b)
+{
+    sel_lines(c, a, b);
+    if (c->n_fold)
+        *b += c->fold[*b];
+}
+
 static int indent_of(Code *c, int l)
 {
     int k = 0;
@@ -1354,7 +1746,7 @@ static void toggle_comment(Code *c)
     if (!open)
         return;
     int a, b, all = 1, any = 0, minind = 1 << 30;
-    sel_lines(c, &a, &b);
+    sel_blocks(c, &a, &b);
     size_t ol = strlen(open), cl = close ? strlen(close) : 0;
     for (int l = a; l <= b; l++) {
         int k = indent_of(c, l);
@@ -1403,11 +1795,24 @@ static void toggle_comment(Code *c)
     changed(c);
 }
 
-/* Ctrl+D: the lines once more, under them; the copy is selected */
+/* the lines once more, under them, or the selected part of a line; the copy is selected */
 static void duplicate_lines(Code *c)
 {
     int a, b;
-    sel_lines(c, &a, &b);
+    if (has_sel(c) && c->al == c->cl) {     /* a part of one line: only that, once more right behind itself */
+        int l1, c1, l2, c2;
+        sel_range(c, &l1, &c1, &l2, &c2);
+        char *t = range_text(c, l1, c1, l2, c2);
+        grp_begin(c);
+        grp_ins(c, l1, c2, t);
+        free(t);
+        c->ac = c2, c->cc = c2 + (c2 - c1);
+        c->want = column(c, c->cl, c->cc);
+        changed(c);
+        follow(c);
+        return;
+    }
+    sel_blocks(c, &a, &b);
     char *t = range_text(c, a, 0, b, c->len[b]);
     size_t n = strlen(t);
     char *ins = malloc(n + 2);
@@ -1424,11 +1829,142 @@ static void duplicate_lines(Code *c)
     follow(c);
 }
 
+/* the lines the selection touches (without one: this line and the next) become one, a space between
+ * them; the first keeps its indentation, empty ones just go */
+static void join_lines(Code *c)
+{
+    int a, b, sel = has_sel(c);
+    sel_lines(c, &a, &b);
+    if (a == b)
+        b++;
+    if (c->readonly || b >= c->n)
+        return;
+    size_t room = 1, n = 0;
+    for (int l = a + 1; l <= b; l++)
+        room += (size_t) c->len[l] + 1;
+    char *t = malloc(room);
+    if (!t)
+        return;
+    int end = c->len[a];                /* the first line's text, without the spaces after it */
+    while (end > 0 && (c->line[a][end - 1] == ' ' || c->line[a][end - 1] == '\t'))
+        end--;
+    int seam = end;                     /* where the last one was put on */
+    for (int l = a + 1; l <= b; l++) {
+        int f = 0, e = c->len[l];
+        while (f < e && (c->line[l][f] == ' ' || c->line[l][f] == '\t'))
+            f++;
+        while (e > f && (c->line[l][e - 1] == ' ' || c->line[l][e - 1] == '\t'))
+            e--;
+        if (e == f)
+            continue;
+        seam = end + (int) n;
+        if (seam > 0)
+            t[n++] = ' ';
+        memcpy(t + n, c->line[l] + f, (size_t) (e - f));
+        n += (size_t) (e - f);
+    }
+    t[n] = 0;
+    grp_begin(c);
+    grp_del(c, a, end, b, c->len[b]);
+    if (n)
+        grp_ins(c, a, end, t);
+    free(t);
+    c->al = c->cl = a;
+    c->ac = c->cc = sel ? c->len[a] : seam;
+    c->want = column(c, c->cl, c->cc);
+    changed(c);
+    follow(c);
+}
+
+/* the selection's letters, or the word's at the cursor: SX_CASE_UPPER, _LOWER, or _TITLE (each word's
+ * first letter big, the others small; the t of don't is no word's first) */
+static void change_case(Code *c, int how)
+{
+    int l1, c1, l2, c2, sel = has_sel(c);
+    if (c->readonly)
+        return;
+    if (sel) {
+        sel_range(c, &l1, &c1, &l2, &c2);
+    } else {
+        l1 = l2 = c->cl, c1 = c2 = c->cc;
+        while (c1 > 0 && word_ch((unsigned char) c->line[l1][c1 - 1]))
+            c1--;
+        while (c2 < c->len[l1] && word_ch((unsigned char) c->line[l1][c2]))
+            c2++;
+        if (c1 == c2)
+            return;
+    }
+    char *old = range_text(c, l1, c1, l2, c2);
+    size_t n = strlen(old), o = 0;
+    char *t = malloc(n * MB_LEN_MAX + 1);
+    if (!t) {
+        free(old);
+        return;
+    }
+    mbstate_t in = { 0 }, out = { 0 };
+    wchar_t b1 = ' ', b2 = ' ';         /* the character before, and the one before that */
+    if (c1 > 0) {
+        int p = c1 - 1;
+        while (p > 0 && ((unsigned char) c->line[l1][p] & 0xc0) == 0x80)
+            p--;
+        mbstate_t st = { 0 };
+        size_t k = mbrtowc(&b1, c->line[l1] + p, (size_t) (c1 - p), &st);
+        if (k == 0 || k == (size_t) -1 || k == (size_t) -2)
+            b1 = ' ';
+    }
+    for (size_t i = 0; i < n;) {
+        wchar_t ch;
+        size_t k = mbrtowc(&ch, old + i, n - i, &in);
+        if (k == 0 || k == (size_t) -1 || k == (size_t) -2) {      /* no character here: the byte as it is */
+            memset(&in, 0, sizeof in);
+            t[o++] = old[i++];
+            b2 = b1, b1 = ' ';
+            continue;
+        }
+        /* by characters, not bytes: “ and — are no letters */
+        int first = !(iswalnum((wint_t) b1) || b1 == '_') &&
+                    !((b1 == '\'' || b1 == 0x2019) && iswalnum((wint_t) b2));
+        wchar_t to = how == SX_CASE_UPPER || (how == SX_CASE_TITLE && first) ? (wchar_t) towupper((wint_t) ch)
+                                                                           : (wchar_t) towlower((wint_t) ch);
+        size_t m = wcrtomb(t + o, to, &out);
+        if (m == (size_t) -1) {
+            memset(&out, 0, sizeof out);
+            memcpy(t + o, old + i, k);
+            m = k;
+        }
+        o += m;
+        i += k;
+        b2 = b1, b1 = ch;
+    }
+    t[o] = 0;
+    if (strcmp(t, old)) {
+        const char *nl = strrchr(t, '\n');
+        int end = nl ? (int) strlen(nl + 1) : c1 + (int) o;     /* a letter can get longer or shorter */
+        int back = sel && (c->al > c->cl || (c->al == c->cl && c->ac > c->cc)), at = c->cc;
+        grp_begin(c);
+        grp_del(c, l1, c1, l2, c2);
+        grp_ins(c, l1, c1, t);
+        if (!sel) {                     /* the cursor stays where it was in the word */
+            c->cl = c->al = l1;
+            c->cc = c->ac = o == n ? at : end;
+        } else if (back) {
+            c->al = l2, c->ac = end, c->cl = l1, c->cc = c1;
+        } else {
+            c->al = l1, c->ac = c1, c->cl = l2, c->cc = end;
+        }
+        c->want = column(c, c->cl, c->cc);
+        changed(c);
+        follow(c);
+    }
+    free(t);
+    free(old);
+}
+
 /* Alt+↑ / Alt+↓: the lines change places with the one above / below */
 static void move_lines(Code *c, int down)
 {
     int a, b;
-    sel_lines(c, &a, &b);
+    sel_blocks(c, &a, &b);
     if ((!down && a == 0) || (down && b + 1 >= c->n))
         return;
     int ka = c->al, kac = c->ac, kc = c->cl, kcc = c->cc;
@@ -1457,6 +1993,10 @@ static void move_lines(Code *c, int down)
         free(below);
         ka++, kc++;
     }
+    if (ka >= c->n)                     /* the selection ended at the start of the text's last line */
+        ka = c->n - 1, kac = c->len[ka];
+    if (kc >= c->n)
+        kc = c->n - 1, kcc = c->len[kc];
     c->al = ka, c->ac = kac < c->len[ka] ? kac : c->len[ka];
     c->cl = kc, c->cc = kcc < c->len[kc] ? kcc : c->len[kc];
     changed(c);
@@ -1553,8 +2093,12 @@ static void indent_lines(Code *c, int out)
         return;
     int l1, c1, l2, c2;
     sel_range(c, &l1, &c1, &l2, &c2);
-    if (l2 > l1 && c2 == 0)
+    int whole = l2 > l1 && c2 == 0;
+    if (whole)
         l2--;                               /* a selection ending at a line's start leaves that line */
+    int seen = l2;                          /* the last one shown: a closed block goes along with all its lines */
+    if (c->n_fold)
+        l2 += c->fold[l2];
     c->group++;
     c->last_kind = -1;
     for (int l = l1; l <= l2; l++) {
@@ -1582,7 +2126,9 @@ static void indent_lines(Code *c, int out)
         }
     }
     c->al = l1, c->ac = 0;
-    c->cl = l2, c->cc = c->len[l2];
+    c->cl = seen, c->cc = c->len[seen];
+    if (whole)                              /* it goes on ending there (l2 may be in a closed block) */
+        c->cl = l2 + 1, c->cc = 0;
     changed(c);
 }
 
@@ -1652,8 +2198,14 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         c->sug[0] = 0;
         sx_widget_redraw(w);
     }
-    if (ks == XK_Right && take && !shift && !ctrl && !(state & Mod1Mask) && !c->readonly) {
-        insert_here(c, rest, 1);        /* →: the rest of the word, as if typed */
+    if ((ks == XK_BackSpace || ks == XK_Delete || ks == XK_Return || ks == XK_KP_Enter ||
+         (ctrl ? ks == XK_x || ks == XK_X || ks == XK_v || ks == XK_V
+               : text && (unsigned char) *text >= 0x20 && *text != 0x7f)) && sel_opened(c))
+        return 1;                       /* closed lines were in it: now they are seen, the next key does it */
+    int takes = c->take_keys ? c->take_keys : SX_TAKE_RIGHT;
+    if (((ks == XK_Right && takes & SX_TAKE_RIGHT) || (ks == XK_Tab && takes & SX_TAKE_TAB)) &&
+        take && !shift && !ctrl && !(state & Mod1Mask) && !c->readonly) {
+        insert_here(c, rest, 1);        /* the rest of the word, as if typed */
         c->want = column(c, c->cl, c->cc);
         return 1;
     }
@@ -1661,7 +2213,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         move_lines(c, ks == XK_Down);
         return 1;
     }
-    if (text && (text[0] == '}' || text[0] == ')' || text[0] == ']') && !text[1] && !has_sel(c) &&
+    if (!c->no_indent && text && (text[0] == '}' || text[0] == ')' || text[0] == ']') && !text[1] && !has_sel(c) &&
         indent_of(c, c->cl) == c->cc && c->cc > 0) {    /* a closer on an empty line: one step out */
         int k = c->line[c->cl][c->cc - 1] == '\t' ? 1 : c->tab;
         int n = 0;
@@ -1679,7 +2231,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         } else if (ctrl) {
             int l = c->cl, i = c->cc;
             if (i == 0 && l > 0)
-                l--, i = c->len[l];
+                l = shown_up(c, l), i = c->len[l];
             while (i > 0 && !word_ch((unsigned char) c->line[l][i - 1]))
                 i--;
             while (i > 0 && word_ch((unsigned char) c->line[l][i - 1]))
@@ -1688,7 +2240,8 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         } else if (c->cc > 0) {
             move_to(c, c->cl, prev_char(c, c->cl, c->cc), shift);
         } else if (c->cl > 0) {
-            move_to(c, c->cl - 1, c->len[c->cl - 1], shift);
+            int l = shown_up(c, c->cl);
+            move_to(c, l, c->len[l], shift);
         }
         c->want = column(c, c->cl, c->cc);
         return 1;
@@ -1699,8 +2252,8 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             move_to(c, l2, c2, 0);
         } else if (ctrl) {
             int l = c->cl, i = c->cc;
-            if (i == c->len[l] && l + 1 < c->n)
-                l++, i = 0;
+            if (i == c->len[l] && shown_down(c, l) >= 0)
+                l = shown_down(c, l), i = 0;
             while (i < c->len[l] && !word_ch((unsigned char) c->line[l][i]))
                 i++;
             while (i < c->len[l] && word_ch((unsigned char) c->line[l][i]))
@@ -1708,8 +2261,8 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             move_to(c, l, i, shift);
         } else if (c->cc < c->len[c->cl]) {
             move_to(c, c->cl, next_char(c, c->cl, c->cc), shift);
-        } else if (c->cl + 1 < c->n) {
-            move_to(c, c->cl + 1, 0, shift);
+        } else if (shown_down(c, c->cl) >= 0) {
+            move_to(c, shown_down(c, c->cl), 0, shift);
         }
         c->want = column(c, c->cl, c->cc);
         return 1;
@@ -1727,9 +2280,9 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             else if (d > 0 && row < n - 1)
                 tr = row + 1;
             else if (d < 0 && l > 0)
-                l--, n = row_starts(c, l, st), tr = n - 1;
-            else if (d > 0 && l + 1 < c->n)
-                l++, n = row_starts(c, l, st), tr = 0;
+                l = shown_up(c, l), n = row_starts(c, l, st), tr = n - 1;
+            else if (d > 0 && shown_down(c, l) >= 0)
+                l = shown_down(c, l), n = row_starts(c, l, st), tr = 0;
             else
                 return 1;
             int end = tr + 1 < n ? st[tr + 1] - 1 : 1 << 30, want = st[tr] + x;
@@ -1764,7 +2317,16 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             l = 0;
         if (l >= c->n)
             l = c->n - 1;
-        if (ks == XK_Page_Up || ks == XK_Page_Down) {
+        if (c->n_fold) {                /* the lines shown count */
+            l = c->cl;
+            for (int k = d < 0 ? -d : d, to; k > 0 && (to = d < 0 ? shown_up(c, l) : shown_down(c, l)) >= 0; k--)
+                l = to;
+            if (ks == XK_Page_Up || ks == XK_Page_Down) {
+                int to = view_row(c) + d, most = all_rows(c) - r;
+                to = to > most ? most : to;
+                view_to(c, to < 0 ? 0 : to);
+            }
+        } else if (ks == XK_Page_Up || ks == XK_Page_Down) {
             c->top_row = 0;
             c->top += d;
             if (c->top > c->n - r)
@@ -1788,7 +2350,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         return 1;
     case XK_End:
         if (ctrl)
-            move_to(c, c->n - 1, c->len[c->n - 1], shift);
+            move_to(c, shown_at(c, c->n - 1), c->len[shown_at(c, c->n - 1)], shift);
         else
             move_to(c, c->cl, c->len[c->cl], shift);
         c->want = column(c, c->cl, c->cc);
@@ -1816,6 +2378,11 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         return 1;
     case XK_Return:
     case XK_KP_Enter: {
+        if (c->no_indent) {
+            insert_here(c, "\n", 0);
+            c->want = column(c, c->cl, c->cc);
+            return 1;
+        }
         /* the new line starts as indented as this one */
         char ind[256] = "\n";
         int k = 0;
@@ -1897,6 +2464,10 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             undo_redo(c, 1);
             follow(c);
             return 1;
+        }
+        if (c->no_commands)                 /* the program has its own keys for these (slynxedit: they can be set) */
+            return 0;
+        switch (ks) {
         case XK_slash:
         case XK_KP_Divide:
         case XK_numbersign:                 /* Ctrl+# too (Ctrl+/ is Ctrl+Shift+7 on German keyboards) */
@@ -1925,7 +2496,7 @@ static void place_at(Code *c, int x, int y, int *l, int *col)
     int dy = 0;
     if (c->lh > 0)
         dy = y >= 0 ? y / c->lh : -((-y + c->lh - 1) / c->lh);
-    if (c->wrap) {                      /* which line's which row */
+    if (c->wrap || c->n_fold) {         /* which line's which row */
         int row = dy + c->top_row, ln = c->top, st[MAX_ROWS], n;
         while (ln > 0 && row < 0)
             row += line_rows(c, --ln);
@@ -1933,7 +2504,14 @@ static void place_at(Code *c, int x, int y, int *l, int *col)
             row = 0;
         while (ln < c->n - 1 && row >= line_rows(c, ln))
             row -= line_rows(c, ln++);
+        if (hidden(c, ln))
+            ln = shown_at(c, ln), row = 1 << 30;
         *l = ln;
+        if (!c->wrap) {
+            int at = (x - gutter(c) + c->left + c->cw / 2) / (c->cw ? c->cw : 1);
+            *col = byte_at(c, ln, at < 0 ? 0 : at);
+            return;
+        }
         n = row_starts(c, ln, st);
         if (row >= n)
             row = n - 1;
@@ -1972,6 +2550,8 @@ static void edit_item(SxMenu *m, int item, void *data)
         undo_redo(c, (int) (long) data == EM_REDO);
         break;
     case EM_CUT:
+        if (sel_opened(c))
+            return;
         copy_sel(c);
         if (has_sel(c))
             delete_sel(c);
@@ -1980,6 +2560,8 @@ static void edit_item(SxMenu *m, int item, void *data)
         copy_sel(c);
         return;
     case EM_PASTE:
+        if (sel_opened(c))
+            return;
         sx_clip_get(c->base.win->app, pasted, c);
         return;
     case EM_ALL:
@@ -2036,6 +2618,18 @@ static void edit_menu(Code *c, int x, int y)
     sx_menu_popup_at_pointer(m, 1);
 }
 
+/* the column at x, for a rectangle: also where line l is too short to reach it. A wrapped line: the one of its byte
+ * col, x says nothing there */
+static int mouse_column(Code *c, int l, int col, int x)
+{
+    if (c->wrap && line_rows(c, l) > 1)
+        return column(c, l, col);
+    int at = (x - gutter(c) + c->left + c->cw / 2) / (c->cw ? c->cw : 1);
+    if (at < 0)
+        at = 0;
+    return at > column(c, l, c->len[l]) ? at : column(c, l, byte_at(c, l, at));
+}
+
 static void press(SxWidget *w, int x, int y, int button)
 {
     Code *c = (Code *) w;
@@ -2072,6 +2666,26 @@ static void press(SxWidget *w, int x, int y, int button)
     int l, col;
     place_at(c, x, y, &l, &col);
     sx_window_focus(w->win, w);
+    if (c->folding && l < c->n && y >= 0) {     /* the triangle; or the … after a closed block's first line */
+        int g = gutter(c), tri = x >= g - 2 * c->cw && x < g - c->cw / 2, ly = 0, st2[MAX_ROWS], n2 = 1, rr = 0, rx2 = 0;
+        for (int i = c->top; i < l; i++)
+            ly += line_rows(c, i);
+        ly -= c->top_row;               /* the row line l begins at */
+        int row = c->lh ? y / c->lh - ly : 0, end = column(c, l, c->len[l]);
+        if (c->wrap)
+            n2 = row_starts(c, l, st2);
+        else
+            st2[0] = 0;
+        col_row(st2, n2, end, &rr, &rx2);
+        int ex = g - c->left + rx2 * c->cw;
+        find_blocks(c);
+        if ((tri && row == 0 && (c->fold[l] || (c->blk_ok && c->blk[l]))) ||
+            (c->fold[l] && row == rr && x > ex + c->cw / 2 && x < ex + 5 * c->cw)) {
+            c->clicks = 0;
+            fold_toggle(c, l);
+            return;
+        }
+    }
     if (c->clicks == 2) {                   /* a word */
         int a = col, b = col;
         while (a > 0 && word_ch((unsigned char) c->line[l][a - 1]))
@@ -2082,8 +2696,8 @@ static void press(SxWidget *w, int x, int y, int button)
         move_to(c, l, b, 1);
     } else if (c->clicks == 3) {            /* the line */
         c->al = l, c->ac = 0;
-        if (l + 1 < c->n)
-            move_to(c, l + 1, 0, 1);
+        if (shown_down(c, l) >= 0)      /* a closed block: all of it */
+            move_to(c, shown_down(c, l), 0, 1);
         else
             move_to(c, l, c->len[l], 1);
     } else {
@@ -2093,7 +2707,11 @@ static void press(SxWidget *w, int x, int y, int button)
         unsigned mask = 0;
         XQueryPointer(w->win->app->dpy, w->win->win, &r, &ch, &rx, &ry, &wx, &wy, &mask);
         shift = (mask & ShiftMask) != 0;
+        int left = c->left;
         move_to(c, l, col, shift);
+        if (c->block_on)                /* a rectangle may begin beside a short line: the view stays */
+            c->left = left;
+        c->pick_a = shift ? -1 : mouse_column(c, l, col, x);
         sx_drag_repeat(w, 0, w->h);
     }
     c->want = column(c, c->cl, c->cc);
@@ -2108,10 +2726,24 @@ static void drag(SxWidget *w, int x, int y)
     }
     if (c->clicks != 1)
         return;
-    int l, col;
+    int l, col, left = c->left;
     place_at(c, x, y, &l, &col);
     move_to(c, l, col, 1);
     c->want = column(c, c->cl, c->cc);
+    if (c->block_on && !c->wrap) {      /* sideways it's the mouse that moves the view, at the edges, not the cursor: */
+        int a = column(c, c->al, c->len[c->al]), b = column(c, l, c->len[l]), far = (a > b ? a : b) * c->cw;
+        int right = w->w - sb_width(w);     /* that one stops where a short line ends */
+        c->left = left;
+        if (x >= right && left + right - gutter(c) < far)
+            c->left += 2 * c->cw;
+        else if (x < gutter(c))
+            c->left = left > 2 * c->cw ? left - 2 * c->cw : 0;
+    }
+    if (c->on_pick) {
+        c->picking = 1;
+        c->pick_b = mouse_column(c, l, col, x);
+        c->on_pick(w, c->pick_data);
+    }
 }
 
 static void release(SxWidget *w, int x, int y, int inside)
@@ -2122,7 +2754,15 @@ static void release(SxWidget *w, int x, int y, int inside)
     if (c->sb_drag) {
         c->sb_drag = 0;
         sx_widget_redraw(w);
+    } else if (c->on_pick && (c->picking || has_sel(c))) {
+        c->on_pick(w, c->pick_data);
+        if (c->block_on) {              /* the rectangle is what's meant, not the text between its corners */
+            c->cl = c->al, c->cc = c->ac;
+            c->want = column(c, c->cl, c->cc);
+        }
+        sx_widget_redraw(w);
     }
+    c->picking = 0;
 }
 
 static int scroll(SxWidget *w, int x, int y, int dir)
@@ -2159,6 +2799,9 @@ static void destroy(SxWidget *w)
     free(c->len);
     free(c->cap);
     free(c->state);
+    free(c->fold);
+    free(c->hid);
+    free(c->blk);
     for (int i = 0; i < c->n_undo; i++)
         free(c->undo[i].text);
     for (int i = 0; i < c->n_redo; i++)
@@ -2214,7 +2857,12 @@ static int scroll_m(SxWidget *w, int x, int y, int dir)
     return done;
 }
 
-static const SxClass CODE = { .name = "code", .paint = paint, .size = size, .press = press_m, .drag = drag_m,
+static int types(SxWidget *w)
+{
+    return !((Code *) w)->readonly;
+}
+
+static const SxClass CODE = { .name = "code", .types = types, .paint = paint, .size = size, .press = press_m, .drag = drag_m,
                               .release = release_m, .key = key_m, .destroy = destroy, .scroll = scroll_m, .swipe = 1 };
 
 /* ---- the program's side ---- */
@@ -2257,6 +2905,8 @@ void sx_code_set(SxWidget *w, const char *text)
     c->cur_mark = -1;
     for (int i = 0; i < c->n; i++)
         free(c->line[i]);
+    memset(c->fold, 0, sizeof *c->fold * (size_t) c->max);
+    c->n_fold = c->blk_ok = 0;
     c->n = 0;
     int lines = 1;
     for (const char *p = text; *p; p++)
@@ -2341,6 +2991,7 @@ void sx_code_lang(SxWidget *w, const char *filename)
     if (c->lang == L_NONE && c->n && !strncmp(c->line[0], "#!", 2))
         c->lang = strstr(c->line[0], "python") ? L_PYTHON : strstr(c->line[0], "php") ? L_PHP
                 : strstr(c->line[0], "perl") ? L_PERL : strstr(c->line[0], "lua") ? L_LUA : L_SHELL;
+    c->blk_ok = 0;
     c->state_ok = 0;
     sx_widget_redraw(w);
 }
@@ -2361,6 +3012,7 @@ void sx_code_tabs(SxWidget *w, int width, int spaces)
 {
     Code *c = (Code *) w;
     c->tab = width > 0 && width <= 16 ? width : 4;
+    c->blk_ok = 0;
     c->spaces = spaces;
     sx_widget_redraw(w);
 }
@@ -2385,6 +3037,7 @@ void sx_code_set_top(SxWidget *w, int line)
         top = most;
     if (top < 0)
         top = 0;
+    top = shown_at(c, top);
     if (top == c->top && !c->top_row)
         return;
     c->top = top;
@@ -2407,98 +3060,518 @@ void sx_code_goto(SxWidget *w, int line)
     if (line > c->n)
         line = c->n;
     move_to(c, line - 1, 0, 0);
-    c->top = c->cl - rows(c) / 3 < 0 ? 0 : c->cl - rows(c) / 3;
-    c->top_row = 0;
+    a_third_down(c);
     c->want = 0;
 }
 
-/* the next (or previous) place of needle from the cursor, selected; 0 none (it wraps round once) */
-int sx_code_find(SxWidget *w, const char *needle, int back)
+/* ---- find and replace (find.c says what matches) ---- */
+typedef struct { char *s; size_t n, cap; } Text;
+
+static void buf_add(Text *b, const char *s, size_t k)
+{
+    if (b->n + k + 1 > b->cap) {
+        size_t cap = (b->n + k + 1) * 2;
+        char *more = realloc(b->s, cap);
+        if (!more)
+            return;
+        b->s = more, b->cap = cap;
+    }
+    memcpy(b->s + b->n, s, k);
+    b->n += k;
+    b->s[b->n] = 0;
+}
+
+int sx_code_range(SxWidget *w, SxCodeRange *r)
+{
+    sel_range((Code *) w, &r->l1, &r->c1, &r->l2, &r->c2);
+    return r->l2 > r->l1;
+}
+
+/* in as it is, or all of the text; never past its end */
+static SxCodeRange range_of(Code *c, const SxCodeRange *in)
+{
+    SxCodeRange r = in ? *in : (SxCodeRange) { 0, 0, c->n - 1, c->len[c->n - 1] };
+    if (r.l2 >= c->n)
+        r.l2 = c->n - 1, r.c2 = c->len[r.l2];
+    if (r.l1 > r.l2)
+        r.l1 = r.l2, r.c1 = 0;
+    return r;
+}
+
+/* line l's part of r */
+static void part_of(Code *c, const SxCodeRange *r, int l, int *lo, int *hi)
+{
+    *lo = l == r->l1 ? r->c1 : 0;
+    *hi = l == r->l2 && r->c2 < c->len[l] ? r->c2 : c->len[l];
+    if (*lo > c->len[l])
+        *lo = c->len[l];
+}
+
+/* one that can be selected in line l between lo and hi: the first, or (back) the last */
+static int line_find(Code *c, SxFind *f, int l, int lo, int hi, int back, int *a, int *b)
+{
+    int got = 0, x, y;
+    while (lo <= hi && sx_find_in(f, c->line[l], c->len[l], lo, hi, &x, &y)) {
+        if (y > x) {
+            *a = x, *b = y, got = 1;
+            if (!back)
+                return 1;
+        }
+        lo = y > x ? y : next_char(c, l, y);    /* nothing at all found there (x*): one further */
+        if (y == x && y >= c->len[l])
+            break;
+    }
+    return got;
+}
+
+static void find_show(Code *c, int l, int a, int b)
+{
+    int was = c->top;
+    c->al = l, c->ac = a;
+    move_to(c, l, b, 1);
+    if (c->cl < was || c->cl >= was + rows(c)) {
+        a_third_down(c);
+        follow(c);                      /* wrapping: the found text really in view */
+    }
+}
+
+int sx_code_find(SxWidget *w, SxFind *f, const SxCodeRange *in, int back, int wrap)
 {
     Code *c = (Code *) w;
-    int nl = (int) strlen(needle);
-    if (!nl)
-        return 0;
-    int l1, c1, l2, c2;
+    SxCodeRange r = range_of(c, in);
+    int l1, c1, l2, c2, a, b, lo, hi, n = r.l2 - r.l1 + 1;
     sel_range(c, &l1, &c1, &l2, &c2);
-    for (int pass = 0; pass <= c->n; pass++) {
-        int l = back ? (l1 - pass + 2 * c->n) % c->n : (l2 + pass) % c->n;
-        const char *s = c->line[l];
-        const char *hit = NULL;
-        if (!back) {
-            int from = pass == 0 ? c2 : 0;
-            hit = strcasestr(s + from, needle);
-        } else {
-            int limit = pass == 0 ? c1 : c->len[l];
-            for (const char *p = strcasestr(s, needle); p && p - s + nl <= limit; p = strcasestr(p + 1, needle))
-                hit = p;
+    int l = back ? l1 : l2, at = back ? c1 : c2;
+    if (l < r.l1 || (l == r.l1 && at < r.c1))       /* the cursor is outside: from the nearer end */
+        l = back ? r.l2 : r.l1, at = back ? r.c2 : r.c1;
+    else if (l > r.l2 || (l == r.l2 && at > r.c2))
+        l = back ? r.l2 : r.l1, at = back ? r.c2 : r.c1;
+    for (int k = 0; k <= n; k++) {      /* the first line twice: from the cursor on, and at last up to there */
+        int x = back ? l - k : l + k;
+        if (x < r.l1 || x > r.l2) {
+            if (!wrap)
+                return 0;
+            x += x < r.l1 ? n : -n;
         }
-        if (hit) {
-            c->al = l, c->ac = (int) (hit - s);
-            move_to(c, l, (int) (hit - s) + nl, 1);
-            if (c->cl < c->top || c->cl >= c->top + rows(c)) {
-                c->top = c->cl - rows(c) / 3 < 0 ? 0 : c->cl - rows(c) / 3;
-                c->top_row = 0;
-                follow(c);              /* wrapping: the found text really in view */
-            }
+        part_of(c, &r, x, &lo, &hi);
+        if (!k && back)
+            hi = at < hi ? at : hi;
+        else if (!k)
+            lo = at > lo ? at : lo;
+        if (line_find(c, f, x, lo, hi, back, &a, &b)) {
+            find_show(c, x, a, b);
+            return 1;
+        }
+        if (k == n - 1 && !wrap)
+            return 0;
+    }
+    return 0;
+}
+
+int sx_code_find_edge(SxWidget *w, SxFind *f, int back)
+{
+    Code *c = (Code *) w;
+    int a, b;
+    for (int k = 0; k < c->n; k++) {
+        int l = back ? c->n - 1 - k : k;
+        if (line_find(c, f, l, 0, c->len[l], back, &a, &b)) {
+            find_show(c, l, a, b);
             return 1;
         }
     }
     return 0;
 }
 
-/* Replace (slynxedit's Ctrl+H): the selection, when it's what's searched for, becomes repl, then on
- * to the next one; 1 if one was replaced. One undo step each. */
-int sx_code_replace(SxWidget *w, const char *needle, const char *repl)
+int sx_code_replace(SxWidget *w, SxFind *f, const char *repl)
 {
     Code *c = (Code *) w;
-    int replaced = 0;
-    if (*needle && has_sel(c)) {
-        int l1, c1, l2, c2;
-        sel_range(c, &l1, &c1, &l2, &c2);
-        char *t = range_text(c, l1, c1, l2, c2);
-        if (t && !strcasecmp(t, needle)) {
-            c->last_kind = 0;
-            do_delete(c, l1, c1, l2, c2, 98);
-            do_insert(c, c->cl, c->cc, repl, 98);
-            c->last_kind = 0;
-            replaced = 1;
-        }
-        free(t);
-    }
-    sx_code_find(w, needle, 0);
-    sx_widget_redraw(w);
-    return replaced;
-}
-
-/* every one, from the top: how many; all of them one undo step */
-int sx_code_replace_all(SxWidget *w, const char *needle, const char *repl)
-{
-    Code *c = (Code *) w;
-    int nl = (int) strlen(needle), rl = (int) strlen(repl), n = 0;
-    if (!nl)
+    int l1, c1, l2, c2, a, b;
+    sel_range(c, &l1, &c1, &l2, &c2);
+    if (c->readonly || !has_sel(c) || l1 != l2 || !sx_find_in(f, c->line[l1], c->len[l1], c1, c->len[l1], &a, &b) ||
+        a != c1 || b != c2)
+        return 0;
+    char *put = sx_find_put(f, c->line[l1], repl);
+    if (!put)
         return 0;
     c->last_kind = 0;
-    for (int l = 0; l < c->n; l++)
-        for (int col = 0;;) {
-            const char *hit = strcasestr(c->line[l] + col, needle);
-            if (!hit)
-                break;
-            int at = (int) (hit - c->line[l]);
-            do_delete(c, l, at, l, at + nl, 97);
-            if (rl)
-                do_insert(c, l, at, repl, 97);
-            col = at + rl;
-            n++;
-        }
+    do_delete(c, l1, c1, l2, c2, 98);
+    do_insert(c, c->cl, c->cc, put, 98);
     c->last_kind = 0;
-    c->al = c->cl, c->ac = c->cc;
-    follow(c);
-    sx_widget_redraw(w);
+    free(put);
+    return 1;
+}
+
+/* every one, one undo step; from the last line up, so a new line put in moves nothing still to come */
+int sx_code_replace_all(SxWidget *w, SxFind *f, const char *repl, SxCodeRange *in)
+{
+    Code *c = (Code *) w;
+    SxCodeRange r = range_of(c, in);
+    int n = 0;
+    if (c->readonly)
+        return 0;
+    for (int l = r.l2; l >= r.l1; l--) {
+        int lo, hi, a, b, from = -1, to = 0, done = -1, more = 0;
+        Text o = { 0 };
+        part_of(c, &r, l, &lo, &hi);
+        for (int at = lo; at <= hi && sx_find_in(f, c->line[l], c->len[l], at, hi, &a, &b);) {
+            if (a == b && a == done) {  /* nothing at all, right behind the one before: that was it */
+                if (a >= hi)
+                    break;
+                at = next_char(c, l, a);
+                done = -1;
+                continue;
+            }
+            char *put = sx_find_put(f, c->line[l], repl);
+            if (from < 0)
+                from = a, to = a;
+            buf_add(&o, c->line[l] + to, (size_t) (a - to));
+            buf_add(&o, put ? put : "", put ? strlen(put) : 0);
+            free(put);
+            to = done = b;
+            more++;
+            if (a == b) {
+                if (b >= hi)
+                    break;
+                at = next_char(c, l, b);
+            } else {
+                at = b;
+            }
+        }
+        if (!more)
+            continue;
+        if (!n)
+            grp_begin(c);
+        n += more;
+        int el = l, ec = from;
+        grp_del(c, l, from, l, to);
+        if (o.n) {
+            end_of(l, from, o.s, &el, &ec);
+            grp_ins(c, l, from, o.s);
+        }
+        if (l == r.l2)
+            r.c2 += ec - to, r.l2 = el;
+        else
+            r.l2 += el - l;
+        free(o.s);
+    }
+    if (n) {
+        if (in)
+            *in = r;
+        c->cl = c->cl < c->n ? c->cl : c->n - 1;
+        c->cc = c->cc < c->len[c->cl] ? c->cc : c->len[c->cl];
+        while (c->cc > 0 && ((unsigned char) c->line[c->cl][c->cc] & 0xc0) == 0x80)
+            c->cc--;                    /* the start of a character */
+        c->al = c->cl, c->ac = c->cc;
+        c->want = column(c, c->cl, c->cc);
+        changed(c);
+        follow(c);
+    }
+    return n;
+}
+
+/* each: called once for a line with one in it (NULL: only counted); how many there are, as All would replace them */
+int sx_code_hits(SxWidget *w, SxFind *f, const SxCodeRange *in, void (*each)(int line, const char *text, void *d), void *d)
+{
+    Code *c = (Code *) w;
+    SxCodeRange r = range_of(c, in);
+    int n = 0;
+    for (int l = r.l1; l <= r.l2; l++) {
+        int lo, hi, a, b, here = 0, done = -1;
+        part_of(c, &r, l, &lo, &hi);
+        for (int at = lo; at <= hi && sx_find_in(f, c->line[l], c->len[l], at, hi, &a, &b);) {
+            int again = a == b && a == done;
+            here += !again;
+            done = again ? -1 : b;
+            if (a == b && b >= hi)
+                break;
+            at = a == b ? next_char(c, l, b) : b;
+        }
+        if (here && each)
+            each(l + 1, c->line[l], d);
+        n += here;
+    }
     return n;
 }
 
 /* bytes from … to of its text replaced by text (one undo step; marks move along) */
+/* ---- a rectangle (SxCodeBlock) ---- */
+void sx_code_block(SxWidget *w, const SxCodeBlock *b)
+{
+    Code *c = (Code *) w;
+    if (!b && !c->block_on)
+        return;
+    if (b && c->block_on && !memcmp(b, &c->block, sizeof *b))
+        return;
+    c->block_on = b != NULL;
+    if (b)
+        c->block = *b;
+    sx_widget_redraw(w);
+}
+
+void sx_code_on_pick(SxWidget *w, SxCallback fn, void *data)
+{
+    ((Code *) w)->on_pick = fn, ((Code *) w)->pick_data = data;
+}
+
+int sx_code_block_sel(SxWidget *w, SxCodeBlock *b)
+{
+    Code *c = (Code *) w;
+    int l1, c1, l2, c2;
+    sel_range(c, &l1, &c1, &l2, &c2);
+    int a = column(c, l1, c1), z = column(c, l2, c2), any = has_sel(c);
+    if (c->picking && c->pick_a >= 0) {
+        a = c->pick_a, z = c->pick_b;
+        any = a != z || l1 != l2;
+    } else if (any && !c1 && ((l2 > l1 && !c2) || (c->clicks == 3 && l1 == l2 && l2 == c->n - 1 && c2 == c->len[l2]))) {
+        *b = (SxCodeBlock) { l1, l2 > l1 ? l2 - 1 : l2, 0, -1 };       /* whole lines (three clicks) */
+        return 2;
+    }
+    *b = (SxCodeBlock) { l1, l2, a < z ? a : z, a < z ? z : a };
+    return any;
+}
+
+/* b's last line that is there; the empty one after the text's last line end isn't a line */
+static int block_last(Code *c, const SxCodeBlock *b)
+{
+    int last = b->l2 < c->n ? b->l2 : c->n - 1;
+    return last == c->n - 1 && last > b->l1 && !c->len[last] ? last - 1 : last;
+}
+
+char *sx_code_block_text(SxWidget *w, const SxCodeBlock *b, int *n)
+{
+    Code *c = (Code *) w;
+    Text t = { 0 };
+    *n = 0;
+    buf_add(&t, "", 0);
+    for (int l = b->l1; l <= block_last(c, b); l++) {
+        int from, to;
+        if (l > b->l1)
+            buf_add(&t, "\n", 1);       /* a short line is an empty one: the rows stay beside each other */
+        if (block_in(c, b, l, &from, &to) && to > from) {
+            buf_add(&t, c->line[l] + from, (size_t) (to - from));
+            (*n)++;
+        }
+    }
+    return t.s;
+}
+
+/* text put in before the rectangle, or (NULL) the rectangle taken out */
+static int block_edit(Code *c, const SxCodeBlock *b, const char *text)
+{
+    int n = 0, last = block_last(c, b), cl = c->cl;
+    if (c->readonly || (text && !*text))
+        return 0;
+    for (int l = b->l1; l <= last; l++) {
+        int from, to;
+        if (!block_in(c, b, l, &from, &to) || (!text && to == from))
+            continue;
+        if (!n++) {
+            unfold_for(c, b->l1, last);     /* nothing changes unseen */
+            grp_begin(c);
+        }
+        if (text)
+            grp_ins(c, l, from, text);
+        else
+            grp_del(c, l, from, l, to);
+    }
+    if (n) {
+        c->cl = c->al = cl;             /* the cursor stays in its line, at the rectangle's left */
+        c->cc = c->ac = byte_at(c, cl, b->c1);
+        c->want = column(c, c->cl, c->cc);
+        changed(c);
+    }
+    return n;
+}
+
+int sx_code_block_delete(SxWidget *w, const SxCodeBlock *b)
+{
+    return block_edit((Code *) w, b, NULL);
+}
+
+int sx_code_block_insert(SxWidget *w, const SxCodeBlock *b, const char *text)
+{
+    return block_edit((Code *) w, b, text);
+}
+
+/* a number as people write it: 12  -3.5  1.234,50  1,234.50; dec: the decimal sign, 0 when it isn't known. 1: it is
+ * one; 2: it is one, and *saw is the decimal sign it shows; 3: "1,234", both would do (dec decides) */
+static int number(const char *s, char dec, double *v, char *saw)
+{
+    char plain[64];
+    int n = 0, signs = 0, digits = 0;
+    char last = 0;
+    const char *at = NULL, *p = s;
+    if (*p == '-' || *p == '+')
+        plain[n++] = *p++;
+    const char *begin = p;
+    for (const char *q = p; *q; q++)
+        if (*q == '.' || *q == ',') {
+            signs++;
+            if (last && last != *q && strchr(q + 1, last))
+                return 0;               /* 1.2,3.4 */
+            last = *q, at = q;
+        } else if (*q >= '0' && *q <= '9') {
+            digits++;
+        } else {
+            return 0;
+        }
+    if (!digits || digits > 40 || (at && !at[1]))
+        return 0;
+    int two = signs && strchr(begin, last == '.' ? ',' : '.') != NULL, kind = 1;
+    if (two && strchr(begin, last) != at)
+        return 0;                       /* 1,2.3.4 */
+    if (two)
+        kind = 2;
+    else if (signs == 1)
+        kind = strlen(at + 1) == 3 && at > begin && at - begin <= 3 && *begin != '0' ? 3 : 2;
+    if (kind == 2)
+        *saw = last;
+    else if (kind == 3 && dec != last)
+        at = NULL;                      /* it parts the thousands */
+    else if (kind == 1)
+        at = NULL;
+    int group = -1;                     /* digits since the last sign: thousands come in threes */
+    for (const char *q = begin; *q && q != at; q++) {
+        if (*q == '.' || *q == ',') {
+            if (group == 0 || (group > 0 && group != 3) || q == begin || (group < 0 && q - begin > 3))
+                return 0;
+            group = 0;
+        } else {
+            plain[n++] = *q;
+            if (group >= 0)
+                group++;
+        }
+    }
+    if (group >= 0 && group != 3)
+        return 0;                       /* 27.12.2026 */
+    if (at) {
+        plain[n++] = '.';
+        for (const char *q = at + 1; *q; q++)
+            plain[n++] = *q;
+    }
+    plain[n] = 0;
+    /* (strtod: LC_NUMERIC stays C in slynx's programs) */
+    *v = strtod(plain, NULL);
+    return kind;
+}
+
+typedef struct {
+    int at;                             /* which line it was */
+    int none;
+    double v;
+    wchar_t *key;
+} SortLine;
+
+static struct {
+    int down, numbers;
+    locale_t loc;
+} SORT;
+
+static int sort_cmp(const void *x, const void *y)
+{
+    const SortLine *a = x, *b = y;
+    if (a->none != b->none)
+        return a->none - b->none;       /* nothing there: last, both ways */
+    int d = 0;
+    if (!a->none && SORT.numbers)
+        d = (a->v > b->v) - (a->v < b->v);
+    else if (!a->none)
+        d = SORT.loc ? wcscoll_l(a->key, b->key, SORT.loc) : wcscmp(a->key, b->key);
+    if (!d)
+        return a->at - b->at;
+    return SORT.down ? -d : d;
+}
+
+int sx_code_block_sort(SxWidget *w, const SxCodeBlock *b, int down, int *numbers)
+{
+    Code *c = (Code *) w;
+    int n = block_last(c, b) - b->l1 + 1, moved = 0, some = 0;
+    *numbers = 0;
+    if (c->readonly || n < 2)
+        return 0;
+    SortLine *s = calloc((size_t) n, sizeof *s);
+    char **cell = calloc((size_t) n, sizeof *cell), **text = calloc((size_t) n, sizeof *text);
+    for (int i = 0; i < n; i++) {       /* what stands there, without the spaces around it */
+        int l = b->l1 + i, from, to;
+        s[i].at = i;
+        if (!block_in(c, b, l, &from, &to))
+            to = from;
+        while (from < to && (c->line[l][from] == ' ' || c->line[l][from] == '\t'))
+            from++;
+        while (to > from && (c->line[l][to - 1] == ' ' || c->line[l][to - 1] == '\t'))
+            to--;
+        cell[i] = strndup(c->line[l] + from, (size_t) (to - from));
+        s[i].none = to == from;
+        some += !s[i].none;
+    }
+    SORT.down = down;
+    /* the order of the letters' language (LC_CTYPE), not LC_COLLATE: Slackware sets that to C, for ls, and an Ä
+     * would come after the Z */
+    const char *lang = setlocale(LC_CTYPE, NULL);
+    SORT.loc = newlocale(LC_NUMERIC_MASK, "", (locale_t) 0);
+    locale_t ours = newlocale(LC_COLLATE_MASK | LC_CTYPE_MASK, lang ? lang : "C", SORT.loc);
+    if (ours)
+        SORT.loc = ours;
+    /* numbers? One that shows its decimal sign tells it for all, else the language */
+    char dec = 0, saw;
+    int all = some > 0;
+    for (int i = 0; i < n && all; i++)
+        if (!s[i].none) {
+            int k = number(cell[i], 0, &s[i].v, &saw);
+            if (k == 2 && dec && dec != saw)
+                all = 0;                /* 1.5 and 1,5 in one column */
+            else if (k == 2)
+                dec = saw;
+            all = all && k;
+        }
+    if (!dec)
+        dec = SORT.loc && *nl_langinfo_l(RADIXCHAR, SORT.loc) == ',' ? ',' : '.';
+    for (int i = 0; i < n && all; i++)
+        if (!s[i].none)
+            all = number(cell[i], dec, &s[i].v, &saw) != 0;
+    SORT.numbers = *numbers = all;
+    for (int i = 0; i < n && !all; i++) {       /* text: big and small letters alike */
+        size_t k = strlen(cell[i]), o = 0;
+        s[i].key = calloc(k + 1, sizeof *s[i].key);
+        mbstate_t st = { 0 };
+        for (size_t p = 0; p < k;) {
+            wchar_t ch;
+            size_t m = mbrtowc(&ch, cell[i] + p, k - p, &st);
+            if (!m || m >= (size_t) -2) {
+                ch = (unsigned char) cell[i][p], m = 1;
+                memset(&st, 0, sizeof st);
+            }
+            s[i].key[o++] = (wchar_t) towlower((wint_t) ch);
+            p += m;
+        }
+    }
+    qsort(s, (size_t) n, sizeof *s, sort_cmp);
+    for (int i = 0; i < n; i++)
+        moved += s[i].at != i;
+    if (moved) {
+        for (int i = 0; i < n; i++)
+            text[i] = strdup(c->line[b->l1 + i]);
+        unfold_for(c, b->l1, b->l1 + n - 1);
+        grp_begin(c);
+        for (int i = 0; i < n; i++)     /* line by line in its place: fast in the middle of a big file too */
+            if (strcmp(text[i], text[s[i].at])) {
+                grp_del(c, b->l1 + i, 0, b->l1 + i, c->len[b->l1 + i]);
+                if (*text[s[i].at])
+                    grp_ins(c, b->l1 + i, 0, text[s[i].at]);
+            }
+        c->cc = byte_at(c, c->cl, b->c1);
+        c->al = c->cl, c->ac = c->cc;
+        c->want = column(c, c->cl, c->cc);
+        changed(c);
+    }
+    for (int i = 0; i < n; i++)
+        free(cell[i]), free(text[i]), free(s[i].key);
+    free(cell), free(text), free(s);
+    if (SORT.loc)
+        freelocale(SORT.loc);
+    return moved ? n : 0;
+}
+
 void sx_code_replace_bytes(SxWidget *w, size_t from, size_t to, const char *text)
 {
     Code *c = (Code *) w;
@@ -2718,6 +3791,7 @@ void sx_code_set_lang(SxWidget *w, int i)
     if (i < 0 || i >= sx_code_lang_count())
         return;
     c->lang = i;
+    c->blk_ok = 0;
     c->state_ok = 0;
     sx_widget_redraw(w);
 }
@@ -2789,6 +3863,147 @@ void sx_code_suggest(SxWidget *w, SxCodeWords more, void *data, int on)
         c->sug[0] = 0;
         sx_widget_redraw(w);
     }
+}
+
+/* blocks can be closed, a triangle beside each first line's number; off: all open, no triangles */
+void sx_code_folding(SxWidget *w, int on)
+{
+    Code *c = (Code *) w;
+    c->folding = on;
+    if (!on)
+        sx_code_fold_all(w, 0);
+    sx_widget_redraw(w);
+}
+
+/* every block that isn't in another one closed (its inner ones stay as they are), or every one open */
+void sx_code_fold_all(SxWidget *w, int close)
+{
+    Code *c = (Code *) w;
+    if (close && c->folding) {
+        find_blocks(c);
+        for (int l = 0; c->blk_ok && l < c->n; l++)
+            if (c->fold[l] || c->blk[l]) {
+                if (!c->fold[l])
+                    c->fold[l] = c->blk[l];
+                l += c->fold[l];
+            }
+    } else {
+        memset(c->fold, 0, sizeof *c->fold * (size_t) c->n);
+    }
+    int at = view_row(c);
+    hide_again(c);
+    if (close && at > 0)
+        view_to(c, at < all_rows(c) - rows(c) / 2 ? at : 0);
+    fold_closed(c);
+    follow(c);
+}
+
+int sx_code_folded(SxWidget *w)
+{
+    return ((Code *) w)->n_fold;
+}
+
+void sx_code_numbers(SxWidget *w, int on)
+{
+    ((Code *) w)->no_numbers = !on;
+    sx_widget_redraw(w);
+}
+
+void sx_code_guides(SxWidget *w, int on)
+{
+    ((Code *) w)->guides = on;
+    sx_widget_redraw(w);
+}
+
+void sx_code_autoindent(SxWidget *w, int on)
+{
+    ((Code *) w)->no_indent = !on;
+}
+
+/* Indentation ▸ Indent, Remove indentation: only what lib/indent.c can read; in Python and YAML the
+ * indentation is the meaning, shell and Lua have words for brackets, Perl hides them too well */
+int sx_code_can_indent(SxWidget *w, int none)
+{
+    Code *c = (Code *) w;
+    return !c->readonly && (indent_kind(c) || (none && c->lang == L_NONE));
+}
+
+int sx_code_indent(SxWidget *w, int none, int *line)
+{
+    Code *c = (Code *) w;
+    int a = 0, b = c->n - 1, bad = 0, moved = 0;
+    *line = 0;
+    if (!sx_code_can_indent(w, none))
+        return SX_INDENT_FAILED;
+    if (has_sel(c))
+        sel_blocks(c, &a, &b);
+    int *cols = malloc((size_t) c->n * sizeof *cols);
+    if (!cols)
+        return SX_INDENT_FAILED;
+    int r = none ? indent_none_for(c->line, c->len, c->n, indent_kind(c), a, b, cols, &bad)
+                 : indent_cols_for(c->line, c->len, c->n, indent_kind(c), a, b, c->tab, c->tab, guide_step(c), cols, &bad);
+    if (r != IND_OK) {
+        free(cols);
+        *line = bad + 1;
+        return r == IND_BRACKETS ? SX_INDENT_BRACKETS : r == IND_HTML ? SX_INDENT_HTML : SX_INDENT_FAILED;
+    }
+    int al = c->al, ac = c->ac, cl = c->cl, cc = c->cc;
+    for (int l = a; l <= b; l++) {
+        if (cols[l] < 0)
+            continue;
+        int k = indent_of(c, l), tabs = c->spaces ? 0 : cols[l] / c->tab, sp = cols[l] - tabs * c->tab, n = tabs + sp;
+        char *in = malloc((size_t) n + 1);
+        if (!in)
+            break;
+        memset(in, '\t', (size_t) tabs);
+        memset(in + tabs, ' ', (size_t) sp);
+        in[n] = 0;
+        if (n != k || memcmp(in, c->line[l], (size_t) n)) {
+            if (!moved++)
+                grp_begin(c);
+            grp_del(c, l, 0, l, k);         /* the spaces at its start, never more */
+            if (n)
+                grp_ins(c, l, 0, in);
+            if (l == al)                    /* the cursor and the selection stay at their letters */
+                ac = ac >= k ? ac - k + n : ac < n ? ac : n;
+            if (l == cl)
+                cc = cc >= k ? cc - k + n : cc < n ? cc : n;
+        }
+        free(in);
+    }
+    free(cols);
+    if (moved) {
+        c->al = al, c->ac = ac, c->cl = cl, c->cc = cc;
+        c->want = column(c, c->cl, c->cc);
+        changed(c);
+        follow(c);
+    }
+    return moved;
+}
+
+void sx_code_commands(SxWidget *w, int on)
+{
+    ((Code *) w)->no_commands = !on;
+}
+
+void sx_code_duplicate(SxWidget *w)
+{
+    duplicate_lines((Code *) w);
+}
+
+void sx_code_join(SxWidget *w)
+{
+    join_lines((Code *) w);
+}
+
+void sx_code_case(SxWidget *w, int how)
+{
+    change_case((Code *) w, how);
+}
+
+void sx_code_suggest_keys(SxWidget *w, int keys)
+{
+    ((Code *) w)->take_keys = keys;
 }
 
 /* a word in w's text that starts with start (n bytes) and is longer (for another one's suggestions);

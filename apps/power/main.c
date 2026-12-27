@@ -22,7 +22,8 @@
  *   the screensaver   what slynxsys → slynxsaver says (sx_saver_start) in a full-screen window of ours
  *                     that holds keyboard and mouse, so the first key or movement only ends it (and
  *                     goes nowhere else). The screen going off ends it; the lock coming starts
- *                     slynxlock --saver, which shows it on behind the lock until a key or the mouse
+ *                     slynxlock --saver, which shows it on behind the lock until a key or the mouse;
+ *                     locked already (Super+L): the lock is told (_SLYNX_LOCK_SAVER) and shows it
  *
  * Sleep, restart and shut down go through elogind (org.freedesktop.login1): no root needed for
  * the session in front of the screen. */
@@ -57,7 +58,7 @@ static time_t CONF_MTIME;
 
 /* what we did, so it can be undone */
 static int DIMMED, DIM_FROM;            /* the brightness before dimming */
-static int OFF, LOCKED_BY_IDLE, SLEPT_BY_IDLE;
+static int OFF, LOCKED_BY_IDLE, SLEPT_BY_IDLE, LOCK_SAVER;     /* LOCK_SAVER: it shows over the lock */
 static Window SAVER_WIN;                /* the screensaver's window while it shows */
 static pid_t SAVER_PID;
 static int SAVER_X, SAVER_Y;            /* the pointer when it began: a little shake isn't a move */
@@ -497,6 +498,21 @@ static void at_login(void)
         bt_look(A, NULL);
 }
 
+/* the screensaver over the lock, on or off: slynxlock does it (on_other). A message, not a signal: a slynxlock that
+ * doesn't know it goes on as it is */
+static void lock_saver(int on)
+{
+    XEvent e = { 0 };
+    e.xclient.type = ClientMessage;
+    e.xclient.window = A->root;
+    e.xclient.message_type = XInternAtom(A->dpy, "_SLYNX_LOCK_SAVER", False);
+    e.xclient.format = 32;
+    e.xclient.data.l[0] = on;
+    XSendEvent(A->dpy, A->root, False, StructureNotifyMask, &e);
+    XFlush(A->dpy);
+    LOCK_SAVER = on;
+}
+
 /* SIGTERM, SIGINT, SIGHUP: brightness back first, then gone */
 static volatile sig_atomic_t QUIT;
 static void on_quit(int sig)
@@ -516,7 +532,7 @@ static void idle_tick(int where)
     if (idle_s < TICK_MS / 1000 + 1) {  /* someone's there: everything back */
         saver_stop();
         undim();
-        OFF = LOCKED_BY_IDLE = SLEPT_BY_IDLE = 0;
+        OFF = LOCKED_BY_IDLE = SLEPT_BY_IDLE = LOCK_SAVER = 0;
         return;
     }
     if (screen_kept_on())
@@ -525,6 +541,8 @@ static void idle_tick(int where)
     int saver = C.saver[where] * 60;
     if (saver && idle_s >= saver && !SAVER_WIN && !OFF && !LOCKED_BY_IDLE && !locker_running())
         saver_start();
+    else if (saver && idle_s >= saver && !SAVER_WIN && !OFF && !LOCK_SAVER && lock_is_up())
+        lock_saver(1);                  /* locked by hand, or before the screensaver was due */
     if (dim && idle_s >= dim && !DIMMED && !OFF) {
         int now, max;
         if (backlight_get(&now, &max) && now > 0) {
@@ -541,6 +559,8 @@ static void idle_tick(int where)
     }
     if (off && idle_s >= off && !OFF) {
         saver_stop();                   /* dark anyway: the graphics card may rest */
+        if (saver)
+            lock_saver(0);
         screen_off();
     }
     static int lock_tries;

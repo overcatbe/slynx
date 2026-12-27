@@ -93,6 +93,8 @@ Mail gives read access to the newest mails of all mailboxes in [slynxmail > doc:
 
 Tasks run by cron: daily, weekly, hourly, every few minutes or hours, once. Each run is a chat, a notification appears when it is done. If no model is running, the job starts one; a running one is used as it is.
 
+Post the result in AIchatSX: the answer & its pictures also appear in AIchatSX, in Main, as a message of the persona, on linked machines & [the phone > doc:aichatsx] as well. Ticked sessions read the message. If AIchatSX is closed, the result is only a chat here. Off by default.
+
 == Writing
 
 Longer texts as projects with chapters. Talk discusses the open chapter with an AI persona, its changes are proposed in the text: Take, No, Edit…, Take all, No to all. Memory keeps notes on each chapter, the cast, the threads; what the user edits is locked. Keep versions saves every change with git.
@@ -111,7 +113,7 @@ key: Ctrl+S | save; otherwise within a minute
 
 == Export, import an AI persona
 
-Export… writes one zip with a selection of picture, memories, modes, LoRA, knowledge, jobs, voice. Chats & rights are never included. An imported AI persona has no rights, its jobs are paused. A LoRA given as a link is downloaded only on request & checked with SHA-256. A zip that contains links to other files or folders isn't imported.
+Export… writes one zip with a selection of picture, memories, modes, LoRA, knowledge, jobs, voice. Chats & rights are never included. An imported AI persona has no rights, its jobs are paused & don't post in AIchatSX. A LoRA given as a link is downloaded only on request & checked with SHA-256. A zip that contains links to other files or folders isn't imported.
 
 == Commands
 

@@ -14,21 +14,27 @@ cmd: slynxedit --compare file file | compare two files
 
 == Keys
 
+The usual keys. slynxsys, Programs, slynxedit, Keys (or View, Edit keys…) sets others, also for commands that have none.
+
 key: Ctrl+N, Ctrl+O | new file, open a file
 key: Ctrl+S, Ctrl+Shift+S | save, save as
+key: Ctrl+Shift+A | save all files with changes; one that was changed on the disk too is left out
 key: Ctrl+R | reload from the disk
 key: Ctrl+W, middle click on the tab | close the file
 key: Ctrl+Q | close the window
 key: Ctrl+Tab, Ctrl+Shift+Tab | next, previous file
-key: Ctrl+F | find: Enter next, Shift+Enter previous, Esc closes
+key: Ctrl+F | find: Enter next, Shift+Enter previous, Esc closes, Replace… opens find & replace
 key: Ctrl+H | find & replace
 key: Ctrl+Shift+F | search the folder
 key: Ctrl+G | go to a line
+key: Ctrl+Shift+B | columns: a rectangle of the text by its numbers
 key: Ctrl+B | show or hide the folder
 key: ↑, ↓, Enter | in the folder: move, open
 key: Ctrl+\ | column view
 key: F4 | terminal below the file
+key: Ctrl+T | terminal window in the folder of the file
 key: F10 | wrap long lines
+key: F11 | full screen, Esc leaves it
 key: Ctrl+plus, Ctrl+minus, Ctrl+0 | zoom, reset
 key: Ctrl+, | settings
 
@@ -37,7 +43,10 @@ In the text:
 key: Ctrl+Z | undo
 key: Ctrl+Y, Ctrl+Shift+Z | redo
 key: Ctrl+/, Ctrl+# | comment on or off
-key: Ctrl+D | duplicate the lines
+key: Ctrl+D, Ctrl+. | duplicate the lines; with a part of one line selected, only that part
+key: Ctrl+J | join the selected lines, or this one and the next
+key: Ctrl+U, Ctrl+L | upper case, lower case: the selection or the word at the cursor
+key: Ctrl+Alt+U | capitalize: each word's first letter
 key: Alt+↑, Alt+↓ | move the lines
 key: Tab, Shift+Tab | indent, unindent
 key: Home | first character, again: start of the line
@@ -55,6 +64,46 @@ Saving a file that needs root prompts for the root password through polkit and k
 Encoding (UTF-8, Latin-1) & line endings (LF, CRLF) stay as they are in the file. Text, Encoding or Line endings changes them with the next save.
 
 A right click in the tree: New file…, New folder…, Rename…, Move to trash, Copy path, Show in millerSX, Open terminal here.
+
+Text, Indentation (or a right click on the tab): Indent new lines keeps the indentation after Enter, for this file while it is open.
+
+Indent sets the indentation of the selected lines, or of the whole file, by the brackets; one step is Width in the settings. Remove indentation takes it away. Only the spaces at the start of the lines change, Ctrl+Z undoes it in one step. For C, CSS, JavaScript, PHP, JSON, Rust, Go; Remove indentation also for plain text. If a bracket has no partner or there is HTML in the code, nothing changes and the line is shown below.
+
+== Find and replace
+
+Upper & lower case count as the same. The boxes under the field:
+
+- Wildcards: * stands for any characters, ? for one, neither for a space. slynx* finds slynxedit and slynxbar
+- Regex: a regular expression as in grep -E. [0-9]+ finds a number. In Replace with \1 is what the first ( ) found, \0 all of it, \n a new line: ([0-9]+)px replaced with \1pt turns 12px into 12pt
+- All open files: Find goes on into the next file. All asks before it replaces in more than one; nothing is saved by that, Ctrl+Z works in each file
+- Selection only: when several lines were selected as the bar opened
+
+Find all lists every line, a click goes there. Search the folder (Ctrl+Shift+F) has Wildcards & Regex too. Replacing works in open files only.
+
+== Columns
+
+Text, Columns… (Ctrl+Shift+B): a rectangle of the text, from one column to another, in all lines or from one line to another. What is meant is coloured.
+
+Selected before from the top left corner to the bottom right one, the numbers are filled in. A selection within one line gives its columns, for all lines. While the bar is open, the mouse selects the rectangle: within one line only the columns change, over several lines the lines too. Three clicks on a line choose that line, the columns stay. The column of the cursor is in the line below.
+
+- Copy, Cut: the rectangle as text, a row for each line
+- Delete: what is after it moves to the left
+- Sort ↑, Sort ↓: the whole lines in the order of what stands in the rectangle, A to Z and 1 to 9, or the other way round
+- Insert before: puts the text in front of the first column, in each line
+
+Sorting: as numbers if everything there is a number (12.50, 1,234.50, 1.234,50), else as text, A like a. Equal entries keep their order: sorted by price, then by city, each city has its prices in order. Empty entries come last. Dates are sorted right as 2026-12-27, not as 27.12.2026. Without a heading in line 1: All lines off, Lines from 2.
+
+An empty second number for the columns: to the end of each line. Lines that are too short stay as they are; copied they give an empty row. Closed blocks open before something changes in them. Ctrl+Z takes it back in one step.
+
+== View
+
+Line numbers, Wrap long lines, Spaces and tabs, Indentation lines (a thin vertical line at each step of the indentation): for all open files until the window closes. What they are at the start is in the settings. Full screen, Column view, Folder and Terminal are there too.
+
+== Blocks
+
+A click on the triangle beside a line number closes the block that begins there, another click opens it. The lines stay in the file, they are only not shown: … stands for them. View, Close all blocks closes the outermost ones.
+
+By the brackets { and [ in C, CSS, JavaScript, PHP, JSON, Rust, Go; by the indentation in Python, YAML, HTML, shell, Lua, Perl, SQL. Find and Go to line open a block if they lead into it. If a selection with closed lines is deleted or overwritten, the first key press only opens them. While two files are compared, all blocks are open.
 
 == Tabs, column view
 
@@ -77,19 +126,31 @@ C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON, conf & ini, D
 
 == Suggestions
 
-Off by default. After two letters at the end of a line, the rest of a word appears dim: from this file, from the other open files, from the language. → inserts it.
+Off by default. After two letters at the end of a line, the rest of a word appears dim: from this file, from the other open files, from the language. → inserts it, or Tab, or both: Accept with, in the settings. Without a suggestion Tab indents as usual.
+
+== Your own keys
+
+slynxsys, Programs, slynxedit, Keys: Set… takes the next keys pressed, × leaves the command without one. Several with commas. A key that another command has is asked about first. Open windows change at once, the menus show the new keys.
+
+Not available: a letter without Ctrl or Alt, and the keys for the text itself (Ctrl+C, X, V, A, Z, Y, Tab, the arrows), zoom, F11, Ctrl+Shift+U. A key of slynx-wm never reaches slynxedit. In slynxedit's terminal the keys go to the shell.
+
+In the file, one line per command: key-comment = Ctrl+D, Ctrl+/. For none: key-comment = none.
 
 == Settings
 
 set: Opens with | A new document, Last session | A new document
 set: Width | 1 to 16 spaces for a tab | 4
 set: Tab types spaces | on, off | on
+set: Indent new lines | on, off | on
 set: Show spaces and tabs | on, off | off
 set: Trim line ends on save | not in Markdown files | on
 set: Wrap long lines | on, off | on
+set: Line numbers | on, off | on
+set: Show indentation lines | on, off | off
 set: Suggestions as you type | on, off | off
+set: Accept with | →, Tab, one or both | →
 
 == Files on the disk
 
-file: ~/.config/slynx/edit | settings
+file: ~/.config/slynx/edit | settings, keys
 file: ~/.local/state/slynx/edit | the last session

@@ -4,9 +4,10 @@
  * the keys as text ("Ctrl+Alt+T", several with commas, "none") and Set…, which takes the next keys
  * you press. Saved in ~/.config/slynx/keys; slynx-wm takes them at once. The keys that stay as
  * they are come under them. Your own: a key and a command each (own-N-key, own-N-cmd), the ones
- * there plus two empty rows (more after Apply), up to SLYNX_MAX_OWN. */
-#include "../sys.h"
-#include "../../wm/keys.h"
+ * there plus two empty rows (more after Apply), up to SLYNX_MAX_OWN.
+ *
+ * The lines, Set… and the questions serve slynxedit's keys too (keyset.h): K is the list on the page now. */
+#include "../keyset.h"
 #include <X11/XKBlib.h>
 #include <X11/Xatom.h>
 #include <string.h>
@@ -25,25 +26,27 @@ static void on_alt_drag(SxWidget *w, void *data)
                                                     : _("Couldn't write ~/.config/slynx/wm."));
 }
 
-static SxWidget *FIELD[SLYNX_N_KEYS];
+static const KeySet *K;
+static SxWidget *FIELD[KEYS_MOST];
 static SxWidget *OWN_KEY[SLYNX_MAX_OWN], *OWN_CMD[SLYNX_MAX_OWN];
-#define N_LINES (SLYNX_N_KEYS + SLYNX_MAX_OWN)
-static SxWidget *NOTE[N_LINES];         /* beside each key field: what's wrong with it, in red */
+#define N_LINES (K->n + SLYNX_MAX_OWN)
+#define LINES_MOST (KEYS_MOST + SLYNX_MAX_OWN)
+static SxWidget *NOTE[LINES_MOST];         /* beside each key field: what's wrong with it, in red */
 static struct {
     SxCallback cb;                      /* the field's own (the form's binding), called first */
     void *data;
     int seq;                            /* when it was last changed here: the newer one asks */
-} PREV[N_LINES];
+} PREV[LINES_MOST];
 static int SEQ;
 static SysForm *FORM;
 static SxWidget *REMAP;                 /* the yellow note: a layout of yours puts another key on Alt … */
 static void remap_check(void);
 static int recheck(void);
 
-/* the key field a Set… is for: an action's, or your own row's (SLYNX_N_KEYS + row) */
+/* the key field a Set… is for: an action's, or your own row's (K->n + row) */
 static SxWidget *key_field(int which)
 {
-    return which < SLYNX_N_KEYS ? FIELD[which] : OWN_KEY[which - SLYNX_N_KEYS];
+    return which < K->n ? FIELD[which] : OWN_KEY[which - K->n];
 }
 
 /* ---- Set…: the next keys pressed (the keyboard is ours meanwhile, so even Alt+Tab and Super
@@ -65,28 +68,13 @@ static void capture_end(void)
     CAP.which = -1;
 }
 
-/* which other action (or own row: SLYNX_N_KEYS + row) has this combination too? -1 none */
+/* which other action (or own row: K->n + row) has this combination too? -1 none */
 static int used_by(int self, KeySym ks, unsigned mods);
-
-/* the keys under "Always": slynx-wm's own, never anyone else's */
-static int fixed_key(KeySym ks, unsigned mods)
-{
-    unsigned ca = ControlMask | Mod1Mask;
-    if (ks == XK_Tab && (mods == Mod1Mask || mods == (Mod1Mask | ShiftMask)))
-        return 1;
-    if (ks == XK_Print && !mods)
-        return 1;
-    if (ks == XK_s && mods == (Mod4Mask | ShiftMask))
-        return 1;
-    if ((mods & ~ShiftMask) == ca && (ks == XK_Left || ks == XK_Right || (ks >= XK_1 && ks <= XK_8)))
-        return 1;
-    return mods == ca && (ks == XK_Escape || (ks >= XK_F1 && ks <= XK_F12));
-}
 
 /* "Open slynxcontrol": its "Super" is the tap, not a combination */
 static int is_super_word(int which, const char *t)
 {
-    return which < SLYNX_N_KEYS && !strcmp(SLYNX_KEYS[which].id, "control") &&
+    return which < K->n && !strcmp(K->at(which)->id, "control") &&
            (!strcasecmp(t, "Super") || !strcasecmp(t, "Win"));
 }
 
@@ -111,11 +99,11 @@ static char *next_tok(char **p)
 /* a line's name, for the questions: an action's, or your own key's command */
 static void line_name(int which, char *out, size_t n)
 {
-    if (which < SLYNX_N_KEYS) {
-        snprintf(out, n, "%s", _(SLYNX_KEYS[which].name));
+    if (which < K->n) {
+        snprintf(out, n, "%s", _(K->at(which)->name));
         return;
     }
-    SxWidget *c = OWN_CMD[which - SLYNX_N_KEYS];
+    SxWidget *c = OWN_CMD[which - K->n];
     const char *cmd = c ? sx_entry_get(c) : "";
     snprintf(out, n, *cmd ? _("your own key (%.40s)") : _("your own key"), cmd);
 }
@@ -129,13 +117,13 @@ static void take_from(int which, KeySym ks, unsigned mods)
     while ((t = next_tok(&p))) {
         KeySym k;
         unsigned m;
-        if (slynx_key_parse(t, &k, &m) && k == ks && m == mods)
+        if (K->parse(t, &k, &m) && k == ks && m == mods)
             continue;
         if (*out)
             strncat(out, ", ", sizeof out - strlen(out) - 1);
         strncat(out, t, sizeof out - strlen(out) - 1);
     }
-    sx_entry_set(fw, *out ? out : which < SLYNX_N_KEYS ? "none" : "");
+    sx_entry_set(fw, *out ? out : which < K->n ? "none" : "");
     sx_widget_changed(fw);
 }
 
@@ -152,7 +140,7 @@ static int first_clash(int *mine, int *theirs, KeySym *ks, unsigned *mods)
         while ((t = next_tok(&p))) {
             KeySym k;
             unsigned m;
-            if (is_super_word(a, t) || !slynx_key_parse(t, &k, &m))
+            if (is_super_word(a, t) || !K->parse(t, &k, &m))
                 continue;
             int b = used_by(a, k, m);
             if (b < 0)
@@ -169,7 +157,7 @@ static int first_clash(int *mine, int *theirs, KeySym *ks, unsigned *mods)
 
 static int used_by(int self, KeySym ks, unsigned mods)
 {
-    for (int a = 0; a < SLYNX_N_KEYS + SLYNX_MAX_OWN; a++) {
+    for (int a = 0; a < K->n + SLYNX_MAX_OWN; a++) {
         SxWidget *fw = key_field(a);
         if (a == self || !fw)
             continue;
@@ -181,7 +169,7 @@ static int used_by(int self, KeySym ks, unsigned mods)
                 *next++ = 0;
             KeySym k;
             unsigned m;
-            if (slynx_key_parse(one, &k, &m) && k == ks && m == mods)
+            if (K->parse(one, &k, &m) && k == ks && m == mods)
                 return a;
         }
     }
@@ -195,13 +183,13 @@ static struct {
     KeySym ks;
     unsigned mods;
 } ASK;
-static int keys_apply(SysForm *f, char *msg, int len);
+static int lines_apply(SysForm *f, char *msg, int len);
 
 static void take_answer(int button, const char *text, int ticked, void *data)
 {
     (void) text; (void) ticked; (void) data;
     char combo[64], msg[256];
-    slynx_key_format(ASK.ks, ASK.mods, combo, sizeof combo);
+    K->format(ASK.ks, ASK.mods, combo, sizeof combo);
     if (button != 1) {
         snprintf(msg, sizeof msg, ASK.from_apply ? _("Not applied: %s is set twice.") : _("Not changed."), combo);
         sys_status(msg);
@@ -217,7 +205,7 @@ static void take_answer(int button, const char *text, int ticked, void *data)
         recheck();
         return;
     }
-    if (keys_apply(FORM, msg, sizeof msg))     /* the next clash, or saved */
+    if (lines_apply(FORM, msg, sizeof msg))     /* the next clash, or saved */
         form_clean(FORM);
     sys_status(msg);
 }
@@ -226,7 +214,7 @@ static void ask_take(int mine, int theirs, KeySym ks, unsigned mods, int from_ap
 {
     ASK.mine = mine, ASK.theirs = theirs, ASK.ks = ks, ASK.mods = mods, ASK.from_apply = from_apply;
     char combo[64], who[128], here[128], q[400];
-    slynx_key_format(ks, mods, combo, sizeof combo);
+    K->format(ks, mods, combo, sizeof combo);
     line_name(theirs, who, sizeof who);
     line_name(mine, here, sizeof here);
     snprintf(q, sizeof q, _("%s is taken by \"%s\". Use it for \"%s\" instead?"), combo, who, here);
@@ -247,7 +235,7 @@ static int capture_key(SxWindow *w, KeySym ks, unsigned state, void *data)
         return 1;
     }
     if ((ks == XK_BackSpace || ks == XK_Delete) && !(state & SLYNX_KEY_MODS)) {
-        sx_entry_set(key_field(a), a < SLYNX_N_KEYS ? "none" : "");
+        sx_entry_set(key_field(a), a < K->n ? "none" : "");
         sx_widget_changed(key_field(a));
         sys_status(_("No key for it now; Apply keeps that."));
         capture_end();
@@ -257,10 +245,16 @@ static int capture_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     XConvertCase(ks, &lower, &upper);
     unsigned mods = state & SLYNX_KEY_MODS;
     char combo[64], msg[256];
-    slynx_key_format(lower, mods, combo, sizeof combo);
+    K->format(lower, mods, combo, sizeof combo);
+    KeySym as_ks;
+    unsigned as_mods;
+    if (K->parse(combo, &as_ks, &as_mods))      /* as the list has it: slynxedit's signs are without the Shift */
+        lower = as_ks, mods = as_mods;
     capture_end();
-    if (fixed_key(lower, mods)) {       /* Alt+Tab, Print …: never another's */
-        snprintf(msg, sizeof msg, _("%s is always slynx's: pick another key."), combo);
+    int fixed = K->fixed(lower, mods);
+    if (fixed) {                        /* Alt+Tab, Print …: never another's */
+        snprintf(msg, sizeof msg, fixed == 2 ? _("%s alone is for typing: add Ctrl or Alt.")
+                                             : _("%s is always slynx's: pick another key."), combo);
         sys_status(msg);
         return 1;
     }
@@ -271,7 +265,7 @@ static int capture_key(SxWindow *w, KeySym ks, unsigned state, void *data)
     }
     sx_entry_set(key_field(a), combo);
     sx_widget_changed(key_field(a));
-    if (!mods)
+    if (!mods && K->whole_desktop)
         snprintf(msg, sizeof msg, _("%s alone: no program gets that key any more. Apply keeps it."), combo);
     else
         snprintf(msg, sizeof msg, _("%s; Apply keeps it."), combo);
@@ -295,9 +289,9 @@ static void on_set(SxWidget *b, void *data)
     CAP.old_key = w->on_key;
     w->on_key = capture_key;
     char msg[256];
-    if (CAP.which < SLYNX_N_KEYS)
+    if (CAP.which < K->n)
         snprintf(msg, sizeof msg, _("Press the keys for \"%s\" (Esc: leave it, Backspace: none)."),
-                 _(SLYNX_KEYS[CAP.which].name));
+                 _(K->at(CAP.which)->name));
     else
         snprintf(msg, sizeof msg, "%s", _("Press the keys for your command (Esc: leave it, Backspace: none)."));
     sys_status(msg);
@@ -311,11 +305,11 @@ static void on_clear(SxWidget *b, void *data)
     capture_end();
     if (!key_field(a))
         return;
-    sx_entry_set(key_field(a), a < SLYNX_N_KEYS ? "none" : "");
+    sx_entry_set(key_field(a), a < K->n ? "none" : "");
     sx_widget_changed(key_field(a));
-    if (a >= SLYNX_N_KEYS && OWN_CMD[a - SLYNX_N_KEYS]) {
-        sx_entry_set(OWN_CMD[a - SLYNX_N_KEYS], "");
-        sx_widget_changed(OWN_CMD[a - SLYNX_N_KEYS]);
+    if (a >= K->n && OWN_CMD[a - K->n]) {
+        sx_entry_set(OWN_CMD[a - K->n], "");
+        sx_widget_changed(OWN_CMD[a - K->n]);
         sys_status(_("Removed; Apply keeps that."));
     } else {
         sys_status(_("No key for it now; Apply keeps that."));
@@ -325,7 +319,7 @@ static void on_clear(SxWidget *b, void *data)
 static SxWidget *clear_button(SxWindow *w, int a)
 {
     SxWidget *x = sx_button_new(w, "×", SX_BUTTON_NORMAL);
-    sx_widget_tip(x, a < SLYNX_N_KEYS ? _("No key for it") : _("Remove this key and its command"));
+    sx_widget_tip(x, a < K->n ? _("No key for it") : _("Remove this key and its command"));
     sx_widget_on_change(x, on_clear, (void *) (long) a);
     return x;
 }
@@ -346,14 +340,15 @@ static int recheck(void)
             char combo[64], who[128];
             if (is_super_word(a, t))
                 continue;
-            if (!slynx_key_parse(t, &k, &m)) {
+            if (!K->parse(t, &k, &m)) {
                 snprintf(note, sizeof note, _("“%.40s” isn't a key"), t);
                 continue;
             }
-            slynx_key_format(k, m, combo, sizeof combo);
+            K->format(k, m, combo, sizeof combo);
             int b = used_by(a, k, m);
-            if (fixed_key(k, m)) {
-                snprintf(note, sizeof note, _("%s: always slynx's"), combo);
+            int fixed = K->fixed(k, m);
+            if (fixed) {
+                snprintf(note, sizeof note, fixed == 2 ? _("%s: for typing") : _("%s: always slynx's"), combo);
             } else if (b >= 0) {
                 line_name(b, who, sizeof who);
                 snprintf(note, sizeof note, _("%s: also %s"), combo, who);
@@ -391,7 +386,7 @@ static void watch_field(SysForm *f, int a, SxWidget *fw)
 
 /* Apply: a typo or one of slynx's fixed keys waits; a key set twice asks which one gets it (the line
  * changed last here asks for it); then saved */
-static int keys_apply(SysForm *f, char *msg, int len)
+static int lines_apply(SysForm *f, char *msg, int len)
 {
     FORM = f;
     for (int a = 0; a < N_LINES; a++) {
@@ -406,14 +401,15 @@ static int keys_apply(SysForm *f, char *msg, int len)
             char combo[64];
             if (is_super_word(a, t))
                 continue;
-            if (!slynx_key_parse(t, &k, &m)) {
+            if (!K->parse(t, &k, &m)) {
                 snprintf(msg, (size_t) len, _("Not applied: “%.40s” isn't a key."), t);
                 recheck();
                 return 0;
             }
-            if (fixed_key(k, m)) {
-                slynx_key_format(k, m, combo, sizeof combo);
-                snprintf(msg, (size_t) len, _("Not applied: %s is always slynx's, pick another key."), combo);
+            if (K->fixed(k, m)) {
+                K->format(k, m, combo, sizeof combo);
+                snprintf(msg, (size_t) len, K->fixed(k, m) == 2 ? _("Not applied: %s alone is for typing.")
+                         : _("Not applied: %s is always slynx's, pick another key."), combo);
                 recheck();
                 return 0;
             }
@@ -432,8 +428,9 @@ static int keys_apply(SysForm *f, char *msg, int len)
     return ok;
 }
 
-static void keys_load(SysForm *f)
+void keyset_load(SysForm *f, const KeySet *set)
 {
+    K = set;
     form_theme_load(f);
     FORM = f;
     for (int a = 0; a < N_LINES; a++)
@@ -443,8 +440,9 @@ static void keys_load(SysForm *f)
 }
 
 /* back in the window: the layouts may have changed meanwhile (Input) */
-static void keys_focus(SysForm *f)
+void keyset_focus(SysForm *f, const KeySet *set)
 {
+    K = set;
     FORM = f;
     remap_check();
 }
@@ -479,7 +477,7 @@ static const char *sym_word(KeySym s)
 
 static void remap_check(void)
 {
-    if (!REMAP)
+    if (!REMAP || !K->whole_desktop)
         return;
     Display *d = form_window(FORM)->app->dpy;
     /* the active layouts' names, as slynx set them: "my_keyboard,my_keyboard_game" */
@@ -529,37 +527,94 @@ static void remap_check(void)
 static void on_defaults(SxWidget *b, void *data)
 {
     (void) b; (void) data;
-    for (int a = 0; a < SLYNX_N_KEYS; a++)
-        if (FIELD[a] && strcmp(sx_entry_get(FIELD[a]), SLYNX_KEYS[a].dflt)) {
-            sx_entry_set(FIELD[a], SLYNX_KEYS[a].dflt);
+    for (int a = 0; a < K->n; a++)
+        if (FIELD[a] && strcmp(sx_entry_get(FIELD[a]), K->at(a)->dflt)) {
+            sx_entry_set(FIELD[a], K->at(a)->dflt);
             sx_widget_changed(FIELD[a]);
         }
     sys_status(_("The usual keys again; Apply keeps them."));
 }
 
-static void build(SysForm *f)
+void keyset_build(SysForm *f, const KeySet *set)
 {
     SxWindow *w = form_window(f);
     capture_end();
     FORM = f;
+    K = set;
     SEQ = 0;
-    form_left_wide(f);                  /* the keys 2/3, what's fixed 1/3 */
-    for (int a = 0; a < N_LINES; a++)
+    REMAP = NULL;
+    for (int a = 0; a < LINES_MOST; a++)
         NOTE[a] = NULL;
-    form_slynx_only(f);
+    for (int a = 0; a < KEYS_MOST; a++)
+        FIELD[a] = NULL;
+    for (int o = 0; o < SLYNX_MAX_OWN; o++)
+        OWN_KEY[o] = OWN_CMD[o] = NULL;
     form_text(f, N_("Ctrl+Alt+T, several with commas"));
-    for (int a = 0; a < SLYNX_N_KEYS; a++) {
-        FIELD[a] = form_setting_text_field(f, "keys", SLYNX_KEYS[a].id, N_("none"), SLYNX_KEYS[a].dflt);
+    for (int a = 0; a < K->n; a++) {
+        FIELD[a] = form_setting_text_field(f, K->prog, K->at(a)->id, N_("none"), K->at(a)->dflt);
         sx_entry_chars(FIELD[a], 18);
-        SxWidget *set = sx_button_new(w, _("Set…"), SX_BUTTON_NORMAL);
-        sx_widget_on_change(set, on_set, (void *) (long) a);
+        SxWidget *set_it = sx_button_new(w, _("Set…"), SX_BUTTON_NORMAL);
+        sx_widget_on_change(set_it, on_set, (void *) (long) a);
         watch_field(f, a, FIELD[a]);
-        SxWidget *line[] = { FIELD[a], set, clear_button(w, a), NOTE[a] };
-        form_line(f, _(SLYNX_KEYS[a].name), line, 4);
+        SxWidget *line[] = { FIELD[a], set_it, clear_button(w, a), NOTE[a] };
+        form_line(f, _(K->at(a)->name), line, 4);
     }
     SxWidget *dflt = sx_button_new(w, _("The usual keys"), SX_BUTTON_NORMAL);
     sx_widget_on_change(dflt, on_defaults, NULL);
     form_row(f, NULL, dflt);
+}
+
+int keyset_apply(SysForm *f, const KeySet *set, char *msg, int len)
+{
+    K = set;
+    return lines_apply(f, msg, len);
+}
+
+/* ---- System → Keys: slynx-wm's ---- */
+/* the keys under "Always": slynx-wm's own, never anyone else's */
+static int fixed_key(KeySym ks, unsigned mods)
+{
+    unsigned ca = ControlMask | Mod1Mask;
+    if (ks == XK_Tab && (mods == Mod1Mask || mods == (Mod1Mask | ShiftMask)))
+        return 1;
+    if (ks == XK_Print && !mods)
+        return 1;
+    if (ks == XK_s && mods == (Mod4Mask | ShiftMask))
+        return 1;
+    if ((mods & ~ShiftMask) == ca && (ks == XK_Left || ks == XK_Right || (ks >= XK_1 && ks <= XK_8)))
+        return 1;
+    return mods == ca && (ks == XK_Escape || (ks >= XK_F1 && ks <= XK_F12));
+}
+
+static const SlynxKey *wm_key(int i)
+{
+    return &SLYNX_KEYS[i];
+}
+
+static const KeySet WM_SET = { .prog = "keys", .n = SLYNX_N_KEYS, .at = wm_key, .parse = slynx_key_parse,
+                               .format = slynx_key_format, .fixed = fixed_key, .whole_desktop = 1 };
+
+static void keys_load(SysForm *f)
+{
+    keyset_load(f, &WM_SET);
+}
+
+static void keys_focus(SysForm *f)
+{
+    keyset_focus(f, &WM_SET);
+}
+
+static int keys_apply(SysForm *f, char *msg, int len)
+{
+    return keyset_apply(f, &WM_SET, msg, len);
+}
+
+static void build(SysForm *f)
+{
+    SxWindow *w = form_window(f);
+    form_left_wide(f);                  /* the keys 2/3, what's fixed 1/3 */
+    form_slynx_only(f);
+    keyset_build(f, &WM_SET);
 
     /* your own: a key and a command each; the ones there and two empty rows */
     form_heading(f, N_("Your own"));
@@ -575,8 +630,6 @@ static void build(SysForm *f)
             last = o + 1;
     }
     int rows = last + 2 < SLYNX_MAX_OWN ? last + 2 : SLYNX_MAX_OWN;
-    for (int o = 0; o < SLYNX_MAX_OWN; o++)
-        OWN_KEY[o] = OWN_CMD[o] = NULL;
     for (int o = 0; o < rows; o++) {
         char kk[32], ck[32];
         snprintf(kk, sizeof kk, "own-%d-key", o + 1);
@@ -584,10 +637,10 @@ static void build(SysForm *f)
         OWN_KEY[o] = form_setting_text_field(f, "keys", kk, N_("keys"), "");
         sx_entry_chars(OWN_KEY[o], 14);
         SxWidget *set = sx_button_new(w, _("Set…"), SX_BUTTON_NORMAL);
-        sx_widget_on_change(set, on_set, (void *) (long) (SLYNX_N_KEYS + o));
+        sx_widget_on_change(set, on_set, (void *) (long) (K->n + o));
         OWN_CMD[o] = form_setting_text_field(f, "keys", ck, N_("command"), "");
-        watch_field(f, SLYNX_N_KEYS + o, OWN_KEY[o]);
-        SxWidget *line[] = { OWN_KEY[o], set, OWN_CMD[o], clear_button(w, SLYNX_N_KEYS + o), NOTE[SLYNX_N_KEYS + o] };
+        watch_field(f, K->n + o, OWN_KEY[o]);
+        SxWidget *line[] = { OWN_KEY[o], set, OWN_CMD[o], clear_button(w, K->n + o), NOTE[K->n + o] };
         form_line_left(f, line, 5);
     }
     form_column(f, 1);

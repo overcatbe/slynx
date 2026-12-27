@@ -20,6 +20,9 @@
  *                                                 on empty space. Remove separator on one
  *   ▸ / ▾ (← →)                                    fold a category (they start folded)
  *
+ * Rename… and Icon… on a program: the name in the menu only ([program-names] in nav.conf; the left side keeps
+ * the program's own), the icon in SX_PROGRAM_ICONS' settings, for the menu and the bar's launchers.
+ *
  * A category whose last program leaves goes by itself (a new one stays until something was in
  * it; still empty at Apply, it isn't saved).
  *
@@ -51,6 +54,9 @@ static struct {
     int n_known;
     int menu_row;               /* the row the right click was on, for its answers */
     int new_inside;             /* New category in "…": inside the category at menu_row */
+    char rename_id[256];        /* the program Rename… is for */
+    char **icon_id, **icon_pick;    /* programs' icons chosen, saved with Apply; "": as it comes */
+    int n_picks;
 } M;
 
 /* ---- what has been seen ---- */
@@ -163,6 +169,12 @@ static SxProgram *app_by_id(const char *id)
     return NULL;
 }
 
+static const char *menu_name(const SxProgram *a)    /* in the menu: your own name for it, else its own */
+{
+    const char *own = conf_program_name(&M.conf, a->id);
+    return own ? own : a->name;
+}
+
 static void ticks_follow(void)          /* ticked on the left = in the menu on the right */
 {
     for (int i = 0; i < sx_fold_count(M.fold); i++)
@@ -181,7 +193,7 @@ static void add_to_menu(SxProgram *a)   /* at the end of its own category (a new
         if (first && g + 1 < sx_tree_count(M.tree) && !sx_tree_is_rule(M.tree, g + 1))
             sx_tree_insert_rule(M.tree, g);     /* the first one: not stuck to what comes after */
     }
-    sx_tree_add_item(M.tree, g, a->name, a);
+    sx_tree_add_item(M.tree, g, menu_name(a), a);
 }
 
 static void remove_from_menu(SxProgram *a)
@@ -229,14 +241,14 @@ static void on_drag(SxWidget *w, int item, int wx, int wy, int drop, void *data)
     (void) data;
     SxProgram *a = sx_fold_data(w, item);
     if (!drop) {
-        sx_tree_drop_hint(M.tree, wx, wy, a->name);
+        sx_tree_drop_hint(M.tree, wx, wy, menu_name(a));
         return;
     }
     int r = sx_tree_find(M.tree, a);
     if (r >= 0)
         sx_tree_drop_move(M.tree, r, wx, wy);
     else
-        sx_tree_drop_new(M.tree, wx, wy, a->name, a);
+        sx_tree_drop_new(M.tree, wx, wy, menu_name(a), a);
 }
 
 /* a category opened on the left: its new programs have been seen */
@@ -261,7 +273,7 @@ static void on_search(SxWidget *w, void *data)
 }
 
 /* ---- categories: new, rename, out of the menu ---- */
-static int name_ok(char *name)          /* trimmed in place; something a category can be called */
+static void trim_name(char *name)       /* in place */
 {
     char *n = name;
     while (*n == ' ')
@@ -269,6 +281,11 @@ static int name_ok(char *name)          /* trimmed in place; something a categor
     memmove(name, n, strlen(n) + 1);
     for (char *e = name + strlen(name); e > name && e[-1] == ' ';)
         *--e = 0;
+}
+
+static int name_ok(char *name)          /* trimmed in place; something a category can be called */
+{
+    trim_name(name);
     return *name && !strpbrk(name, "=[]\n\r");
 }
 
@@ -328,7 +345,93 @@ static void rename_answer(int button, const char *text, void *data)
     on_tree(M.tree, NULL);
 }
 
-/* ---- Icon… : a category's own icon, from slynx's icons in groups (tools/icons/draw.py: CATS, NAV, the
+/* a program: Cancel, As it comes (only when it has a name of yours), Rename. An empty field, or the program's own
+ * name: as it comes too */
+static void rename_program_answer(int button, const char *text, void *data)
+{
+    (void) data;
+    if (button < 1 || !sys_form_is(M.form, M.token))
+        return;
+    SxProgram *a = app_by_id(M.rename_id);
+    int r = a ? sx_tree_find(M.tree, a) : -1;
+    if (r < 0)
+        return;
+    int usual = button == 1 && conf_program_name(&M.conf, a->id);
+    char *name = strdup(!usual && text ? text : "");
+    for (char *p = name; *p; p++)       /* one line in nav.conf */
+        if (*p == '\n' || *p == '\r' || *p == '\t')
+            *p = ' ';
+    trim_name(name);
+    conf_set_program_name(&M.conf, a->id, strcmp(name, a->name) ? name : NULL);
+    free(name);
+    sx_tree_set_label(M.tree, r, menu_name(a));
+    on_tree(M.tree, NULL);
+}
+
+static void ask_rename_program(const SxProgram *a)
+{
+    const char *const B[] = { _("Cancel"), _("Rename") }, *const B3[] = { _("Cancel"), _("As it comes"), _("Rename") };
+    int own = conf_program_name(&M.conf, a->id) != NULL;
+    snprintf(M.rename_id, sizeof M.rename_id, "%s", a->id);
+    sx_ask_text(sys_app(), form_window(M.form), _("Rename program"), _("Its name in the menu:"), menu_name(a), -1,
+                own ? B3 : B, own ? 3 : 2, rename_program_answer, NULL);
+}
+
+/* ---- a program's icon: chosen here, saved with Apply ---- */
+static const char *program_icon_now(const char *id)    /* the slynx icon chosen for it, NULL none */
+{
+    for (int i = 0; i < M.n_picks; i++)
+        if (!strcmp(M.icon_id[i], id))
+            return *M.icon_pick[i] ? M.icon_pick[i] : NULL;
+    char key[64];
+    sx_program_icon_key(id, key, sizeof key);
+    return *key ? sx_setting_get(SX_PROGRAM_ICONS, key) : NULL;
+}
+
+static void program_icon_pick(const char *id, const char *icon)    /* NULL: as it comes */
+{
+    int i = 0;
+    while (i < M.n_picks && strcmp(M.icon_id[i], id))
+        i++;
+    if (i == M.n_picks) {
+        M.icon_id = realloc(M.icon_id, (size_t) (i + 1) * sizeof *M.icon_id);
+        M.icon_pick = realloc(M.icon_pick, (size_t) (i + 1) * sizeof *M.icon_pick);
+        M.icon_id[i] = strdup(id);
+        M.n_picks++;
+    } else {
+        free(M.icon_pick[i]);
+    }
+    M.icon_pick[i] = strdup(icon ? icon : "");
+}
+
+static void program_icons_forget(void)
+{
+    for (int i = 0; i < M.n_picks; i++) {
+        free(M.icon_id[i]);
+        free(M.icon_pick[i]);
+    }
+    M.n_picks = 0;
+}
+
+static int program_icons_save(void)     /* and told: slynxbar draws its launchers anew */
+{
+    if (!M.n_picks)
+        return 1;
+    for (int i = 0; i < M.n_picks; i++) {
+        char key[64];
+        sx_program_icon_key(M.icon_id[i], key, sizeof key);
+        if (*key && *M.icon_pick[i])
+            sx_setting_put(SX_PROGRAM_ICONS, key, M.icon_pick[i]);
+        else if (*key)
+            sx_setting_remove(SX_PROGRAM_ICONS, key);
+    }
+    if (!sx_settings_save(sys_app(), SX_PROGRAM_ICONS))
+        return 0;
+    program_icons_forget();
+    return 1;
+}
+
+/* ---- Icon… : a category's own icon or a program's, from slynx's icons in groups (tools/icons/draw.py: CATS, NAV, the
  * places, MORE) ---- */
 static const char *const IC_SLYNX[] = {
     "applications-accessories", "applications-development", "applications-education", "applications-games",
@@ -403,7 +506,8 @@ static const struct {
 };
 #define N_ICON_GROUPS ((int) (sizeof ICON_GROUPS / sizeof ICON_GROUPS[0]))
 static SysDialog *ICON_DLG;
-static char ICON_FOR[64];               /* the category it's for */
+static char ICON_FOR[256];              /* the category it's for; ICON_APP: the program's desktop id */
+static int ICON_APP;
 
 static void icon_gone(SysDialog *d, void *data)
 {
@@ -413,9 +517,12 @@ static void icon_gone(SysDialog *d, void *data)
 
 static void icon_set(const char *icon)
 {
-    if (!sys_form_is(M.form, M.token) || sx_tree_find_group(M.tree, ICON_FOR) < 0)
+    if (!sys_form_is(M.form, M.token) || (!ICON_APP && sx_tree_find_group(M.tree, ICON_FOR) < 0))
         return;
-    conf_set_cat_icon(&M.conf, ICON_FOR, icon);
+    if (ICON_APP)
+        program_icon_pick(ICON_FOR, icon);
+    else
+        conf_set_cat_icon(&M.conf, ICON_FOR, icon);
     form_changed(M.form);               /* saved with Apply, as the rest of the menu */
     if (ICON_DLG)
         sys_dialog_close(ICON_DLG);
@@ -437,14 +544,17 @@ static void ask_icon(int row)
 {
     if (ICON_DLG)
         sys_dialog_close(ICON_DLG);
-    snprintf(ICON_FOR, sizeof ICON_FOR, "%s", sx_tree_label(M.tree, row));
+    ICON_APP = is_app(row);
+    snprintf(ICON_FOR, sizeof ICON_FOR, "%s", ICON_APP ? ((SxProgram *) sx_tree_data(M.tree, row))->id
+                                                       : sx_tree_label(M.tree, row));
     char title[160];
-    snprintf(title, sizeof title, _("Icon for “%s”"), ICON_FOR);
+    snprintf(title, sizeof title, _("Icon for “%s”"), sx_tree_label(M.tree, row));
     ICON_DLG = sys_dialog_new(title, NULL, 510, 420, icon_gone, NULL);   /* ten icons a row */
     SysForm *f = sys_dialog_form(ICON_DLG);
     SxWindow *win = form_window(f);
-    form_text(f, N_("Shown in the menu when “Icons in the menu” is on. Apply saves it."));
-    const char *now = conf_cat_icon(&M.conf, ICON_FOR);
+    form_text(f, ICON_APP ? N_("Shown on the bar's launchers, and in the menu when “Icons in the menu” is on. Apply saves it.")
+                          : N_("Shown in the menu when “Icons in the menu” is on. Apply saves it."));
+    const char *now = ICON_APP ? program_icon_now(ICON_FOR) : conf_cat_icon(&M.conf, ICON_FOR);
     for (int g = 0; g < N_ICON_GROUPS; g++) {     /* each group under its heading, ten a row */
         form_heading(f, ICON_GROUPS[g].title);
         SxWidget *grid[64];
@@ -490,6 +600,10 @@ static void menu_do(SxMenu *m, int item, void *data)
         ask_new();
         break;
     case MA_RENAME: {
+        if (is_app(r)) {
+            ask_rename_program(sx_tree_data(M.tree, r));
+            break;
+        }
         const char *const B[] = { _("Cancel"), _("Rename") };
         sx_ask_text(sys_app(), form_window(M.form), _("Rename category"), _("Its name:"), sx_tree_label(M.tree, r), -1,
                     B, 2, rename_answer, NULL);
@@ -533,6 +647,8 @@ static void on_menu(SxWidget *w, void *data)
                     menu_do, (void *) MA_REMOVE);
         sx_menu_add_separator(m);
     } else if (r >= 0 && !sx_tree_is_kept(w, r)) {
+        sx_menu_add(m, _("Rename…"), menu_do, (void *) MA_RENAME);
+        sx_menu_add(m, _("Icon…"), menu_do, (void *) MA_ICON);
         sx_menu_add(m, _("Remove from the menu"), menu_do, (void *) MA_REMOVE);
         sx_menu_add_separator(m);
     }
@@ -604,13 +720,14 @@ static void fill_tree(void)
         else if (b->kind == ROW_KEY)
             sx_tree_set_keep(M.tree, sx_tree_add_item(M.tree, into, _(NAV_LABEL[b->key]), &OWN[b->key]), 1);
         else if (a && sx_tree_find(M.tree, a) < 0)
-            sx_tree_add_item(M.tree, into, a->name, a);
+            sx_tree_add_item(M.tree, into, menu_name(a), a);
     }
 }
 
 static void load(SysForm *f)
 {
     (void) f;
+    program_icons_forget();
     conf_load(&M.conf);
     if (M.apps)
         sx_programs_free(M.apps, M.n_apps);
@@ -685,7 +802,16 @@ static int apply(SysForm *f, char *msg, int len)
     for (int i = c->n_icon - 1; i >= 0; i--)    /* a category that's gone: its icon too */
         if (sx_tree_find_group(M.tree, c->icon_cat[i]) < 0)
             conf_set_cat_icon(c, c->icon_cat[i], NULL);
+    for (int i = c->n_name - 1; i >= 0; i--) {  /* a program that's gone: its name too */
+        SxProgram *a = app_by_id(c->name_id[i]);
+        if (!a || sx_tree_find(M.tree, a) < 0)
+            conf_set_program_name(c, c->name_id[i], NULL);
+    }
     int ok = conf_save(c);
+    if (ok && !program_icons_save()) {
+        snprintf(msg, (size_t) len, _("Couldn't save %s."), "~/.config/slynx/" SX_PROGRAM_ICONS);
+        return 0;
+    }
     snprintf(msg, (size_t) len, "%s", ok ? _("Saved to ~/.config/slynx/nav.conf: the menu uses it now.")
                                           : _("Couldn't write ~/.config/slynx/nav.conf."));
     return ok;

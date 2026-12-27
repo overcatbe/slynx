@@ -8,7 +8,9 @@ Up to four bars, each on its own edge of the main monitor, with its own content.
 
 Bar 1 by default: menu, the programs pinned to slynxcontrol, open windows; on the right tray, workspaces, battery, network, Bluetooth, sound, clipboard, clock. Battery & Bluetooth only appear if the machine has them. On-screen keyboard, keyboard layout, lock keys, music can be added.
 
-On the settings page: tick programs & widgets or drag them into This bar, change the order by dragging. New drawer… creates a group of programs. Open windows can be on one bar only.
+On the settings page: tick programs & widgets or drag them into This bar, change the order by dragging. New drawer… creates a group of programs, Add separator a line between two entries. Open windows can be on one bar only.
+
+The order is fixed at two places: Menu is the first entry of the left side, Open windows the last. Open windows takes the free space of the bar.
 
 If the bar is full, launchers & windows that don't fit are behind ». Windows get narrower first, then are grouped by program.
 

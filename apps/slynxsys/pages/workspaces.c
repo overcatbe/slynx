@@ -2,7 +2,7 @@
  * Copyright (C) 2026 overcatbe */
 /* Appearance → Workspaces: how many, and a tiling template for each that wants one.
  * Pick a workspace, a shape (halves, top and bottom, thirds,
- * 2×2), drag its dividers in the picture, a program for each zone (a folder for terminals), Save:
+ * 2×2, two left and one right, one left and two right), drag its dividers in the picture, a program for each zone (a folder for terminals), Save:
  * ~/.config/slynx/wm, slynx-wm takes it at once (apps/wm/tiling.c reads the same lines).
  * Remove: a real reset, the workspace's windows close and its setup is forgotten. */
 #include "../sys.h"
@@ -28,7 +28,7 @@ typedef struct {
 
 typedef struct {
     SxWidget base;
-    int drag;                           /* 0 none, 1 divider a, 2 divider b, 3 both (2×2's middle) */
+    int drag;                           /* 0 none, 1 divider a, 2 divider b, 3 both (where they meet) */
 } Pic;
 
 static struct {
@@ -41,16 +41,28 @@ static struct {
     int desk;                           /* the one shown */
     int filling;                        /* putting values into the controls: no "changed" */
     int dirty;                          /* changed, not saved */
-    SxWidget *desk_radio[TILE_MAX_DESKS], *count_radio[TILE_MAX_DESKS], *shape[5], *pic;
+    SxWidget *desk_radio[TILE_MAX_DESKS], *count_radio[TILE_MAX_DESKS], *shape[TILE_KINDS], *pic;
     SxWidget *app[TILE_MAX_ZONES], *dir[TILE_MAX_ZONES], *remove, *gap;
 } W;
 
-static const char *const KINDS[] = { "", "halves", "vhalves", "thirds", "2x2" };
+static const char *const KINDS[TILE_KINDS] = { "", "halves", "vhalves", "thirds", "2x2", "left2", "right2" };
 
 static int zones_of(int kind)
 {
-    static const int N[] = { 0, 2, 2, 3, 4 };
+    static const int N[TILE_KINDS] = { 0, 2, 2, 3, 4, 3, 3 };
     return N[kind];
+}
+
+/* divider a stands (left | right) */
+static int a_stands(int kind)
+{
+    return kind && kind != TILE_VHALVES;
+}
+
+/* divider b lies and meets a: 2×2 all across, left2 and right2 in their column of two */
+static int b_lies(int kind)
+{
+    return kind == TILE_QUAD || kind == TILE_LEFT2 || kind == TILE_RIGHT2;
 }
 
 static void defaults(Edit *e)
@@ -138,7 +150,7 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
     int ax = x + (int) (bw * e->a + 0.5), bx = x + (int) (bw * e->b + 0.5);
     int ay = y + (int) (bh * e->a + 0.5), by = y + (int) (bh * e->b + 0.5);
     char pc[16];
-    if (e->kind == TILE_HALVES || e->kind == TILE_THIRDS || e->kind == TILE_QUAD) {
+    if (a_stands(e->kind)) {
         sx_line(c, ink, ax, y, ax, y + bh, 2 * lw);
         if (p->drag & 1) {
             snprintf(pc, sizeof pc, "%d %%", (int) (e->a * 100 + 0.5));
@@ -159,12 +171,13 @@ static void pic_paint(SxWidget *w, SxCanvas *c)
             sx_text(c, small, &t->accent, x + sx_pt(a, 3), ay + sx_pt(a, 3), pc);
         }
     }
-    if (e->kind == TILE_QUAD) {
-        sx_line(c, ink, x, by, x + bw, by, 2 * lw);
-        sx_circle(c, p->drag == 3 ? &t->accent : &t->fg, ax, by, sx_pt(a, 3.75));   /* the middle point */
+    if (b_lies(e->kind)) {
+        int from = e->kind == TILE_RIGHT2 ? ax : x, to = e->kind == TILE_LEFT2 ? ax : x + bw;
+        sx_line(c, ink, from, by, to, by, 2 * lw);
+        sx_circle(c, p->drag == 3 ? &t->accent : &t->fg, ax, by, sx_pt(a, 3.75));   /* where they meet */
         if (p->drag & 2) {
             snprintf(pc, sizeof pc, "%d %%", (int) (e->b * 100 + 0.5));
-            sx_text(c, small, &t->accent, x + sx_pt(a, 3), by + sx_pt(a, 3), pc);
+            sx_text(c, small, &t->accent, from + sx_pt(a, from > x ? 6 : 3), by + sx_pt(a, 3), pc);
         }
     }
 }
@@ -198,15 +211,16 @@ static void pic_press(SxWidget *w, int px, int py, int button)
     int mx = px + w->x, my = py + w->y, near = sx_pt(w->win->app, 6);
     int ax = x + (int) (bw * e->a), bx = x + (int) (bw * e->b), ay = y + (int) (bh * e->a), by = y + (int) (bh * e->b);
     p->drag = 0;
-    if (e->kind == TILE_QUAD && abs(mx - ax) < 2 * near && abs(my - by) < 2 * near)
+    if (b_lies(e->kind) && abs(mx - ax) < 2 * near && abs(my - by) < 2 * near)
         p->drag = 3;
-    else if ((e->kind == TILE_HALVES || e->kind == TILE_THIRDS || e->kind == TILE_QUAD) && abs(mx - ax) < near)
+    else if (a_stands(e->kind) && abs(mx - ax) < near)
         p->drag = 1;
     else if (e->kind == TILE_THIRDS && abs(mx - bx) < near)
         p->drag = 2;
     else if (e->kind == TILE_VHALVES && abs(my - ay) < near)
         p->drag = 1;
-    else if (e->kind == TILE_QUAD && abs(my - by) < near)
+    else if (b_lies(e->kind) && abs(my - by) < near &&
+             (e->kind == TILE_QUAD || (e->kind == TILE_LEFT2) == (mx < ax)))    /* only in its column */
         p->drag = 2;
     sx_widget_redraw(w);
 }
@@ -257,7 +271,7 @@ static void show_desk(void)
 {
     Edit *e = &W.e[W.desk];
     W.filling = 1;
-    for (int k = 0; k < 5; k++)
+    for (int k = 0; k < TILE_KINDS; k++)
         sx_check_set(W.shape[k], k == e->kind);
     sx_slider_set(W.gap, e->gap);
     for (int z = 0; z < TILE_MAX_ZONES; z++) {
@@ -363,7 +377,7 @@ static void put_all(void)
         char key[32], val[320];
         snprintf(key, sizeof key, "tiling-%d", d + 1);
         if (e->kind) {
-            if (e->kind == TILE_THIRDS || e->kind == TILE_QUAD)
+            if (e->kind == TILE_THIRDS || b_lies(e->kind))
                 snprintf(val, sizeof val, "%s %.2f %.2f", KINDS[e->kind], e->a, e->b);
             else
                 snprintf(val, sizeof val, "%s %.2f", KINDS[e->kind], e->a);
@@ -528,6 +542,8 @@ void workspaces_build(SysForm *f)
          * starts); the wheel on the bare desktop goes through them (read on every scroll) */
         wm_switch(f, N_("Alt+Tab: windows of all workspaces"), "alttab-all");
         wm_switch(f, N_("Scroll on the desktop changes workspace"), "desk-scroll");
+        /* read when a drag begins; off: the edge is for snapping, a short stop there changes nothing */
+        wm_switch(f, N_("Dragging a window to the screen edge changes workspace"), "desk-edge");
         for (int i = 0; i < TILE_MAX_DESKS; i++) {
             W.desk_radio[i] = sx_radio_new(win, N[i], 120, i == W.desk);
             sx_widget_disable(W.desk_radio[i], i >= count);
@@ -535,12 +551,13 @@ void workspaces_build(SysForm *f)
         }
         form_line(f, N_("Template for"), W.desk_radio, TILE_MAX_DESKS);
     }
-    static const char *const SHAPES[5] = { N_("Free"), N_("Halves"), N_("Top and bottom"), N_("Thirds"), N_("2×2") };
-    for (int k = 0; k < 5; k++) {
+    static const char *const SHAPES[TILE_KINDS] = { N_("Free"), N_("Halves"), N_("Top and bottom"), N_("Thirds"), N_("2×2"),
+                                                    N_("2/1"), N_("1/2") };
+    for (int k = 0; k < TILE_KINDS; k++) {
         W.shape[k] = sx_radio_new(win, _(SHAPES[k]), 121, 0);
         sx_widget_on_change(W.shape[k], on_shape, (void *) (intptr_t) k);
     }
-    form_line(f, N_("Shape"), W.shape, 5);
+    form_line(f, N_("Shape"), W.shape, TILE_KINDS);
     form_group(f, G_TILED);
     W.gap = sx_slider_new(win, 0, 24, 0, _("pt"));
     sx_widget_on_change(W.gap, on_gap, NULL);

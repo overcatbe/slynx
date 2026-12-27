@@ -6,8 +6,10 @@
  *   tiling-2-zone1 = slynxterm.desktop ~/Projects  zone 1: its program, a folder if wanted
  *   tiling-2-gap-pt = 6                            pt between the zones and round them (0 none)
  *
- * Shapes: halves (left | right), vhalves (top over bottom), thirds (three columns), 2x2.
- * Zones count left to right, then top to bottom. No line: the workspace is free. */
+ * Shapes: halves (left | right), vhalves (top over bottom), thirds (three columns), 2x2,
+ * left2 (two on the left, one on the right), right2 (one on the left, two on the right).
+ * Zones count left to right, then top to bottom; left2 and right2 column by column.
+ * No line: the workspace is free. */
 #include "tiling.h"
 #include <stdio.h>
 #include <string.h>
@@ -48,6 +50,10 @@ void tiling_load(SxApp *sx)
             t->kind = TILE_THIRDS;
         else if (!strcmp(kind, "2x2"))
             t->kind = TILE_QUAD;
+        else if (!strcmp(kind, "left2"))
+            t->kind = TILE_LEFT2;
+        else if (!strcmp(kind, "right2"))
+            t->kind = TILE_RIGHT2;
         else
             continue;                   /* "none" or unknown: free */
         if (t->kind == TILE_THIRDS) {   /* two dividers, each zone at least 10 % */
@@ -89,7 +95,7 @@ int tiling_zones(int desk)
 {
     if (desk < 0 || desk >= TILE_MAX_DESKS)
         return 0;
-    static const int N[] = { 0, 2, 2, 3, 4 };
+    static const int N[TILE_KINDS] = { 0, 2, 2, 3, 4, 3, 3 };
     return N[TILES[desk].kind];
 }
 
@@ -129,6 +135,18 @@ void tiling_rect(int desk, int z, int ax, int ay, int aw, int ah, int *x, int *y
         *w = z % 2 ? aw - xa : xa;
         *y = z / 2 ? ay + yb : ay;
         *h = z / 2 ? ah - yb : yb;
+        break;
+    case TILE_LEFT2:                    /* 1 over 2, 3 beside them */
+        if (z == 2)
+            *x = ax + xa, *w = aw - xa;
+        else
+            *w = xa, *y = z ? ay + yb : ay, *h = z ? ah - yb : yb;
+        break;
+    case TILE_RIGHT2:                   /* 1, beside it 2 over 3 */
+        if (z == 0)
+            *w = xa;
+        else
+            *x = ax + xa, *w = aw - xa, *y = z == 2 ? ay + yb : ay, *h = z == 2 ? ah - yb : yb;
         break;
     }
     *x += h1, *y += h1, *w -= g, *h -= g;

@@ -6,6 +6,7 @@
  *   when: daily 07:00        or: weekly mon 07:00 · hourly · every 30 (minutes) · once 2026-12-02 07:00
  *   paused: no
  *   tools: web               what it may use (web, pictures, voice; none: no line)
+ *   post: aichatsx           the answer and its pictures go into AIchatSX's main room too (none: no line)
  *   model: gemma4-heretic    the model it starts when none runs (none: the persona's); one that runs
  *                            already is used as it is, never stopped for a job
  *                            an empty line, then
@@ -150,6 +151,8 @@ int job_load(const Persona *p, const char *id, Job *j)
                 j->paused = !strcasecmp(v, "yes") || !strcasecmp(v, "on"), used = 1;
             else if (!strcmp(k, "tools"))
                 j->tools = tools_parse(v), used = 1;
+            else if (!strcmp(k, "post") && !strcasecmp(v, "aichatsx"))
+                j->post = used = 1;
             else if (!strcmp(k, "model"))
                 snprintf(j->model, sizeof j->model, "%s", v), used = 1;
         }
@@ -279,6 +282,8 @@ int job_save(const Persona *p, Job *j)
         tools_text(j->tools, t, sizeof t);
         buf_putf(&b, "tools: %s\n", t);
     }
+    if (j->post)
+        buf_puts(&b, "post: aichatsx\n");
     if (*j->model)
         buf_putf(&b, "model: %s\n", j->model);
     buf_puts(&b, j->other ? j->other : "");
@@ -661,6 +666,36 @@ static void put_message(SxJson *messages, const char *who, const char *name, con
     sx_json_push(messages, m);
 }
 
+/* the answer into AIchatSX, by the aichatsx beside this program: {"name","job","text","pictures":[path]}. No window
+ * open: nothing happens, the answer is a chat here as always */
+static void post_result(const Persona *p, const Job *j, const char *answer, const char *file, char pics[][200], int n)
+{
+    char prog[1200], where[1300], *path;
+    ssize_t k = readlink("/proc/self/exe", prog, sizeof prog - 20);
+    prog[k > 0 ? k : 0] = 0;
+    char *slash = strrchr(prog, '/');
+    if (!slash)
+        return;
+    strcpy(slash, "/aichatsx");
+    SxJson *o = sx_json_new_object(), *all = sx_json_new_array();
+    sx_json_set(o, "name", sx_json_new_string(p->name));
+    sx_json_set(o, "job", sx_json_new_string(j->name));
+    sx_json_set(o, "text", sx_json_new_string(answer));
+    history_chat_dir(p, file, where, sizeof where);
+    for (int i = 0; i < n; i++) {
+        if (asprintf(&path, "%s/%s", where, pics[i]) < 0)
+            break;
+        sx_json_push(all, sx_json_new_string(path));
+        free(path);
+    }
+    sx_json_set(o, "pictures", all);
+    char *body = sx_json_write(o, 0), *argv[] = { prog, "--job", "-", NULL };
+    if (body)
+        sx_run(argv, body, NULL, SX_RUN_QUIET, NULL);
+    free(body);
+    sx_json_free(o);
+}
+
 int job_run(const char *persona_id, const char *job_id)
 {
     Persona p;
@@ -905,6 +940,8 @@ int job_run(const char *persona_id, const char *job_id)
         else
             snprintf(j.last_error, sizeof j.last_error, "%s", _("Couldn't save the answer"));
         free(text);
+        if (j.post)
+            post_result(&p, &j, answer, file, pics, n_pics);
         free(answer);
     } else {
         snprintf(j.last_error, sizeof j.last_error, "%.299s", err);

@@ -442,6 +442,8 @@ typedef struct {
     /* a finger swiping over it scrolls it (a list, text): its press waits until it is clear whether
      * it is a tap, a swipe or a long-press (touch.c). 0: a finger works on it like the mouse */
     int swipe;
+    /* 1: text can be typed into it, and Ctrl+Shift+U b0 Space writes ° there (window.c); NULL: no */
+    int (*types)(SxWidget *w);
 } SxClass;
 
 struct SxWidget {
@@ -610,17 +612,70 @@ int sx_code_top(SxWidget *w);                       /* the first line shown, fro
 void sx_code_set_top(SxWidget *w, int line);        /* that line on top (the cursor stays where it is) */
 /* fn(w, data) when the view moved by a hand: the wheel, the bar, keys, the mouse (not set_top) */
 void sx_code_on_scroll(SxWidget *w, SxCallback fn, void *data);
-int sx_code_find(SxWidget *w, const char *needle, int back);   /* found and selected: 1 */
-int sx_code_replace(SxWidget *w, const char *needle, const char *repl);       /* this one, then the next */
-int sx_code_replace_all(SxWidget *w, const char *needle, const char *repl);   /* how many */
+/* what is looked for (find.c): text, wildcards or a regular expression, big and small letters alike; NULL: nothing
+ * typed, or (why) not a regular expression */
+typedef struct SxFind SxFind;
+enum { SX_FIND_TEXT, SX_FIND_WILD, SX_FIND_REGEX };
+SxFind *sx_find_new(const char *text, int how, char *why, size_t n);
+void sx_find_free(SxFind *f);
+const char *sx_find_text(const SxFind *f);      /* as typed */
+const char *sx_find_ere(const SxFind *f);       /* for grep -E; NULL: plain text */
+int sx_find_in(SxFind *f, const char *line, int len, int lo, int hi, int *a, int *b);
+char *sx_find_put(const SxFind *f, const char *line, const char *repl);
+/* a part of the text: from line l1 (from 0), byte c1 to l2, c2; NULL where one is asked for: all of it */
+typedef struct { int l1, c1, l2, c2; } SxCodeRange;
+int sx_code_range(SxWidget *w, SxCodeRange *r);  /* the selection's; 1: it goes over more than one line */
+/* the next one (back: the one before) from the selection on, selected: 1. wrap: round the end once */
+int sx_code_find(SxWidget *w, SxFind *f, const SxCodeRange *in, int back, int wrap);
+int sx_code_find_edge(SxWidget *w, SxFind *f, int back);     /* the first (back: the last) one of the text */
+int sx_code_replace(SxWidget *w, SxFind *f, const char *repl);    /* the selection, when it is one: 1 */
+int sx_code_replace_all(SxWidget *w, SxFind *f, const char *repl, SxCodeRange *in);  /* how many; in: its new end */
+int sx_code_hits(SxWidget *w, SxFind *f, const SxCodeRange *in, void (*each)(int line, const char *text, void *d), void *d);
 int sx_code_lines(SxWidget *w);
+/* a rectangle of the text: lines l1 … l2 (from 0), of each what stands in the columns c1 … c2 - 1 (from 0, as the
+ * screen has them: a tab, a wide character is in where it begins); c2 -1: to the line's end. Lines that don't reach
+ * it stay as they are. Each change is one undo step; the lines changed */
+typedef struct {
+    int l1, l2, c1, c2;
+} SxCodeBlock;
+void sx_code_block(SxWidget *w, const SxCodeBlock *b);     /* shown in the selection's colour; NULL: none */
+int sx_code_block_sel(SxWidget *w, SxCodeBlock *b);        /* the one between the selection's corners; 0: there's none
+                                                            * (the cursor's column); 2: whole lines, c2 is -1 */
+void sx_code_on_pick(SxWidget *w, SxCallback fn, void *data);   /* the mouse selects (at every move, and let go):
+                                                            * while a rectangle is shown that is the new one, and no
+                                                            * selection is left behind */
+char *sx_code_block_text(SxWidget *w, const SxCodeBlock *b, int *n);   /* a line for each line; n: how many have some */
+int sx_code_block_delete(SxWidget *w, const SxCodeBlock *b);
+/* its lines, whole, in the order of what stands in the rectangle (down: the other way round): as numbers, when all of it
+ * are numbers (*numbers says so), else as the language sorts, A like a. The same twice keeps its order, lines with
+ * nothing there come last. How many lines; 0: they were in order */
+int sx_code_block_sort(SxWidget *w, const SxCodeBlock *b, int down, int *numbers);
+int sx_code_block_insert(SxWidget *w, const SxCodeBlock *b, const char *text);     /* before c1, in lines that reach it */
 void sx_code_show_space(SxWidget *w, int on);   /* spaces as ·, tabs as → */
 void sx_code_zoom(SxWidget *w, int points);     /* bigger / smaller than font-mono, in points */
 void sx_code_wrap(SxWidget *w, int on);         /* long lines go on in the next row */
-/* suggestions as you type: the rest of a word, quiet after the cursor, → takes it (w_code.c's top);
+/* suggestions as you type: the rest of a word, quiet after the cursor, → takes it, or Tab (w_code.c's top);
  * more: the program's own words after the text's (a word starting with start, n bytes, longer) */
 typedef int (*SxCodeWords)(SxWidget *w, const char *start, size_t n, char *out, size_t outn, void *data);
 void sx_code_suggest(SxWidget *w, SxCodeWords more, void *data, int on);
+void sx_code_folding(SxWidget *w, int on);      /* blocks can be closed (a triangle by the number); off at first */
+void sx_code_fold_all(SxWidget *w, int close);  /* the outermost blocks closed, or every block open */
+int sx_code_folded(SxWidget *w);                /* how many are closed */
+void sx_code_numbers(SxWidget *w, int on);      /* line numbers at the left; on at first */
+void sx_code_autoindent(SxWidget *w, int on);   /* Enter keeps the indentation, further in after { ( [; on at first */
+void sx_code_guides(SxWidget *w, int on);       /* a thin vertical line at each step of the indentation; off at first */
+/* the selected lines, or all, indented by their brackets (lib/indent.c), or (none) not at all; one undo
+ * step. How many lines moved; SX_INDENT_…: nothing changed, *line (from 1) says where it's stuck */
+enum { SX_INDENT_BRACKETS = -1, SX_INDENT_HTML = -2, SX_INDENT_FAILED = -3 };
+int sx_code_indent(SxWidget *w, int none, int *line);
+int sx_code_can_indent(SxWidget *w, int none);  /* its language goes by brackets (none: or it's plain text) */
+void sx_code_commands(SxWidget *w, int on);     /* Ctrl+/ comments, Ctrl+D doubles lines by itself; on at first */
+void sx_code_duplicate(SxWidget *w);            /* the selected lines, or this one, once more below */
+void sx_code_join(SxWidget *w);                 /* the selected lines, or this one and the next, become one */
+enum { SX_CASE_UPPER, SX_CASE_LOWER, SX_CASE_TITLE };
+void sx_code_case(SxWidget *w, int how);        /* the selection, or the word at the cursor */
+enum { SX_TAKE_RIGHT = 1, SX_TAKE_TAB = 2 };
+void sx_code_suggest_keys(SxWidget *w, int keys);   /* what takes it: SX_TAKE_… or-ed; 0: → (as at first) */
 int sx_code_word(SxWidget *w, const char *start, size_t n, char *out, size_t outn);   /* one in w's text; 1 found */
 int sx_code_selection(SxWidget *w, size_t *from, size_t *to);   /* bytes in its text; 0: none (the cursor) */
 /* marks: ranges of its text shown otherwise, moved along as it's edited (typing at a mark's edge
@@ -1109,6 +1164,10 @@ void sx_window_redraw(SxWindow *w);         /* painted again after the current e
 unsigned sx_pointer_mods(SxWindow *w);       /* Shift, Ctrl … (X's mask) held right now: a widget's press doesn't bring them */
 void sx_drag_repeat(SxWidget *w, int top, int bottom); /* repeat cls->drag every 50 ms while button 1 is held outside [top, bottom) */
 void sx_drag_repeat_stop(SxWidget *w);
+/* full screen: F11 does this in every program's window (not in a popup, a dialog, a window of a fixed size),
+ * unless its on_key or its focused widget uses the key; Esc nobody used leaves it. on: 1, 0, -1 the other */
+int sx_window_is_full(SxWindow *w);
+void sx_window_full(SxWindow *w, int on);
 int sx_esc_closes(SxWindow *w, KeySym ks, unsigned state, void *data);     /* an on_key: Esc closes the window */
 void sx_window_flush(SxWindow *w);          /* painted now, if something changed (before a slow step) */
 void sx_window_relayout(SxWindow *w);

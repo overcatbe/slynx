@@ -46,7 +46,6 @@ static struct {
     double zoom;                    /* screen pixels per picture pixel */
     double ox, oy;                  /* where its top left is, in the view */
     int fit;                        /* fitted to the window (again when it changes size) */
-    int full;                       /* full screen */
     int dragging, dx, dy;
     double dox, doy;
     char err[300];
@@ -282,18 +281,7 @@ static void zoom_at(double f, double mx, double my)
 
 static void set_full(int on)
 {
-    SxApp *a = V.app;
-    V.full = on;
-    XEvent e = { 0 };
-    e.xclient.type = ClientMessage;
-    e.xclient.window = V.win->win;
-    e.xclient.message_type = XInternAtom(a->dpy, "_NET_WM_STATE", False);
-    e.xclient.format = 32;
-    e.xclient.data.l[0] = on ? 1 : 0;   /* add / remove */
-    e.xclient.data.l[1] = (long) XInternAtom(a->dpy, "_NET_WM_STATE_FULLSCREEN", False);
-    e.xclient.data.l[3] = 1;
-    XSendEvent(a->dpy, a->root, False, SubstructureRedirectMask | SubstructureNotifyMask, &e);
-    XFlush(a->dpy);
+    sx_window_full(V.win, on);
 }
 
 /* ---- ‹ › at the sides, in the middle: for those who don't think of the arrow keys ---- */
@@ -367,7 +355,7 @@ static void view_paint(SxWidget *w, SxCanvas *c)
         XRenderComposite(a->dpy, PictOpOver, V.img->pic, None, c->pic, cx - x, cy - y, 0, 0, cx, cy, (unsigned) cw,
                          (unsigned) chh);
     side_buttons(w, c);
-    if (!V.full) {                      /* which one, how big, how far zoomed: quietly, bottom left */
+    if (!sx_window_is_full(V.win)) {    /* which one, how big, how far zoomed: quietly, bottom left */
         char info[200];
         if (V.pdf)
             snprintf(info, sizeof info, _("page %d / %d"), V.page, V.pages);
@@ -411,7 +399,7 @@ static void menu_do(SxMenu *m, int item, void *d)
     switch ((int) (intptr_t) d) {
     case M_RIGHT: turn(1); break;
     case M_LEFT: turn(0); break;
-    case M_FULL: set_full(!V.full); break;
+    case M_FULL: set_full(!sx_window_is_full(V.win)); break;
     case M_MILLER: {
         path_of(V.cur, p, sizeof p);
         char *argv[] = { "millersx", p, NULL };
@@ -446,7 +434,7 @@ static void context_menu(void)
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Turn right\tR"), menu_do, (void *) (intptr_t) M_RIGHT);
     sx_menu_add(m, _("Turn left\tL"), menu_do, (void *) (intptr_t) M_LEFT);
-    sx_menu_add(m, V.full ? _("Leave full screen\tEsc") : _("Full screen\tF"), menu_do, (void *) (intptr_t) M_FULL);
+    sx_menu_add(m, sx_window_is_full(V.win) ? _("Leave full screen\tEsc") : _("Full screen\tF"), menu_do, (void *) (intptr_t) M_FULL);
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Show in millerSX"), menu_do, (void *) (intptr_t) M_MILLER);
     sx_menu_on_done(m, menu_free, NULL);
@@ -552,10 +540,10 @@ static int view_key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         sx_widget_redraw(w);
         return 1;
     case XK_f: case XK_F: case XK_F11:
-        set_full(!V.full);
+        set_full(!sx_window_is_full(V.win));    /* (Alt+F11 may have done it) */
         return 1;
     case XK_Escape:
-        if (V.full)
+        if (sx_window_is_full(V.win))
             set_full(0);
         return 1;
     case XK_r: case XK_R:

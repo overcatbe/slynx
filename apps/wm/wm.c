@@ -22,6 +22,7 @@
 #include "keys.h"
 #include "tiling.h"
 #include "plug.h"
+#include "devices.h"
 #include "../bridges/bridges.h"
 #include "slynx.h"
 #include "pointer.h"
@@ -133,6 +134,17 @@ static struct {
                                  * or Enter ends it, Escape cancels, the arrows move the pointer */
     int moved;                  /* a window in a zone: really moved (past a few pixels), so it's
                                  * dropped into the zone under the pointer when let go */
+    int max;                    /* it was maximised (MAX_…), its own size then: Escape gives both back */
+    int ox, oy, ow, oh;
+    /* held at the left or right edge of the screen: the workspace before or after comes, the window
+     * in hand (slynxsys → Workspaces, off by default) */
+    int edge;                   /* switched on, and more than one workspace */
+    int off;                    /* the pointer was away from the edge since the start, or the last change */
+    long since;                 /* at the edge since then (ms), 0: not there */
+    int carried;                /* the workspace has changed in this drag */
+    int wx, wy;                 /* where the pointer was put then */
+    int shown, desk, zone;      /* before: the workspace shown, the window's own, its zone */
+    long zseq;
 } DRAG;
 
 static Time LAST_TITLE_CLICK;
@@ -2324,7 +2336,11 @@ static void start_drag(Client *c, int mode, int edges, int rx, int ry, Time t)
     if (XGrabPointer(D, ROOT, False, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None,
                      mode == DRAG_MOVE ? CUR_MOVE : cursor_for(edges), t) != GrabSuccess)
         return;
-    DRAG = (typeof(DRAG)) { mode, edges, c, rx, ry, c->x, c->y, c->w, c->h, 0, 0 };
+    DRAG = (typeof(DRAG)) { .mode = mode, .edges = edges, .c = c, .px = rx, .py = ry,
+                            .x = c->x, .y = c->y, .w = c->w, .h = c->h,
+                            .max = c->maximized, .ox = c->sx, .oy = c->sy, .ow = c->sw, .oh = c->sh,
+                            .edge = mode == DRAG_MOVE && N_DESKS > 1 && sx_setting_bool("wm", "desk-edge", 0),
+                            .shown = CUR_DESK, .desk = c->desk, .zone = c->zone, .zseq = c->zseq };
     c->tiled = 0;                       /* moved by hand: Super+↓ no longer takes it back */
     /* when and where it began, for a drag that won't end (26 Nov: a resize held mouse and keyboard
      * after Chromium was minimised, and the log only said that it ended) */
@@ -2339,8 +2355,159 @@ static void start_drag(Client *c, int mode, int edges, int rx, int ry, Time t)
     XGrabKeyboard(D, ROOT, False, GrabModeAsync, GrabModeAsync, t);
 }
 
-/* the drag is over: let go of the mouse and the keyboard; cancelled (Escape): back where it was */
 static void apply_geometry(Client *c);
+
+/* ---- a dragged window held at the left or right edge of the screen: the next workspace ---- */
+#define EDGE_HOLD 500                   /* ms */
+
+static long mono_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000L + t.tv_nsec / 1000000;
+}
+
+/* how near an edge counts as at it, for snapping too: a finger stops a little short of it */
+static int edge_px(void)
+{
+    return sx_pt_fixed(A, TOUCH ? 9 : 1.5);
+}
+
+/* -1 at a left edge with no monitor beyond, 1 at a right one, else 0 */
+static int edge_side(int rx, int ry)
+{
+    int m = mon_at(rx, ry);
+    const XRectangle *r = &MON[m];
+    if (rx <= r->x + edge_px() && mon_edge_free(m, M_LEFT))
+        return -1;
+    return rx >= r->x + r->width - 1 - edge_px() && mon_edge_free(m, M_RIGHT);
+}
+
+/* the pointer moved: does the time at the edge begin, go on or end? It has to come from inside the
+ * screen: a title bar gripped at the edge, or a finger still there after a change, begins nothing */
+static void edge_motion(int rx, int ry)
+{
+    if (!DRAG.edge || DRAG.keys || (DRAG.carried && rx == DRAG.wx && ry == DRAG.wy))
+        return;                         /* (the last: our own move of the pointer) */
+    if (!edge_side(rx, ry))
+        DRAG.off = 1, DRAG.since = 0;
+    else if (!DRAG.off || (!DRAG.carried && abs(rx - DRAG.px) < sx_pt(A, 6) && abs(ry - DRAG.py) < sx_pt(A, 6)))
+        DRAG.since = 0;
+    else if (!DRAG.since)
+        DRAG.since = mono_ms();
+}
+
+/* would c get a zone on the workspace shown? Not one that floats, nor one on every workspace */
+static int takes_zone(const Client *c)
+{
+    return c->desk >= 0 && tiling_zones(c->desk) && !c->loose && !c->below && !c->fullscreen;
+}
+
+/* c and the workspace shown changed together: c stays mapped all the time */
+static void show_with(Client *c, int shown, int desk)
+{
+    if (c->desk != desk) {
+        zone_leave(c, 0);               /* its zone was the old workspace's */
+        c->desk = desk;
+        set_wm_desktop(c);
+    }
+    CUR_DESK = shown;
+    show_desk();
+    publish_desks();
+}
+
+static void drag_to(int rx, int ry);
+
+/* the workspace on that side, after the last the first; the pointer goes to the other side of the
+ * screen, a little inside, and the window with it. All monitors change together */
+static void edge_go(int dir, int ry)
+{
+    Client *c = DRAG.c;
+    int d = (CUR_DESK + dir + N_DESKS) % N_DESKS, sw, sh, in = edge_px() + sx_pt(A, 24);
+    zone_hint_hide();
+    show_with(c, d, c->desk < 0 ? c->desk : d);
+    focus(c);
+    raise_client(c);
+    screen_size(&sw, &sh);
+    const XRectangle *r = &MON[mon_at(dir > 0 ? 0 : sw - 1, ry)];     /* unequal ones: a spot you can see */
+    DRAG.wx = dir > 0 ? r->x + in : r->x + r->width - 1 - in;
+    DRAG.wy = ry < r->y ? r->y : ry >= r->y + r->height ? r->y + r->height - 1 : ry;
+    DRAG.carried = 1;
+    DRAG.off = 0;
+    DRAG.since = 0;
+    XWarpPointer(D, None, ROOT, 0, 0, 0, 0, DRAG.wx, DRAG.wy);
+    drag_to(DRAG.wx, DRAG.wy);
+}
+
+/* ms until the workspace changes, -1: the pointer isn't held at an edge */
+static long edge_ms_left(void)
+{
+    if (!DRAG.mode || !DRAG.since)
+        return -1;
+    long left = DRAG.since + EDGE_HOLD - mono_ms();
+    return left > 0 ? left : 0;
+}
+
+static void edge_due(void)
+{
+    Window r, ch;
+    int rx, ry, wx, wy, dir;
+    unsigned mask = 0;
+    DRAG.since = 0;
+    if (XQueryPointer(D, ROOT, &r, &ch, &rx, &ry, &wx, &wy, &mask) &&
+        (mask & (Button1Mask | Button2Mask | Button3Mask)) && (dir = edge_side(rx, ry)))
+        edge_go(dir, ry);
+}
+
+/* cancelled: c where it was, a maximised one maximised again (with its own size under that) */
+static void drag_back(Client *c)
+{
+    if (DRAG.max && !c->maximized) {
+        c->x = DRAG.ox, c->y = DRAG.oy, c->w = DRAG.ow, c->h = DRAG.oh;
+        set_max(c, DRAG.max);
+        return;
+    }
+    c->x = DRAG.x, c->y = DRAG.y, c->w = DRAG.w, c->h = DRAG.h;
+    apply_geometry(c);
+}
+
+/* the end of a drag that changed the workspace: let go, it stays on this one (in a zone, if there
+ * are any); cancelled, the workspace, the window and its zone are as they were */
+static void carried_end(Client *c, int cancel)
+{
+    zone_hint_hide();
+    int z = -1;
+    if (cancel) {
+        show_with(c, DRAG.shown < N_DESKS ? DRAG.shown : N_DESKS - 1, DRAG.desk < N_DESKS ? DRAG.desk : N_DESKS - 1);
+        if (DRAG.zone >= 0 && takes_zone(c) && ZONE_OF(DRAG.zone) < tiling_zones(c->desk) && ZONE_MON(DRAG.zone) < N_MON)
+            z = DRAG.zone;
+    } else if (takes_zone(c)) {
+        Window r, ch;
+        int rx, ry, wx, wy;
+        unsigned mask;
+        if (XQueryPointer(D, ROOT, &r, &ch, &rx, &ry, &wx, &wy, &mask))
+            z = zone_at(c->desk, rx, ry);
+        if (z < 0)
+            z = zone_pick(c, c->desk, mon_of(c));
+    }
+    if (z >= 0) {
+        if (DRAG.zone >= 0 && c->zw > 0)        /* from a zone: its own size is still the one before that */
+            c->x = c->zx, c->y = c->zy, c->w = c->zw, c->h = c->zh;
+        zone_join(c, z);
+        if (cancel) {
+            c->zseq = DRAG.zseq;        /* its tab where it was */
+            stack_redraw(c);
+            if (DRAG.max)
+                set_max(c, DRAG.max);
+        }
+    } else if (cancel) {
+        drag_back(c);
+    }
+    focus(c);
+    raise_client(c);
+}
+
+/* the drag is over: let go of the mouse and the keyboard; cancelled (Escape): back where it was */
 static void end_drag(int cancel, Time t, const char *why)
 {
     if (!DRAG.mode)
@@ -2352,7 +2519,18 @@ static void end_drag(int cancel, Time t, const char *why)
         strftime(when, sizeof when, "%H:%M:%S", localtime(&now));
         fprintf(stderr, "slynx-wm %s: a %s ended: %s\n", when, DRAG.mode == DRAG_MOVE ? "move" : "resize", why);
     }
-    if (DRAG.c && DRAG.c->zone >= 0 && DRAG.mode == DRAG_MOVE) {
+    /* its window went away (unmanage: off the list, its picture freed): nothing to put anywhere,
+     * only the mouse and the keyboard to let go of */
+    Client *there = CLIENTS;
+    while (there && there != DRAG.c)
+        there = there->next;
+    if (!there) {
+        DRAG.c = NULL;
+        zone_hint_hide();
+    }
+    if (DRAG.c && DRAG.carried) {
+        carried_end(DRAG.c, cancel);
+    } else if (DRAG.c && DRAG.c->zone >= 0 && DRAG.mode == DRAG_MOVE) {
         /* a template workspace: dropped into the zone under the pointer (back into its own when
          * cancelled, not really moved, or let go outside every zone) */
         Client *c = DRAG.c;
@@ -2371,11 +2549,11 @@ static void end_drag(int cancel, Time t, const char *why)
             raise_client(c);
         } else {
             zone_place(c);
+            if (cancel && DRAG.max)
+                set_max(c, DRAG.max);
         }
     } else if (cancel && DRAG.c) {
-        Client *c = DRAG.c;
-        c->x = DRAG.x, c->y = DRAG.y, c->w = DRAG.w, c->h = DRAG.h;
-        apply_geometry(c);
+        drag_back(DRAG.c);
     }
     DRAG.mode = DRAG_NONE;
     XUngrabPointer(D, t);
@@ -2420,6 +2598,8 @@ static void drag_to(int rx, int ry)
         XMoveWindow(D, c->frame, c->x, c->y);
         place_grip(c);
         send_configure(c);
+        if (DRAG.carried && takes_zone(c))
+            zone_hint(c, rx, ry);       /* it goes in there when let go */
         return;
     }
     int x = DRAG.x, y = DRAG.y, w = DRAG.w, h = DRAG.h;
@@ -2577,9 +2757,11 @@ static void on_button_press(XButtonEvent *e)
  * between two is crossed, not snapped at): the top maximises there, a side is its half */
 static void snap(Client *c, int rx, int ry)
 {
-    int edge = sx_pt_fixed(A, TOUCH ? 9 : 1.5);     /* a finger stops a little short of the edge */
+    int edge = edge_px();
     if (c->fullscreen || c->maximized || c->zone >= 0)
         return;
+    if (DRAG.carried && (!DRAG.off || takes_zone(c)))
+        return;                         /* let go as the workspace changed; or it goes into a zone */
     int m = mon_at(rx, ry);
     const XRectangle *r = &MON[m];
     if (ry <= r->y + edge && mon_edge_free(m, M_TOP)) {
@@ -2660,6 +2842,7 @@ static void on_motion(XMotionEvent *e)
     while (XCheckTypedEvent(D, MotionNotify, &next))
         e = &next.xmotion;
     if (DRAG.mode) {
+        edge_motion(e->x_root, e->y_root);
         drag_to(e->x_root, e->y_root);
         return;
     }
@@ -3434,36 +3617,44 @@ static void untile(Client *c)
     update_round(c);
 }
 
-/* Super+D: every window of this workspace away; again: the same ones back */
+/* Super+D: every window of this workspace away; again: the same ones back. Which ones is settled first:
+ * minimize and restore may give the focus on, and that changes the list's order */
 static void show_desktop(void)
 {
-    int back = 0;
-    for (Client *c = CLIENTS; c; c = c->next)
+    int n = 0, k = 0, back = 0;
+    for (Client *c = CLIENTS; c; c = c->next) {
+        n++;
         if (c->for_desktop && c->minimized && on_this_desk(c))
             back = 1;
-    if (back) {
-        Client *top = NULL;
-        for (Client *c = CLIENTS; c; c = c->next)
-            if (c->for_desktop && c->minimized && on_this_desk(c)) {
-                restore(c);
-                if (!top)
-                    top = c;            /* the list is newest first: the one used last */
-            }
-        for (Client *c = CLIENTS; c; c = c->next)
-            c->for_desktop = 0;
-        if (top) {
-            focus(top);
-            raise_client(top);
-        }
-        return;
     }
-    for (Client *c = CLIENTS; c; c = c->next)
+    Client **set = n ? malloc((size_t) n * sizeof *set) : NULL;
+    if (!set)
+        return;
+    for (Client *c = CLIENTS; c; c = c->next) {
+        if (back ? c->for_desktop && c->minimized && on_this_desk(c) : on_this_desk(c) && !c->minimized)
+            set[k++] = c;
         c->for_desktop = 0;
-    for (Client *c = CLIENTS; c; c = c->next)
-        if (on_this_desk(c) && !c->minimized) {
-            c->for_desktop = 1;
-            minimize(c);
-        }
+    }
+    if (back) {                         /* the list is newest first: the one used last comes last, */
+        for (int i = k - 1; i >= 0; i--)    /* in front of its stack */
+            restore(set[i]);
+        focus(set[0]);
+        raise_client(set[0]);
+    } else {
+        Client *front = FOCUS;          /* it goes last: until then the focus stays where it is; */
+        for (int pass = 0; pass < 2; pass++)    /* those behind in a stack first: none comes up on the way */
+            for (int i = 0; i < k; i++)
+                if (set[i] != front && (pass || set[i]->behind)) {
+                    set[i]->for_desktop = 1;
+                    minimize(set[i]);
+                }
+        for (int i = 0; i < k; i++)
+            if (set[i] == front) {
+                front->for_desktop = 1;
+                minimize(front);
+            }
+    }
+    free(set);
 }
 
 /* Alt+F7 / Alt+F8: the pointer goes to the title (or the bottom right corner) and the window
@@ -4361,6 +4552,8 @@ static void next_event(XEvent *ev)
 {
     while (!XPending(D)) {
         drag_check();
+        if (edge_ms_left() == 0)
+            edge_due();
         if (XPending(D))
             break;
         if (RESTART)
@@ -4383,7 +4576,7 @@ static void next_event(XEvent *ev)
             if (mfd > top)
                 top = mfd;
         }
-        int ms = comp_timeout_ms(), mms = media_timeout_ms(), pms = plug_timeout_ms();
+        int ms = comp_timeout_ms(), mms = media_timeout_ms(), pms = plug_timeout_ms(), dms = devices_timeout_ms();
         if (mms >= 0 && (ms < 0 || mms < ms))
             ms = mms;
         if (pms == 0) {                 /* a monitor plugged in or out: set them now */
@@ -4392,6 +4585,12 @@ static void next_event(XEvent *ev)
         }
         if (pms > 0 && (ms < 0 || pms < ms))
             ms = pms;
+        if (dms == 0) {                 /* a keyboard, mouse or touchpad came: your settings for it */
+            devices_tick();
+            continue;
+        }
+        if (dms > 0 && (ms < 0 || dms < ms))
+            ms = dms;
         long show = show_ms_left();     /* the slideshow: the next pictures when their time comes */
         if (show == 0) {
             show_next_due();
@@ -4411,6 +4610,9 @@ static void next_event(XEvent *ev)
         }
         if (DRAG.mode && (ms < 0 || ms > 250))     /* a drag: looked at again within 250 ms */
             ms = 250;
+        long held = edge_ms_left();     /* held at an edge: the next workspace when its time comes */
+        if (held >= 0 && held < ms)
+            ms = (int) held;
         struct timeval tv = { ms / 1000, (ms % 1000) * 1000 };
         if (select(top + 1, &rd, NULL, NULL, ms < 0 ? NULL : &tv) > 0 && mfd >= 0 && FD_ISSET(mfd, &rd))
             media_ready();              /* a signal wakes it too */
@@ -4508,6 +4710,7 @@ int main(int argc, char **argv)
             RR_EV = 0;
         plug_start(D, RR_EV);           /* the screen changing, and a monitor plugged in or out */
     }
+    devices_start(A);                   /* a keyboard, mouse or touchpad plugged in */
 
     for (int i = 0; i < N_ATOMS; i++)
         AT[i] = XInternAtom(D, ATOM_NAMES[i], False);
@@ -4601,7 +4804,7 @@ int main(int argc, char **argv)
         next_event(&ev);
         comp_event(&ev);
         Client *c;
-        if (plug_event(&ev))
+        if (plug_event(&ev) || devices_event(&ev))
             continue;
         if (RR_EV && ev.type == RR_EV + RRScreenChangeNotify) {
             XRRUpdateConfiguration(&ev);

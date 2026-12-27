@@ -41,6 +41,7 @@ apps/aicovesx/castwin.c
 apps/bar/bar.c
 apps/btsend/btsend.c
 apps/control/control.c
+apps/edit/keys.h
 apps/edit/main.c
 apps/vault/import.c
 apps/files/archive.c

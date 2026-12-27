@@ -248,6 +248,11 @@ void link_start(SxApp *app, void (*changed)(void), void (*got)(const char *peer,
     link_reload();
 }
 
+int link_heard(void)
+{
+    return N_SUB;
+}
+
 void link_send(SxJson *line)
 {
     if (!N_SUB) {

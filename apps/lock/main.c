@@ -38,7 +38,9 @@
  *   the saver     slynxlock --saver (slynx-power, when the lock comes while the screensaver shows):
  *                 the screensaver goes on in a window over the lock (sx_saver_start, as slynxsys →
  *                 slynxsaver sets it) until a key or the mouse; that key only ends it, the password
- *                 line is there after it. The lock never waits for it: locked first, then it starts
+ *                 line is there after it. The lock never waits for it: locked first, then it starts.
+ *                 Locked by hand: slynx-power says when it is due (_SLYNX_LOCK_SAVER on the root
+ *                 window, 1 or 0). Any program can send that: it only shows or ends the screensaver
  *
  *   sleep, off    both off as they come (slynxsys → slynxlock → Security; SCerovec): Sleep, and Restart and
  *                 Shut down, as icons at the bottom of the main monitor, without the password.
@@ -812,14 +814,56 @@ static void saver_off(void)
     XFlush(A->dpy);
 }
 
+static void sure_over(void);
+
+/* what was typed is gone, and hidden again (Escape, the screensaver) */
+static void line_clear(void)
+{
+    if (COMPOSE)
+        xkb_compose_state_reset(COMPOSE);
+    sx_entry_set(FIELD, "");
+    sx_label_set(SAY, "");
+    explicit_bzero(PENDING, sizeof PENDING);
+    SAID = 0;
+    SHOWN = 0;
+    sx_entry_secret(FIELD, 1);
+    sx_widget_redraw(EYE);
+}
+
+/* a menu that closes gives the mouse to the lock's window as a whole: at once taken again so that the
+ * screensaver's window gets its own clicks (not only with the next keep) */
+static void take_soon(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    if (GRABBED && !popup_open())
+        take();
+}
+
 /* over the whole lock window, in the screen's own visual (the lock's may be see-through) */
-static void saver_on(int sw, int sh)
+static void saver_on(void)
 {
     Display *d = A->dpy;
+    if (SAVER_W)
+        return;
+    for (int i = 0; i < A->n_windows; i++) {    /* the list of layouts lies over the lock's window, its flyout too */
+        SxWindow *p = A->windows[i];
+        if (p == W || (p->popup != SX_POPUP_LIST && p->popup != SX_POPUP_MENU) || p->closing)
+            continue;
+        if (p->on_outside)
+            p->on_outside(p, p->data);          /* as a click beside it: the whole menu closes */
+        else
+            sx_window_close(p);
+        sx_after(A, 0, take_soon, NULL);
+    }
+    sx_window_focus(W, FIELD);          /* after it the keys go to the password again */
+    sure_over();
+    int sw = W->w, sh = W->h;
     XSetWindowAttributes at = { .background_pixel = BlackPixel(d, A->screen), .border_pixel = 0,
-                                .colormap = DefaultColormap(d, A->screen) };
+                                .colormap = DefaultColormap(d, A->screen),
+                                /* the mouse is its own (on_other): a click never reaches a button under it */
+                                .event_mask = ButtonPressMask | ButtonReleaseMask | PointerMotionMask };
     SAVER_W = XCreateWindow(d, W->win, 0, 0, (unsigned) sw, (unsigned) sh, 0, DefaultDepth(d, A->screen), InputOutput,
-                            DefaultVisual(d, A->screen), CWBackPixel | CWBorderPixel | CWColormap, &at);
+                            DefaultVisual(d, A->screen), CWBackPixel | CWBorderPixel | CWColormap | CWEventMask, &at);
     XMapRaised(d, SAVER_W);
     Window r, c;
     int wx, wy;
@@ -839,8 +883,8 @@ static void keep(SxApp *app, void *data)
         int x, y, wx, wy;
         unsigned mask;
         if (XQueryPointer(app->dpy, app->root, &r, &c, &x, &y, &wx, &wy, &mask) &&
-            (abs(x - SAVER_X) > 4 || abs(y - SAVER_Y) > 4 || (mask & (Button1Mask | Button2Mask | Button3Mask))))
-            saver_off();
+            (abs(x - SAVER_X) > 4 || abs(y - SAVER_Y) > 4) && !(mask & (Button1Mask | Button2Mask | Button3Mask)))
+            saver_off();                /* (a button held: when it's let go, on_other) */
     }
     sx_after(app, 250, keep, NULL);
 }
@@ -862,15 +906,7 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
         return 1;
     }
     if (ks == XK_Escape) {
-        if (COMPOSE)
-            xkb_compose_state_reset(COMPOSE);
-        sx_entry_set(FIELD, "");
-        sx_label_set(SAY, "");
-        explicit_bzero(PENDING, sizeof PENDING);
-        SAID = 0;
-        SHOWN = 0;
-        sx_entry_secret(FIELD, 1);
-        sx_widget_redraw(EYE);
+        line_clear();
         return 1;
     }
     return 0;
@@ -912,7 +948,26 @@ static void on_other(SxApp *app, XEvent *ev, void *data)
             sx_widget_redraw(PAD);
         return;
     }
+    if (SAVER_W && ev->xany.window == SAVER_W) {    /* a click or a movement only ends the screensaver */
+        if (ev->type == ButtonRelease ||
+            (ev->type == MotionNotify && (abs(ev->xmotion.x_root - SAVER_X) > 4 || abs(ev->xmotion.y_root - SAVER_Y) > 4)))
+            saver_off();
+        return;
+    }
+    if (ev->type == ClientMessage) {
+        if (ev->xclient.message_type != XInternAtom(A->dpy, "_SLYNX_LOCK_SAVER", False) || ev->xclient.format != 32)
+            return;
+        if (!ev->xclient.data.l[0]) {
+            saver_off();
+        } else if (GRABBED && !SAVER_W) {
+            line_clear();               /* half a password stays with nobody */
+            saver_on();
+        }
+        return;
+    }
     if (ev->type == ConfigureNotify && ev->xconfigure.window == A->root) {
+        if (SAVER_W)
+            XResizeWindow(A->dpy, SAVER_W, (unsigned) ev->xconfigure.width, (unsigned) ev->xconfigure.height);
         XMoveResizeWindow(A->dpy, W->win, 0, 0, (unsigned) ev->xconfigure.width, (unsigned) ev->xconfigure.height);
         mon_read();                         /* a monitor came or went: the line to the main one */
         sx_window_relayout(W);
@@ -1373,7 +1428,7 @@ int main(int argc, char **argv)
     XSync(A->dpy, False);
     grab(A, NULL);
     if (with_saver)                     /* locked first; the screensaver over it */
-        saver_on(sw, sh);
+        saver_on();
     sx_after(A, 250, keep, NULL);
     caps_check(A, NULL);
     signal(SIGPIPE, SIG_IGN);           /* a helper that ended never takes the lock screen with it */

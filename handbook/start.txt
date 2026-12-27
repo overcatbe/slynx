@@ -54,6 +54,7 @@ key: Ctrl+A | select all
 key: Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste
 key: Ctrl+←, Ctrl+→ | previous, next word
 key: Middle click | paste the selected text
+key: Ctrl+Shift+U | a character by its Unicode number: the number in hex, then Space. b0 is °, 20ac is €. Esc cancels. Not in password fields
 
 Tab moves between the elements of a window, Space or Enter activates them.
 

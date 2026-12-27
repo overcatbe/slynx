@@ -97,6 +97,7 @@ static struct {
     int show, hide, up;                 /* hide: HIDE_NEVER, HIDE_MOUSE, HIDE_SMART */
     int covered;                        /* slynx-wm: a window lies over our strip */
     LayoutEnt ent[LAYOUT_MAX];          /* what it shows, in its order (layout.c) */
+    int sep[LAYOUT_MAX], n_sep;         /* where the separators are, along the bar */
     int n_ent;
     int sh_s, sh_tasks, sh_tray;        /* … so each is on it or not */
     int sh_desks, sh_net, sh_snd, sh_clip, sh_clock, sh_bat, sh_kbd, sh_music, sh_osk, sh_bt, sh_locks, sh_temp, sh_quiet;
@@ -3108,6 +3109,13 @@ static Cell *ent_cell(int i)
     return NULL;
 }
 
+/* a separator: a thin line, half as long as the bar is thick (paint) */
+static int sep_px(void)
+{
+    int px = sx_pt(B.a, 0.75);
+    return px > 1 ? px : 1;
+}
+
 /* how long entry i is along the bar, 0 when it shows nothing now; the windows take what is left
  * (0 here) */
 static int ent_len(int i, int cs, int gap)
@@ -3125,6 +3133,7 @@ static int ent_len(int i, int cs, int gap)
     case L_QUIET:   return B.quiet->base.visible ? cs : 0;
     case L_BAT:     return B.bat->base.visible ? cs : 0;
     case L_BT:      return B.bt->base.visible ? cs : 0;
+    case L_SEP:     return sep_px();
     case L_LOCKS:   return B.locks->base.visible ? 2 * cs : 0;
     case L_KBD:
         if (!B.kbd->base.visible)
@@ -3223,6 +3232,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_KBD:     put(&B.kbd->base, pos, len, cs, thick); break;
     case L_MUSIC:   put(&B.music->base, pos, len, cs, thick); break;
     case L_WINDOWS: place_tasks(pos, len, cs, gap, thick); break;
+    case L_SEP:     B.sep[B.n_sep++] = pos; break;
     case L_DESKS:
         for (int k = 0; k < B.n_desks; k++, pos += cs + gap)
             put(&B.desk[k]->base, pos, cs, cs, thick);
@@ -3257,6 +3267,35 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     }
 }
 
+/* the separators that show: something is to be seen before each, since the last one, and after it. How long all
+ * of them are, with a step each; len: every entry's length, theirs set here; pins: so many launchers are shown */
+static int place_seps(int *len, int pins, int tasks, int step)
+{
+    int seen = 0, waits = -1, more = 0, all = 0;
+    for (int i = 0; i < B.n_ent; i++) {
+        int kind = B.ent[i].kind, shows = len[i] > 0;
+        if (kind == L_SEP) {
+            len[i] = 0;
+            if (seen)
+                waits = i, seen = 0;
+            continue;
+        }
+        if (kind == L_WINDOWS)
+            shows = tasks;
+        else if (shows && (kind == L_APP || kind == L_DRAWER) && ent_cell(i)->index >= pins)
+            shows = !more++;                    /* the first that didn't fit: their » is there */
+        if (!shows)
+            continue;
+        seen = 1;
+        if (waits >= 0) {
+            len[waits] = sep_px();
+            all += len[waits] + step;
+            waits = -1;
+        }
+    }
+    return all;
+}
+
 /* The bar's entries in their order: the left side (top) from the start, the right side (bottom)
  * ending at the far end. The fixed ones (the menu, the status, the workspaces, the tray, the clock)
  * always get their length, so nothing pushes the clock out. Launchers and drawers come next, in
@@ -3286,10 +3325,11 @@ static void layout(SxWindow *w, void *data)
             win = i;
         else if (B.ent[i].kind == L_APP || B.ent[i].kind == L_DRAWER)
             n_l += len[i] > 0;
-        else if (len[i])
+        else if (len[i] && B.ent[i].kind != L_SEP)
             fixed += len[i] + step;
     }
-    int tasks = win >= 0 && B.sh_tasks;
+    int tasks = win >= 0 && B.sh_tasks, seps = place_seps(len, n_l, tasks, step);
+    fixed += seps;
     int edge = standing() ? B.mh : B.mw;
     int inner = 2 * pad + sx_pt(B.a, 3);
     int most = (B.full ? full : edge) - inner + step;   /* the most it can be: room for every length and step */
@@ -3303,6 +3343,7 @@ static void layout(SxWindow *w, void *data)
             shown_l = 0;
     }
     B.pin_shown = shown_l;
+    fixed += place_seps(len, shown_l, tasks, step) - seps;     /* fewer, with launchers behind the » */
     int more_l = shown_l < n_l, l_cost = (shown_l + more_l) * (cs + step);
     for (int k = 0; k < B.n_pins; k++)
         sx_widget_show(&B.pin[k]->base, k < shown_l);
@@ -3359,6 +3400,7 @@ static void layout(SxWindow *w, void *data)
     /* the left side from the start; the right side follows it (the windows on it) or ends at the
      * far end (else). The launchers' » where the first one that didn't fit would be */
     int pos = pad, more_put = 0;
+    B.n_sep = 0;
     for (int side = 0; side < 2; side++) {
         if (side == 1 && win < 0)
             pos += left;                /* no windows: the free room between the sides */
@@ -3412,6 +3454,12 @@ static void paint(SxWindow *w, SxCanvas *c, void *data)
     case E_RIGHT: sx_fill(c, &line, 0, 0, 1, w->h);        break;
     default:      sx_fill(c, &line, 0, 0, w->w, 1);        break;
     }
+    int px = sep_px();                  /* dim, not border: that may be the bar's own colour */
+    for (int i = 0; i < B.n_sep; i++)
+        if (standing())
+            sx_fill(c, &t->dim, w->w / 4, B.sep[i], w->w - w->w / 4 * 2, px);
+        else
+            sx_fill(c, &t->dim, B.sep[i], w->h / 4, px, w->h - w->h / 4 * 2);
 }
 
 /* a launcher's or drawer's picture: its program's icon (ours only, if so set: sx_icon_load sees to

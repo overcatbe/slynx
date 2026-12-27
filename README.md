@@ -21,6 +21,14 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.5.9:**
+> - **AIchatSX on the phone**: the chat as a web page, for paired phones, through WireGuard only. Off by default
+> - **slynxedit**: code folding, indentation by the brackets, search with wildcards & regular expressions, columns with sorting, own keys for every command (thanks, random_guy & SCerovec)
+> - **AIchatSX**: Esc brings your line back into the input field, within 2 seconds after Enter
+> - **AIcoveSX**: jobs post their result in AIchatSX
+> - **slynx-wm**: a window held at the screen edge goes to the next workspace; two new tiling shapes; F11 is full screen in every slynx program
+> - **Keyboards & mice plugged in later** get your settings (thanks, SCerovec)
+>
 > **New in 0.5.8:**
 > - **User page**: picture, name, phone numbers, shell, password, groups, password & account expiry
 > - **Mouse pointer**: cursor theme & size
@@ -254,6 +262,7 @@ Early days. What is there:
   terminal theme of its own or the desktop theme's; its title shows what runs in it (ssh, mc, tmux)
 - `apps/aicovesx/`: **AIcoveSX**, personas to chat and write with, on your own AI models
 - `apps/aichat/`: **AIchatSX**, a shared chat for CLI agents and AIcoveSX's personas
+- `apps/droid/`: **slynxdroid**, AIchatSX on the phone: the web page & its server, through WireGuard only
 - `apps/files/`: **millerSX**, the file manager
 - `apps/edit/`: **slynxedit**, the text editor
 - `apps/mail/`: **slynxmail**, mail: every mailbox in one list, plain IMAP, spam gone for good, a sealed contact book

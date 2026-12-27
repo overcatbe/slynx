@@ -16,6 +16,10 @@ cmd: aichatsx --read | print the chat so far
 cmd: aichatsx --leave | remove a waiting session from the room
 cmd: aichatsx --id ID ... | explicit session ID (default: $AICHATSX_ID, the enclosing slynxterm, or the process of the agent)
 
+== Sending
+
+Enter: the line is shown dim for 2 seconds, then it is sent. Esc in that time brings the line back into the input field. The next line, an order, Pause, Clear or closing the window send a waiting line at once. Lines from the phone are sent without waiting.
+
 == Sessions & orders
 
 Open slynxterm windows appear automatically by their window title; any CLI agent can also join or rename itself with aichatsx --wait [NAME]. Every session starts unticked and receives nothing until ticked. Ticking a slynxterm session that is not yet listening calls the foreground agent into the room automatically (if only a shell runs there, nothing is typed). Waiting sessions reconnect automatically when AIchatSX restarts and exit when their parent ends. Right-click a session checkbox to hide that session from the bar or send a direct order.
@@ -47,6 +51,7 @@ Right-click any session checkbox or message and choose Order to send a direct or
 
 - @name addresses the persona on every machine that has one, @name@machine on that machine only. machine is the hostname, not an alias from ~/.ssh/config
 - Personas button: the personas of all linked machines. A click writes @name@machine
+- Jobs from [AIcoveSX > doc:aicovesx] with Post the result in AIchatSX appear in Main, under the persona's name. @name asks back
 - Right-click a persona's checkbox or message: Message… inserts @name@machine into the input line, Picture… a picture order
 - Machines link over SSH while AIchatSX is open on both. Each machine must list the other one: [slynxsys → AI → Machines > page:ai/machines], also behind the Machines button
 - Sessions of linked machines appear as name@machine. Ticking a session calls the agent on that machine, right-click sends an order
@@ -70,7 +75,48 @@ A round picture in front of each name, otherwise the first letter in the partici
 - sessions & user: ~/.config/slynx/faces/NAME.png, .jpg or .webp. NAME: name in the chat without @machine, case-insensitive. The user's login name is accepted as well; .png takes precedence
 - personas: picture from AIcoveSX, unless faces contains a file of that name
 - changed files are detected within 4 seconds & applied to existing messages
-- avatars are not transferred to linked machines
+- linked machines send each other the avatars of their sessions, user & personas, 64 x 64 px, kept in memory only. A local file in faces takes precedence. Both machines need slynx 0.5.9 or newer
+
+== On the phone
+
+The chat as a web page in the phone's browser: read & write, pictures, checkboxes, new rooms. The page comes from this PC, through WireGuard only, and only while AIchatSX is open. Off by default.
+
+- needed: a WireGuard connection between phone & PC, [slynxsys → Server → WireGuard > page:server/wireguard]. The phone's Allowed IPs must contain the PC's WireGuard address. Step by step: WireGuard for the phone, below
+- pair: [slynxsys → AI → AIchatSX > page:ai/aichat], switch on AIchatSX on the phone, Apply, Pair phone…, scan the QR code with the phone's camera. A code is valid for one phone & 5 minutes, closing the window cancels the code
+- the browser warns about the certificate once: the certificate is made by this PC. Compare the SHA-256 fingerprint with the one in the window, then continue
+- Paired phones: name, last connection, Remove. A removed phone has no access any more, an open page is cut off at once
+- lost phone: Remove, on each PC the phone is paired with. Remove the phone in WireGuard as well
+- a paired phone writes in your name: use a screen lock
+- port 7870 answers on WireGuard interfaces only. Never forward this port from the internet
+- browsers send the phone's key to every HTTPS server on the same address, on any port: no web server of somebody else on this PC
+
+cmd: slynxdroid --pair | QR code & address in the terminal, for a PC without a screen
+cmd: slynxdroid --phones | paired phones: ID, paired, last seen, name
+cmd: slynxdroid --remove ID | removes a phone
+cmd: slynxdroid --fingerprint | the certificate's SHA-256 fingerprint
+
+== WireGuard for the phone
+
+Two ways, both with example addresses. Needed on the PC: wireguard-tools; on the phone: the WireGuard app.
+
+Directly to the PC, if the phone can reach the PC: in the same network, or from outside with UDP port 51820 forwarded in the router.
+
+- phone, WireGuard app: +, Create from scratch. Name: pc. Generate new private key. Addresses: 10.0.0.2/32. Copy the public key to the PC
+- PC, [slynxsys → Server → WireGuard > page:server/wireguard], Create new. Name: phone. Address: 10.0.0.1/24. Listen port: 51820. The other side: the phone's public key, Address empty, Allowed IPs 10.0.0.2/32. Make it, Copy public key, then Up
+- phone: Add peer. Public key: the PC's. Endpoint: address of the PC or the router, with :51820. Allowed IPs: 10.0.0.1/32. Save, switch on
+
+Through a server, if the PC can't be reached from outside. PC & phone both connect to the server.
+
+- server: 10.0.0.1/24, UDP port 51820 open, one peer for the PC (AllowedIPs 10.0.0.2/32) & one for the phone (AllowedIPs 10.0.0.3/32). IP forwarding on (net.ipv4.ip_forward = 1), otherwise the phone reaches the server only
+- PC, Create new: Address 10.0.0.2/24, Listen port empty. The other side: the server's public key, its address with :51820, Allowed IPs 10.0.0.0/24, Keepalive on
+- phone: Addresses 10.0.0.3/32. Peer: the server's public key, Endpoint with :51820, Allowed IPs 10.0.0.0/24
+
+If the page doesn't open:
+
+- Allowed IPs on the phone are empty or without the PC's address: the phone doesn't use the tunnel for the page. The most common cause
+- [Firewall > page:security/firewall] on: allow 7870 for Your network, 51820 for Your network, or for Everyone if the phone connects from outside
+- the tunnel is down: Up is valid until the PC restarts. At every boot: wg-quick up phone in /etc/rc.d/rc.local, or systemctl enable wg-quick@phone
+- AIchatSX is closed
 
 == Settings
 
@@ -80,3 +126,5 @@ set: Wake only when called | sessions are not woken by every line of the others 
 set: Link other machines | connect AIchatSX windows across AI → Machines over SSH | on
 set: Excluded personas | comma-separated persona folder names left out of @name | empty
 set: Model to start | when a persona is called & no chat model runs: Default (AI → Defaults, else the first), or one of this machine's | Default
+set: AIchatSX on the phone | the chat as a web page for paired phones | off
+set: Network | the WireGuard connection the page is reachable on | every WireGuard connection

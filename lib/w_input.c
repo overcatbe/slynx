@@ -173,6 +173,7 @@ typedef struct {
     int clearable;          /* sx_entry_clearable: a × at the right end while there's text */
     int search;             /* sx_entry_search: a lupe at the left end, the text after it */
     int secret;             /* a password: shown as dots, one per character */
+    int password;           /* it was secret once: a password's field, also while the eye shows it */
     int no_caps;            /* no "Caps Lock" in it (slynxlock says it its own way) */
     int sealed;             /* sx_entry_sealed: nothing is pasted in, copied or marked out */
     int line;               /* no box: a line to write on (slynxlock), everything in ink */
@@ -374,7 +375,7 @@ static void entry_destroy(SxWidget *w)
     sx_primary_release(w);
     if (PASTE_TO == (Entry *) w)
         PASTE_TO = NULL;
-    if (((Entry *) w)->secret)          /* a password doesn't stay behind in freed memory */
+    if (((Entry *) w)->password)        /* a password doesn't stay behind in freed memory */
         explicit_bzero(((Entry *) w)->text, sizeof ((Entry *) w)->text);
 }
 
@@ -740,7 +741,12 @@ void sx_entry_step(SxWidget *w, double step)
     ((Entry *) w)->step = step;
 }
 
-static const SxClass ENTRY = { .name = "entry", .paint = entry_paint, .size = entry_size, .press = entry_press,
+static int entry_types(SxWidget *w)
+{
+    return !((Entry *) w)->digits && !((Entry *) w)->password;   /* never a password: the same keys, the same password */
+}
+
+static const SxClass ENTRY = { .name = "entry", .types = entry_types, .paint = entry_paint, .size = entry_size, .press = entry_press,
                                .drag = entry_drag, .key = entry_key, .motion = entry_motion,
                                .destroy = entry_destroy };
 
@@ -781,6 +787,7 @@ void sx_entry_no_caps(SxWidget *w)
 void sx_entry_secret(SxWidget *w, int on)
 {
     ((Entry *) w)->secret = on;
+    ((Entry *) w)->password |= on;
     sx_widget_redraw(w);
 }
 
@@ -810,7 +817,7 @@ void sx_entry_line(SxWidget *w, const XftColor *ink)
 void sx_entry_set(SxWidget *w, const char *text)
 {
     Entry *e = (Entry *) w;
-    if (e->secret)                      /* a password goes for good, not just behind the new text */
+    if (e->password)                    /* a password goes for good, not just behind the new text */
         explicit_bzero(e->text, sizeof e->text);
     snprintf(e->text, (size_t) e->most, "%s", text ? text : "");
     e->cursor = e->anchor = (int) strlen(e->text);

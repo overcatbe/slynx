@@ -22,7 +22,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
-enum { B_COLOR, B_NUMBER, B_CHOICE, B_CHECK, B_FONT, B_SLIDER, B_TEXT, B_DROPDOWN, B_STEPS };
+enum { B_COLOR, B_NUMBER, B_CHOICE, B_CHECK, B_FONT, B_SLIDER, B_TEXT, B_DROPDOWN, B_STEPS, B_CHECKS };
 #define MAX_BINDS 64
 #define MAX_CHOICES 8
 
@@ -33,7 +33,7 @@ typedef struct {
     SxColorField *cf;
     SxFontChooser *fc;
     SxWidget *entry, *check, *hint, *slider, *dropdown;
-    SxWidget *radio[MAX_CHOICES];
+    SxWidget *radio[MAX_CHOICES];   /* B_CHOICE; B_CHECKS: its check boxes */
     SxWidget *step_name;            /* B_STEPS: the value's name beside the slider */
     const char *const *values;
     const char *const *names;       /* B_STEPS */
@@ -314,6 +314,34 @@ void form_theme_choice(SysForm *f, const char *label, const char *var, const cha
     form_line(f, label, b->radio, b->n);
 }
 
+/* ---- several of a few, never none: a list with commas ---- */
+static int in_list(const char *list, const char *word)
+{
+    size_t n = strlen(word);
+    for (const char *p = list ? list : ""; *p;) {
+        p += strspn(p, ", ");
+        size_t k = strcspn(p, ", ");
+        if (k == n && !strncasecmp(p, word, n))
+            return 1;
+        p += k;
+    }
+    return 0;
+}
+
+static void on_checks(SxWidget *w, void *data)
+{
+    Bind *b = data;
+    char list[256] = "";
+    for (int i = 0; i < b->n; i++)
+        if (sx_check_get(b->radio[i]))
+            snprintf(list + strlen(list), sizeof list - strlen(list), "%s%s", *list ? ", " : "", b->values[i]);
+    if (!*list) {                       /* the last one stays */
+        sx_check_set(w, 1);
+        return;
+    }
+    set(b, list);
+}
+
 /* ---- on / off ---- */
 static void on_check(SxWidget *w, void *data)
 {
@@ -484,6 +512,17 @@ void form_theme_refresh(SysForm *f)
             for (int k = 0; k < b->n; k++)
                 sx_check_set(b->radio[k], v && !strcasecmp(v, b->values[k]));
             break;
+        case B_CHECKS: {
+            int any = 0;
+            for (int k = 0; k < b->n; k++) {
+                int on = in_list(v, b->values[k]);
+                sx_check_set(b->radio[k], on);
+                any |= on;
+            }
+            for (int k = 0; k < b->n && !any; k++)      /* nothing known in it (by hand): the default */
+                sx_check_set(b->radio[k], in_list(b->dflt, b->values[k]));
+            break;
+        }
         case B_CHECK:
             sx_check_set(b->check, is_on(v));
             break;
@@ -668,6 +707,22 @@ void form_setting_choice(SysForm *f, const char *label, const char *prog, const 
                          const char *const *values, const char *const *names, int n, const char *dflt)
 {
     form_theme_choice(f, label, key, values, names, n);
+    own(f, prog, dflt);
+}
+
+void form_setting_checks(SysForm *f, const char *label, const char *prog, const char *key,
+                         const char *const *values, const char *const *names, int n, const char *dflt)
+{
+    Bind *b = new_bind(f, B_CHECKS, key);
+    if (!b)
+        return;
+    b->values = values;
+    b->n = n < MAX_CHOICES ? n : MAX_CHOICES;
+    for (int i = 0; i < b->n; i++) {
+        b->radio[i] = sx_check_new(form_window(f), _(names[i]), 0);
+        sx_widget_on_change(b->radio[i], on_checks, b);
+    }
+    form_line(f, label, b->radio, b->n);
     own(f, prog, dflt);
 }
 

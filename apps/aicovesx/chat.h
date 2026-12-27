@@ -12,6 +12,7 @@ enum { CHAT_YOU, CHAT_MODEL, CHAT_NOTE, CHAT_INFO, CHAT_PICTURE };
 SxWidget *chat_new(SxWindow *win, const char *empty);   /* empty: shown while there's nothing */
 int chat_add(SxWidget *w, int who, const char *text);    /* its index */
 int chat_add_from(SxWidget *w, const char *head, int shade, const char *text);  /* full-width participant bubble */
+void chat_waits(SxWidget *w, int i, const char *hint);  /* a participant's line that isn't sent yet: dim, the hint (not copied) after its head */
 void chat_on_head(SxWidget *w, void (*cb)(SxWidget *w, int i, void *data), void *data); /* click on header */
 /* a participant's face in front of the name: a round picture, chat_face_size() wide, or the letter in a circle. The
  * caller keeps it as long as the message; changed later, every message with it shows the new one */

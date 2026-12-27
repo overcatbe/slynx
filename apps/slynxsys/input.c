@@ -12,7 +12,8 @@
  *   touchpad-speed = 0
  *
  * Only X.Org's own tools and libraries: XKB for the keyboard, xinput (libinput's properties) for
- * pointers. The session applies the file at startup with "slynxsys --apply". */
+ * pointers. The session applies the file at startup with "slynxsys --apply", and slynx-wm calls
+ * "slynxsys --new-device" when one is plugged in later (apps/wm/devices.c). */
 #include "input.h"
 #include "xkb.h"
 #include "slynx.h"
@@ -161,12 +162,18 @@ void input_apply_layout(Display *dpy, const Input *in)
     sx_run((char *const[]) { "setxkbmap", "-layout", first, NULL }, NULL, NULL, SX_RUN_QUIET, NULL);
 }
 
-void input_apply_pointers(const Input *in)
+/* only: just these devices (n_only of them), 0: all */
+static void apply_pointers(const Input *in, const int *only, int n_only)
 {
     Dev d[32];
     int n = devices(d, 32);
     char v[32];
     for (int i = 0; i < n; i++) {
+        int mine = !n_only;
+        for (int k = 0; k < n_only; k++)
+            mine |= only[k] == d[i].id;
+        if (!mine)
+            continue;
         if (d[i].touchpad) {
             set_prop(d[i].id, "Device Enabled", in->touchpad ? "1" : "0");
             set_prop(d[i].id, "libinput Tapping Enabled", in->tap ? "1" : "0");
@@ -178,6 +185,48 @@ void input_apply_pointers(const Input *in)
             set_prop(d[i].id, "libinput Accel Speed", v);
         }
     }
+}
+
+void input_apply_pointers(const Input *in)
+{
+    apply_pointers(in, NULL, 0);
+}
+
+/* devices plugged in while slynx runs: DELAY INTERVAL MODEL LAYOUT VARIANT OPTIONS NUMBER … (slynx-wm), a
+ * keyboard's number with a k before it. The keyboard as it was in use until now, not as the file has it:
+ * another layout may be picked on the bar. Mouse and touchpad from the file; without one X's own values
+ * stay. Only the new ones: setxkbmap would undo xmodmap on the others */
+void input_new_device(Display *dpy, int argc, char **argv)
+{
+    if (argc < 7)
+        return;
+    int delay = atoi(argv[0]), interval = atoi(argv[1]), id[16], n = 0;
+    for (int i = 6; i < argc && n < 16; i++) {
+        id[n++] = atoi(argv[i] + (*argv[i] == 'k'));     /* a mouse may have keys too */
+        if (*argv[i] != 'k' || !*argv[3])
+            continue;
+        char *cmd[16] = { "setxkbmap", "-device", argv[i] + 1, "-layout", argv[3], "-variant", argv[4], "-option", "" };
+        int c = 9;
+        if (*argv[5])                           /* the empty one first: it clears, this one adds */
+            cmd[c++] = "-option", cmd[c++] = argv[5];
+        if (*argv[2])
+            cmd[c++] = "-model", cmd[c++] = argv[2];
+        sx_run(cmd, NULL, NULL, SX_RUN_QUIET, NULL);
+    }
+    Input in = { .touchpad = 1 };
+    int file = input_load(&in);
+    /* X's own rate: the key that woke the computer may have been faster than slynx-wm's question */
+    if (delay == 660 && interval == 40 && in.repeat_delay > 0 && in.repeat_rate > 0)
+        delay = in.repeat_delay, interval = 1000 / in.repeat_rate;
+    if (delay > 0 && interval > 0) {
+        for (int i = 6; i < argc; i++)
+            if (*argv[i] == 'k')
+                XkbSetAutoRepeatRate(dpy, (unsigned) atoi(argv[i] + 1), (unsigned) delay, (unsigned) interval);
+        XkbSetAutoRepeatRate(dpy, XkbUseCoreKbd, (unsigned) delay, (unsigned) interval);   /* a key was pressed already */
+    }
+    XSync(dpy, False);
+    if (file)
+        apply_pointers(&in, id, n);
 }
 
 /* Num Lock and Caps Lock at login: on or off through XKB's lock, nothing for Default */

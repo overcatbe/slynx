@@ -268,7 +268,7 @@ static int face_set(const char *from)
     snprintf(at[1], sizeof at[1], "%s/.face", P.home);
     for (int i = 0; i < 2 && ok; i++) {
         sx_mkdirs_for(at[i], 0755);
-        snprintf(tmp, sizeof tmp, "%s.new-%d.png", at[i], (int) getpid());
+        snprintf(tmp, sizeof tmp, "%.1099s.new-%d.png", at[i], (int) getpid());
         ok = sx_pic_save_png(tmp, sq, sw, sh, NULL, NULL, 0) && chmod(tmp, 0644) == 0 && rename(tmp, at[i]) == 0;
         if (!ok)
             unlink(tmp);

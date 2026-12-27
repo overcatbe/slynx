@@ -7,7 +7,7 @@
 #include "slynx.h"
 
 /* a request; the answer (malloc'd) goes back.
- * what: "say", "read", "leave", "show", "ping".
+ * what: "say", "read", "leave", "show", "ping", "job" (a persona's job in AIcoveSX is done; text: JSON).
  * id: explicit --id, $AICHATSX_ID, $ANTIGRAVITY_CONVERSATION_ID, or enclosing terminal ID. */
 typedef char *(*HubAsked)(const char *what, const char *id, const char *text, int *ok);
 

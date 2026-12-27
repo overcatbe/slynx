@@ -422,7 +422,7 @@ static void list_write(Dlg *g, int i, const char *val)
 
 static void list_read(const Dlg *g, int i, char *out, size_t n)
 {
-    char line[400], one[340];
+    char line[400], one[400];
     size_t at = 0;
     *out = 0;
     for (int a = 0; at < n && ot_get(g->text, F[i].word, a, line, sizeof line); a++) {

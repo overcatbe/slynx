@@ -38,7 +38,7 @@ static int there(const char *theme, const char *what)
     struct stat st;
     int n = dirs(dir);
     for (int i = 0; i < n; i++) {
-        snprintf(p, sizeof p, "%s/%s/%s", dir[i], theme, what);
+        snprintf(p, sizeof p, "%.1099s/%s/%s", dir[i], theme, what);
         if (stat(p, &st) == 0)
             return 1;
     }
@@ -132,12 +132,12 @@ int sx_pointer_themes(SxPointerTheme *t, int max)
             int known = *e->d_name == '.' || strlen(e->d_name) >= sizeof t->folder || strpbrk(e->d_name, " \t\n:") != NULL;
             for (int k = 0; k < n && !known; k++)
                 known = !strcmp(t[k].folder, e->d_name);
-            snprintf(p, sizeof p, "%s/%.255s/cursors", dir[i], e->d_name);
+            snprintf(p, sizeof p, "%.1099s/%.255s/cursors", dir[i], e->d_name);
             if (known || stat(p, &st) != 0 || !S_ISDIR(st.st_mode))
                 continue;
             snprintf(t[n].folder, sizeof t->folder, "%.79s", e->d_name);
             snprintf(t[n].name, sizeof t->name, "%.79s", e->d_name);
-            snprintf(p, sizeof p, "%s/%.255s/index.theme", dir[i], e->d_name);
+            snprintf(p, sizeof p, "%.1099s/%.255s/index.theme", dir[i], e->d_name);
             FILE *f = fopen(p, "re");
             while (f && fgets(l, sizeof l, f))
                 if (!strncmp(l, "Name=", 5) && l[5 + strcspn(l + 5, "\r\n")]) {

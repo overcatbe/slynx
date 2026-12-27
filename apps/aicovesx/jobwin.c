@@ -66,7 +66,7 @@ typedef struct {
     SysPage page;
     Persona ep;
     Job ej;                         /* as saved (id "" for a new one) */
-    SxWidget *name, *when, *day, *time, *every, *date, *task, *paused, *tool[3], *model, *save, *revert;
+    SxWidget *name, *when, *day, *time, *every, *date, *task, *paused, *post, *tool[3], *model, *save, *revert;
     char mids[64][64], mnames[64][128];
     int n_models, loading;
     /* what waits for "Not saved": the job to show next, a new one, closing */
@@ -248,6 +248,7 @@ static void edit_fill(List *l)
     sx_entry_set(l->date, d);
     sx_textbox_set(l->task, j->task ? j->task : "");
     sx_check_set(l->paused, j->paused);
+    sx_check_set(l->post, j->post);
     for (int k = 0; k < 3; k++)
         sx_check_set(l->tool[k], j->tools & (1 << k));
     int m = 0;
@@ -367,6 +368,7 @@ static int edit_save(List *l)
     }
     j.task = task;
     j.paused = sx_check_get(l->paused);
+    j.post = sx_check_get(l->post);
     j.tools = 0;
     for (int k = 0; k < 3; k++)
         if (sx_check_get(l->tool[k]))
@@ -780,6 +782,9 @@ static void build_form(List *l)
     sx_widget_on_change(l->model, edit_touched, l);
     form_row(f, _("Model"), l->model);
     form_text(f, N_("Started when none runs. One that runs already is used as it is, never stopped for a job."));
+    l->post = sx_check_new(win, _("Post the result in AIchatSX"), 0);
+    sx_widget_on_change(l->post, edit_touched, l);
+    form_wide(f, l->post);
     l->paused = sx_check_new(win, _("Paused"), 0);
     sx_widget_on_change(l->paused, edit_touched, l);
     form_wide(f, l->paused);

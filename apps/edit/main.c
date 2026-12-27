@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* slynxedit: a code editor. A menu bar on top (File, Text: what the keys do, to find), a folder on
+/* slynxedit: a code editor. A menu bar on top (File, View, Text: what the keys do, to find), a folder on
  * the left, the open files as tabs, the editor (libslynx's code widget: colours by language, from
  * the theme), a line at the bottom. No settings of its own window: ~/.config/slynx/edit, set in
  * slynxsys → Programs → slynxedit. A file keeps its encoding (UTF-8, its mark too, or Latin-1) and
@@ -24,16 +24,20 @@
  *   tabs. A file changed on the disk (an AI, another program): reloaded by itself if you haven't
  *   changed it here; if you have, it's said and Reload (Ctrl+R) takes the disk's version.
  *
+ *   Ctrl+Shift+A save every file with changes   Ctrl+T a terminal window in the file's folder
  *   Ctrl+S save   Ctrl+F find (Enter: the next, Shift+Enter: the one before, Esc or ×: done; back in
  *   the text the bar stays open but quiet: Enter is a new line there)
+ *   its boxes: Wildcards, Regex (find.c), All open files, Selection only; Find all: a list of the lines
  *   Ctrl+H find and replace (Replace: this one, then the next; All: every one, one undo step); Replace…
  *   in the find bar opens it up the same way, with what you looked for
  *   Ctrl+N a new file (its first Save asks where)   Ctrl+Shift+S save as (the bar at the bottom)
  *   Suggestions as you type (its setting, off at first): at a line's end, from two letters on, the
  *   rest of a word quiet after the cursor, from this file, the other open ones, then the language's
- *   own words (lib/w_code.c); → takes it
+ *   own words (lib/w_code.c); → takes it, or Tab (its setting)
  *   The line at the bottom counts the words (the selection's while there is one): 2 s after the
  *   typing stops, at once for a selection or another file; nothing is counted while you type
+ *   Ctrl+J the selected lines (or this one and the next) become one; Ctrl+U upper case, Ctrl+L lower
+ *   case, Ctrl+Alt+U each word's first letter: the selection, or the word at the cursor (Kate's keys)
  *   Ctrl+G go to a line   Ctrl+W close the tab   Ctrl+Tab / Ctrl+Shift+Tab the next / the one before
  *   Ctrl+Q quit (as the window's ×: what isn't saved is asked about)
  *   Ctrl+O open (millerSX chooses)   a middle click on a tab closes it too
@@ -47,7 +51,7 @@
  *   Differences as a .diff (diff -u, left to right, in a window of its own)
  *   F4 a terminal under the file (slynxterm --into), in the folder on the left; F4 hides it again
  *   F10 long lines wrap (or go on to the right); Ctrl+plus / minus / 0 bigger, smaller, as it was
- *   a right click on a tab: Colours, by its name or chosen by hand (BBCode in a .txt …), while it is open
+ *   a right click on a tab: Indentation (auto-indent, Indent, Remove indentation) and Colours, by its name or chosen by hand (BBCode in a .txt …), while it is open
  *   Ctrl+B the folder on the left hidden or shown (a double click on its grip too); the grip,
  *   dragged: the folder wider or narrower, nearly shut it hides (kept in the state file)
  *   Ctrl+Shift+F every line in the folder with the text (grep): a list under the file, a click (or
@@ -56,6 +60,7 @@
  * What was open is kept in ~/.local/state/slynx/edit. */
 #define _GNU_SOURCE
 #include "slynx.h"
+#include "keys.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -88,11 +93,13 @@ typedef struct {
     off_t size;
     int stale;                      /* changed on the disk while changed here too */
     int hand_lang;                  /* its colours chosen by hand (a right click on its tab) + 1; 0: by its name */
+    int hand_indent;                /* Indentation ▸ Indent new lines chosen by hand: the choice + 1; 0: as the setting says */
     int enc;                        /* how it's on the disk: ENC_UTF8 or ENC_LATIN1 (found when read, kept when saved) */
     int crlf;                       /* its lines end in \r\n (Windows), kept when saved */
     int bom;                        /* UTF-8 with the mark at its start (EF BB BF), kept */
     int fmt_dirty;                  /* encoding or line endings changed by hand: not saved yet */
     int pane;                       /* side by side: its column, 0 left, 1 right (its tabs above it) */
+    int at_line, at_col;            /* where the cursor was when the bottom line was last looked at */
     int counted, words, words_sel;  /* its words (the selection's: words_sel), once counted */
     size_t sel_from, sel_to;        /* the selection when they were counted */
     unsigned edit_gen;              /* bumped on every edit or format change (for async root save) */
@@ -129,7 +136,17 @@ static struct {
     int side_x;                     /* where the line between the side and the files is (paint) */
     SxWidget *rep_label, *rep_entry, *b_rep, *b_all;   /* the bar's second half: replace */
     SxWidget *b_bar_x;                  /* × at the bar's right end: it goes (as Escape) */
+    SxWidget *c_wild, *c_regex, *c_open, *c_sel, *b_list;  /* the bar's ways: wildcards, regex, all open files, only the
+                                         * selection (there when it goes over several lines); Find all */
+    SxWidget *scope_code;               /* the file that selection is in; NULL: none, */
+    SxCodeRange scope;                  /* where it is, */
+    int scope_ours;                     /* and it's us who change the text now: it stays */
+    SxFind *hits_find;                  /* what the list of hits was made with */
+    SxWidget **hit_code;                /* the open file a hit is in (Find all); NULL: by its path */
     SxWidget *b_to_rep;                 /* Replace… in the find bar: it opens up to find and replace */
+    SxWidget *col[4], *ins;             /* the Columns bar: from, to, line from, to; the text for Insert before */
+    SxWidget *col_text[5], *col_all;    /* its words; All lines */
+    SxWidget *b_col[6];                 /* Copy, Cut, Delete, Insert, Sort up, down */
     char save_armed[PATH_MAX];      /* save as onto a file that's there: asked once */
     SxWidget *folder, *b_open, *b_reload;   /* folder: its name, over the tree; Reload: at the right, usable when needed */
     SxWidget *menubar;              /* File, Text */
@@ -143,13 +160,17 @@ static struct {
     int keep_state;                 /* a fresh start: last time's list stays saved until something is opened */
     int picking;                    /* millerSX is up, choosing */
     int bar;                        /* 0 none, 1 find, 2 go to line, 3 save as, 4 find and replace,
-                                     * 5 search the folder */
+                                     * 5 search the folder, 6 columns */
     int closing_armed;              /* the tab or the window was asked once */
     int secondary;                  /* a second window (File → New window, a tab of its own): keeps no state */
     int tab_w;                      /* tab width */
     int spaces;
     int show_ws, trim;              /* spaces and tabs shown; trailing ones away when saving */
     int wrap;                       /* long lines wrap (F10, and its setting) */
+    int numbers, indent;            /* line numbers; Enter keeps the indentation (its settings, on at first) */
+    int guides;                     /* the indentation's vertical lines (its setting, off at first) */
+    int saving_all;                 /* Save all: new files are asked about one after the other */
+    int take_keys;                  /* the keys that take one (its setting, → at first) */
     int suggest;                    /* suggestions as you type (its setting, off at first) */
     int zoom;                       /* Ctrl+plus / minus: points more or less (kept with what's open) */
     SxWidget *hits;                 /* Ctrl+Shift+F: the folder searched, a row per line found */
@@ -184,6 +205,71 @@ static struct {
     int n_reap;
 } E;
 
+/* ---- its keys (keys.h; set in slynxsys → Programs → slynxedit → Keys) ---- */
+static struct {
+    KeySym ks;
+    unsigned mods;
+    int cmd;                        /* which of EDIT_KEYS */
+} KEYS[EDIT_N_KEYS * 4];
+static int N_KEYS;
+static char KEY_SHOWN[EDIT_N_KEYS][32];     /* a command's first key, for the menus; "" none */
+
+static void on_pick(SxWidget *w, void *d);
+
+static void keys_read(void)
+{
+    N_KEYS = 0;
+    for (int i = 0; i < EDIT_N_KEYS; i++) {
+        const char *set = sx_setting_get("edit", EDIT_KEYS[i].k.id);
+        char list[512], *p = list, *t;
+        snprintf(list, sizeof list, "%s", set ? set : EDIT_KEYS[i].k.dflt);
+        KEY_SHOWN[i][0] = 0;
+        while ((t = strsep(&p, ","))) {
+            KeySym ks;
+            unsigned mods;
+            t = sx_trim(t);
+            if (!*t || !strcasecmp(t, "none") || !edit_key_parse(t, &ks, &mods) || edit_key_fixed(ks, mods) ||
+                N_KEYS == (int) (sizeof KEYS / sizeof KEYS[0]))
+                continue;
+            if (!KEY_SHOWN[i][0]) {
+                char c[64];
+                edit_key_format(ks, mods, c, sizeof c);
+                char *comma = strstr(c, "comma");
+                if (comma && !comma[5])
+                    strcpy(comma, ",");
+                snprintf(KEY_SHOWN[i], sizeof KEY_SHOWN[i], "%.31s", c);
+            }
+            KEYS[N_KEYS].ks = ks, KEYS[N_KEYS].mods = mods, KEYS[N_KEYS++].cmd = i;
+        }
+    }
+}
+
+/* which command is on this key; -1 none */
+static int key_command(KeySym ks, unsigned state)
+{
+    KeySym lower, upper;
+    if (ks >= XK_KP_0 && ks <= XK_KP_9)
+        ks = XK_0 + (ks - XK_KP_0);
+    else if (ks == XK_KP_Divide)
+        ks = XK_slash;
+    XConvertCase(ks, &lower, &upper);
+    unsigned mods = state & SLYNX_KEY_MODS;
+    if (edit_key_sign(lower))           /* / on a German keyboard is Shift+7 */
+        mods &= ~(unsigned) ShiftMask;
+    for (int i = 0; i < N_KEYS; i++)
+        if (KEYS[i].ks == lower && KEYS[i].mods == mods)
+            return KEYS[i].cmd;
+    return -1;
+}
+
+static int command_named(const char *id)
+{
+    for (int i = 0; i < EDIT_N_KEYS; i++)
+        if (!strcmp(EDIT_KEYS[i].k.id + 4, id))     /* without "key-" */
+            return i;
+    return -1;
+}
+
 /* ---- settings: its own file (~/.config/slynx/edit), set in slynxsys → Programs → slynxedit ---- */
 static void read_settings(void)
 {
@@ -192,7 +278,13 @@ static void read_settings(void)
     E.show_ws = sx_setting_bool("edit", "show-spaces", 0);
     E.trim = sx_setting_bool("edit", "trim-trailing", 1);
     E.wrap = sx_setting_bool("edit", "wrap", 1);
+    E.numbers = sx_setting_bool("edit", "line-numbers", 1);
+    E.indent = sx_setting_bool("edit", "auto-indent", 1);
+    E.guides = sx_setting_bool("edit", "indent-lines", 0);
+    keys_read();
     E.suggest = sx_setting_bool("edit", "suggest", 0);
+    const char *tk = sx_setting_get("edit", "suggest-keys");     /* "right", "tab", "right, tab" */
+    E.take_keys = tk ? (strstr(tk, "right") ? SX_TAKE_RIGHT : 0) | (strstr(tk, "tab") ? SX_TAKE_TAB : 0) : 0;
     const char *st = sx_setting_get("edit", "start");
     E.start_last = st && !strcmp(st, "last");
 }
@@ -207,10 +299,23 @@ static int other_words(SxWidget *w, const char *start, size_t n, char *out, size
     return 0;
 }
 
-/* a file's editor as the settings and the zoom say */
-static void setup_code(SxWidget *code)
+static int doc_indent(const Doc *d)
 {
+    return d->hand_indent ? d->hand_indent - 1 : E.indent;
+}
+
+/* a file's editor as the settings, its own Indentation ▸ and the zoom say */
+static void setup_code(const Doc *d)
+{
+    SxWidget *code = d->code;
     sx_code_suggest(code, other_words, NULL, E.suggest);
+    sx_code_suggest_keys(code, E.take_keys);
+    sx_code_on_pick(code, on_pick, NULL);
+    sx_code_commands(code, 0);              /* on the keys set for them: keys_read */
+    sx_code_folding(code, code != E.cmp[0] && code != E.cmp[1]);    /* compared: the lines go level, all shown */
+    sx_code_numbers(code, E.numbers);
+    sx_code_autoindent(code, doc_indent(d));
+    sx_code_guides(code, E.guides);
     sx_code_tabs(code, E.tab_w, E.spaces);
     sx_code_show_space(code, E.show_ws);
     sx_code_wrap(code, E.wrap);
@@ -226,7 +331,7 @@ static void settings_saved(SxApp *a, const char *prog, void *d)
         return;
     read_settings();
     for (int i = 0; i < E.n_doc; i++)
-        setup_code(E.doc[i].code);
+        setup_code(&E.doc[i]);
 }
 
 /* ---- what was open ---- */
@@ -579,12 +684,16 @@ static void count_in(int ms);
 static void show_doc(int i);
 static void fill_tabs(void);
 static int doc_with(const SxWidget *code);
+static void scope_drop(void);
 static void close_now(int i);
 static void quit_continue(void);
+
+static void cols_show(void);
 
 static void set_title(void)
 {
     char t[PATH_MAX + 32];
+    cols_show();                        /* another file is the one meant now */
     if (E.n_doc) {
         snprintf(t, sizeof t, _("%s%s — slynxedit"), doc_dirty(E.cur) ? "• " : "", doc_name(E.cur));
     } else {
@@ -594,6 +703,7 @@ static void set_title(void)
 }
 
 static void compare_soon(void);
+static void cols_show(void);
 
 static void on_code(SxWidget *w, void *d)
 {
@@ -601,6 +711,10 @@ static void on_code(SxWidget *w, void *d)
     int idx = doc_with(w);
     if (idx >= 0)
         E.doc[idx].edit_gen++;
+    if (E.scope_code == w && !E.scope_ours)
+        scope_drop();                   /* its lines may be others now */
+    if (E.bar == 6)
+        cols_show();                    /* All lines: there may be more now */
     if (E.cmp[0] && (w == E.cmp[0] || w == E.cmp[1]))
         compare_soon();
     E.count_typed = 1;                  /* the words: counted once the typing stops (shown as they were till then) */
@@ -647,6 +761,7 @@ static int open_file(const char *path)
     snprintf(d->path, sizeof d->path, "%s", real);
     d->pane = E.split && E.cur >= 0 && E.cur < E.n_doc ? E.doc[E.cur].pane : 0;
     d->hand_lang = 0;
+    d->hand_indent = 0;
     d->enc = ENC_UTF8, d->fmt_dirty = 0;
     char *u = from_disk(d, text, len, 0);
     free(text);
@@ -660,7 +775,7 @@ static int open_file(const char *path)
             name[l - 4] = 0;
         sx_code_lang(d->code, name);
     }
-    setup_code(d->code);
+    setup_code(d);
     sx_widget_on_change(d->code, on_code, NULL);
     free(text);
     stamp(d);
@@ -1311,14 +1426,106 @@ static int PICK_SAVE;                   /* the answer is where to save (Save as)
 static SxWidget *PICK_FOR;              /* … this text, whatever tab is in front by then */
 static void save_as(const char *typed);
 
+/* its folder isn't yours to write in: root is asked (unless that file has root open already) */
+static int needs_root(const Doc *d)
+{
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof dir, "%s", d->path);
+    char *slash = strrchr(dir, '/');
+    if (!slash || geteuid() == 0 || d->rs)
+        return 0;
+    slash[slash == dir] = 0;
+    return access(dir, W_OK) != 0;
+}
+
+/* the next new file that has no name yet is asked about (millerSX, one at a time); 0: none left */
+static int save_all_unnamed(void)
+{
+    for (int i = 0; i < E.n_doc; i++)
+        if (!*E.doc[i].path && doc_dirty(i)) {
+            save_doc_opts(i, 0, NULL);
+            return 1;
+        }
+    return 0;
+}
+
+static char NOT_ALL[600];               /* Save all: what stayed unsaved, said once the new files are through too */
+
+/* Ctrl+Shift+A: every file with changes. Not one that somebody changed on the disk meanwhile (Save on it alone
+ * keeps yours, knowingly), and one password at a time */
+static void save_all(void)
+{
+    int done = 0, stale = 0, root = 0, asked = 0, failed = -1, open = 0;
+    for (int i = 0; i < E.n_doc; i++) {
+        Doc *d = &E.doc[i];
+        if (!doc_dirty(i))
+            continue;
+        open++;
+        if (!*d->path)
+            continue;
+        if (d->stale) {
+            stale++;
+            continue;
+        }
+        if (needs_root(d) && asked++) {
+            root++;
+            continue;
+        }
+        int r = save_doc_opts(i, 0, NULL);
+        if (r == 1)
+            done++;
+        else if (!r && failed < 0)
+            failed = i;
+    }
+    char m[PATH_MAX + 400] = "";
+    if (!open)
+        snprintf(m, sizeof m, "%s", _("Everything is saved already."));
+    else if (failed >= 0)
+        snprintf(m, sizeof m, _("Couldn't save %s."), doc_name(failed));
+    else if (done)
+        snprintf(m, sizeof m, ngettext("%d file saved.", "%d files saved.", (unsigned long) done), done);
+    if (stale)
+        snprintf(m + strlen(m), sizeof m - strlen(m), "%s", *m ? "  " : ""),
+        snprintf(m + strlen(m), sizeof m - strlen(m), ngettext("%d changed on the disk too: not saved.",
+                                                               "%d changed on the disk too: not saved.",
+                                                               (unsigned long) stale), stale);
+    if (root)
+        snprintf(m + strlen(m), sizeof m - strlen(m), "%s", *m ? "  " : ""),
+        snprintf(m + strlen(m), sizeof m - strlen(m), ngettext("%d more needs root: save it on its own.",
+                                                               "%d more need root: save them one by one.",
+                                                               (unsigned long) root), root);
+    snprintf(NOT_ALL, sizeof NOT_ALL, "%.599s", stale || root || failed >= 0 ? m : "");
+    if (*m)
+        status(m);
+    E.saving_all = save_all_unnamed();
+}
+
+/* Ctrl+T: a terminal window in the folder of the file (a new one: in the folder on the left, else at home) */
+static void terminal_here(void)
+{
+    char dir[PATH_MAX] = "";
+    if (E.n_doc)
+        snprintf(dir, sizeof dir, "%s", E.doc[E.cur].path);
+    char *slash = strrchr(dir, '/');
+    if (slash)
+        slash[slash == dir] = 0;
+    const char *home = getenv("HOME");
+    sx_spawn_terminal(NULL, *dir ? dir : *E.root ? E.root : home ? home : "/");
+}
+
 static void picked(SxApp *a, int code, const char *out, void *data)
 {
     (void) a; (void) code; (void) data;
     E.picking = 0;
     char buf[PATH_MAX + 2];
     snprintf(buf, sizeof buf, "%.*s", (int) strcspn(out, "\n"), out);   /* nothing: cancelled */
-    if (!*buf)
+    int all = E.saving_all;
+    E.saving_all = 0;
+    if (!*buf) {
+        if (all && *NOT_ALL)
+            status(NOT_ALL);
         return;
+    }
     if (!PICK_SAVE) {
         use_path(buf);
         return;
@@ -1330,6 +1537,11 @@ static void picked(SxApp *a, int code, const char *out, void *data)
         show_doc(i);
     snprintf(E.save_armed, sizeof E.save_armed, "%.*s", (int) sizeof E.save_armed - 1, buf);    /* there already: millerSX asked */
     save_as(buf);
+    if (all && !doc_dirty(E.cur)) {         /* Save all: the next new one */
+        E.saving_all = save_all_unnamed();
+        if (!E.saving_all && *NOT_ALL)
+            status(NOT_ALL);
+    }
 }
 
 /* mode: "file", "folder", "any" or "save" (then with the file's name); millerSX starts in the
@@ -1473,7 +1685,46 @@ static void on_format(SxMenu *m, int item, void *data)
     set_title();
 }
 
-/* file i's Colours, Encoding and Line endings: the tab's right click and the Text menu */
+/* Indent, or none at all: the selection's lines, or the whole file */
+static void indent_now(int i, int none)
+{
+    if (!sx_code_can_indent(E.doc[i].code, none))
+        return;
+    int line, n = sx_code_indent(E.doc[i].code, none, &line);
+    char m2[200];
+    if (n == SX_INDENT_BRACKETS)
+        snprintf(m2, sizeof m2, _("Line %d: a bracket has no partner. Nothing changed."), line);
+    else if (n == SX_INDENT_HTML)
+        snprintf(m2, sizeof m2, _("Line %d: HTML in the code. Nothing changed."), line);
+    else if (n < 0)
+        snprintf(m2, sizeof m2, "%s", _("Nothing changed."));
+    else if (!n)
+        snprintf(m2, sizeof m2, "%s", none ? _("There is no indentation.") : _("Indented already."));
+    else
+        snprintf(m2, sizeof m2, ngettext("%d line changed (Ctrl+Z takes it back).",
+                                         "%d lines changed (Ctrl+Z takes them back).", (unsigned long) n), n);
+    status_at(i, m2);
+}
+
+/* Indentation ▸: for this file, while it's open (the settings are for the others) */
+static void on_indentation(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    intptr_t v = (intptr_t) data;
+    int i = (int) (v >> 8);
+    if (i < 0 || i >= E.n_doc)
+        return;
+    Doc *d = &E.doc[i];
+    int what = (int) (v & 0xff);
+    if (what >= 2) {
+        indent_now(i, what == 3);
+    } else {
+        d->hand_indent = !doc_indent(d) + 1;
+        sx_code_autoindent(d->code, doc_indent(d));
+    }
+}
+
+/* file i's Colours, Indentation, Encoding and Line endings: the tab's right click and the Text menu */
 static void doc_subs(SxMenu *m, int i)
 {
     Doc *d = &E.doc[i];
@@ -1485,6 +1736,16 @@ static void doc_subs(SxMenu *m, int i)
         sx_menu_add_check(sub, sx_code_lang_name(k), d->hand_lang && k == now, on_colours,
                           (void *) (((intptr_t) i << 8) | (k + 1)));
     sx_menu_add_sub(m, _("Colours"), sub);
+    SxMenu *ind = sx_menu_new(E.app);
+    sx_menu_add_check(ind, _("Indent new lines"), doc_indent(d), on_indentation, (void *) (((intptr_t) i << 8) | 1));
+    sx_menu_add_separator(ind);
+    sx_menu_add(ind, _("Indent"), on_indentation, (void *) (((intptr_t) i << 8) | 2));
+    if (!sx_code_can_indent(d->code, 0))
+        sx_menu_disable(ind, sx_menu_count(ind) - 1);
+    sx_menu_add(ind, _("Remove indentation"), on_indentation, (void *) (((intptr_t) i << 8) | 3));
+    if (!sx_code_can_indent(d->code, 1))
+        sx_menu_disable(ind, sx_menu_count(ind) - 1);
+    sx_menu_add_sub(m, _("Indentation"), ind);
     SxMenu *enc = sx_menu_new(E.app);
     sx_menu_add_check(enc, "UTF-8", d->enc == ENC_UTF8, on_format, (void *) (((intptr_t) i << 8) | 0));
     sx_menu_add_check(enc, "Latin-1 (ISO-8859-1)", d->enc == ENC_LATIN1, on_format, (void *) (((intptr_t) i << 8) | 1));
@@ -1670,6 +1931,31 @@ static void count_in(int ms)
     if (E.count_timer)
         sx_after_cancel(E.app, E.count_timer);
     E.count_timer = sx_after(E.app, ms, count_now, NULL);
+}
+
+/* every redraw: the cursor moved without a change (arrows, a click, a search): the bottom line says where */
+static int POS_TIMER;
+static void pos_now(SxApp *a, void *d)
+{
+    (void) a; (void) d;
+    POS_TIMER = 0;
+    status(NULL);
+}
+
+static void pos_check(void)
+{
+    int k[2], n = shown_docs(k), moved = 0;
+    for (int i = 0; i < n; i++) {
+        Doc *d = &E.doc[k[i]];
+        int l, c;
+        sx_code_cursor(d->code, &l, &c);
+        if (l != d->at_line || c != d->at_col) {
+            d->at_line = l, d->at_col = c;
+            moved = 1;
+        }
+    }
+    if (moved && !POS_TIMER)            /* not in the middle of painting */
+        POS_TIMER = sx_after(E.app, 1, pos_now, NULL);
 }
 
 /* every redraw: a file shown not counted yet, or a selection moved (not by typing): at once */
@@ -1922,10 +2208,10 @@ static void new_doc(void)
         return;
     }
     Doc *d = &E.doc[E.n_doc];
-    d->pane = E.split && E.cur >= 0 && E.cur < E.n_doc ? E.doc[E.cur].pane : 0;
     memset(d, 0, sizeof *d);
+    d->pane = E.split && E.cur >= 0 && E.cur < E.n_doc ? E.doc[E.cur].pane : 0;
     d->code = sx_code_new(E.win);
-    setup_code(d->code);
+    setup_code(d);
     sx_code_set(d->code, "");
     sx_widget_on_change(d->code, on_code, NULL);
     E.n_doc++;
@@ -2025,6 +2311,11 @@ static void close_doc(int i)
 static void close_now(int i)
 {
     root_save_stop(&E.doc[i]);
+    if (E.scope_code == E.doc[i].code)
+        scope_drop();
+    for (int k = 0; k < E.n_hits; k++)      /* Find all's lines in it: opened again by its path, a new file's lead nowhere */
+        if (E.hit_code[k] == E.doc[i].code)
+            E.hit_code[k] = *E.doc[i].path ? NULL : E.side;
     sx_widget_destroy(E.doc[i].code);
     memmove(&E.doc[i], &E.doc[i + 1], sizeof E.doc[0] * (size_t) (E.n_doc - i - 1));
     E.n_doc--;
@@ -2044,21 +2335,202 @@ static void close_now(int i)
 }
 
 /* ---- the bar at the bottom: find, go to a line ---- */
+static void scope_drop(void)
+{
+    E.scope_code = NULL;
+    sx_check_set(E.c_sel, 0);
+    if (E.c_sel->visible) {
+        sx_widget_show(E.c_sel, 0);
+        sx_window_relayout(E.win);
+    }
+}
+
+/* ---- Columns: a rectangle by its numbers, for 5 lines or 50000. What is meant is coloured in the text ---- */
+static int num(SxWidget *w)
+{
+    long v = strtol(sx_entry_get(w), NULL, 10);
+    return v < 0 ? 0 : v > 1 << 30 ? 1 << 30 : (int) v;
+}
+
+/* what the bar's numbers say; 0: no rectangle */
+static int cols_block(SxCodeBlock *b)
+{
+    int from = num(E.col[0]), to = num(E.col[1]), all = sx_check_get(E.col_all), l1 = num(E.col[2]), l2 = num(E.col[3]);
+    int open = !*sx_entry_get(E.col[1]);            /* no last column: to the lines' ends */
+    if (!E.n_doc || from < 1 || (!open && to < from) || (!all && (l1 < 1 || l2 < l1)))
+        return 0;
+    int n = sx_code_lines(E.doc[E.cur].code);
+    if (!all && l1 > n)
+        return 0;
+    *b = (SxCodeBlock) { all ? 0 : l1 - 1, all || l2 > n ? n - 1 : l2 - 1, from - 1, open ? -1 : to };
+    return 1;
+}
+
+static void cols_show(void)
+{
+    SxCodeBlock b;
+    int on = E.bar == 6 && cols_block(&b);
+    for (int i = 0; i < E.n_doc; i++)
+        sx_code_block(E.doc[i].code, on && i == E.cur ? &b : NULL);
+}
+
+static void on_cols(SxWidget *w, void *d)       /* a number, or All lines */
+{
+    (void) w; (void) d;
+    int all = sx_check_get(E.col_all);
+    sx_widget_disable(E.col[2], all);
+    sx_widget_disable(E.col[3], all);
+    cols_show();
+}
+
+static void cols_set(int i, int v)
+{
+    char t[16];
+    snprintf(t, sizeof t, "%d", v);
+    sx_entry_set(E.col[i], t);
+}
+
+/* the mouse selects while the bar is open: its columns; over several lines, those lines too */
+static void on_pick(SxWidget *w, void *d)
+{
+    (void) d;
+    SxCodeBlock b;
+    int sel = E.bar == 6 && w == E.doc[E.cur].code ? sx_code_block_sel(w, &b) : 0;
+    if (!sel)
+        return;
+    static char was[2][16];             /* the columns before the last pick: three clicks choose a line, and the */
+    static struct timespec at;          /* second of them had taken a word's columns: those go back */
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    int soon = (now.tv_sec - at.tv_sec) * 1000 + (now.tv_nsec - at.tv_nsec) / 1000000 < 800;
+    at = now;
+    for (int i = 0; i < 2; i++)
+        if (sel == 2 && soon)
+            sx_entry_set(E.col[i], was[i]);
+        else if (!soon)
+            snprintf(was[i], sizeof was[i], "%.15s", sx_entry_get(E.col[i]));
+    if (sel == 1) {                     /* (whole lines say nothing about columns) */
+        cols_set(0, b.c1 + 1);
+        cols_set(1, b.c2 > b.c1 ? b.c2 : b.c1 + 1);
+    }
+    if (b.l2 > b.l1 || sel == 2) {
+        cols_set(2, b.l1 + 1);
+        cols_set(3, b.l2 + 1);
+        sx_check_set(E.col_all, 0);
+    }
+    on_cols(NULL, NULL);
+}
+
+/* the numbers from the selection's corners; within one line, or no selection: its columns in all lines */
+static void cols_fill(void)
+{
+    SxCodeBlock b;
+    SxWidget *code = E.doc[E.cur].code;
+    int sel = sx_code_block_sel(code, &b), several = b.l2 > b.l1 || sel == 2;
+    int v[4] = { b.c1 + 1, sel && b.c2 > b.c1 ? b.c2 : b.c1 + 1, several ? b.l1 + 1 : 1, several ? b.l2 + 1 : sx_code_lines(code) };
+    for (int i = 0; i < 4; i++)
+        cols_set(i, v[i]);
+    if (sel == 2)                       /* whole lines: to their ends */
+        sx_entry_set(E.col[1], "");
+    sx_check_set(E.col_all, !several);
+    if (sel) {                          /* the rectangle is what's coloured now, not the selection */
+        size_t from, to;
+        sx_code_selection(code, &from, &to);
+        int top = sx_code_top(code);
+        sx_code_select_bytes(code, from, from);
+        sx_code_set_top(code, top);
+    }
+    on_cols(NULL, NULL);
+}
+
+/* 0 Copy, 1 Cut, 2 Delete, 3 Insert, 4 Sort ↑, 5 Sort ↓ */
+static void on_cols_do(SxWidget *w, void *data)
+{
+    (void) w;
+    int what = (int) (intptr_t) data, n = 0;
+    SxCodeBlock b;
+    char m[160];
+    if (!cols_block(&b)) {
+        status(_("These numbers don't fit: from 1 on, the smaller one first."));
+        return;
+    }
+    SxWidget *code = E.doc[E.cur].code;
+    if (what == 3 && !*sx_entry_get(E.ins)) {
+        sx_window_focus(E.win, E.ins);
+        status(_("The text to insert is missing."));
+        return;
+    }
+    if (what >= 4) {
+        int numbers;
+        n = sx_code_block_sort(code, &b, what == 5, &numbers);
+        if (!n)
+            snprintf(m, sizeof m, "%s", _("In order already."));
+        else
+            snprintf(m, sizeof m, numbers ? _("%d lines sorted, as numbers (Ctrl+Z takes it back).")
+                                          : _("%d lines sorted, as text (Ctrl+Z takes it back)."), n);
+        status(m);
+        return;
+    }
+    if (what < 2) {
+        char *t = sx_code_block_text(code, &b, &n);
+        if (n && t)
+            sx_clip_set(E.app, t, 0);
+        free(t);
+    }
+    if (n || what >= 2)
+        n = what == 1 || what == 2 ? sx_code_block_delete(code, &b) : what == 3 ? sx_code_block_insert(code, &b, sx_entry_get(E.ins)) : n;
+    if (!n)
+        snprintf(m, sizeof m, "%s", _("No line reaches these columns."));
+    else if (what == 0)
+        snprintf(m, sizeof m, ngettext("Copied from %d line.", "Copied from %d lines.", (unsigned long) n), n);
+    else
+        snprintf(m, sizeof m, ngettext("%d line changed (Ctrl+Z takes it back).",
+                                       "%d lines changed (Ctrl+Z takes them back).", (unsigned long) n), n);
+    status(m);
+}
+
 static void bar_show(int what)
 {
     E.bar = what;
+    int cols = what == 6;
+    for (int i = 0; i < 4; i++)
+        sx_widget_show(E.col[i], cols);
+    for (int i = 0; i < 6; i++)
+        sx_widget_show(E.b_col[i], cols);
+    for (int i = 0; i < 5; i++)
+        sx_widget_show(E.col_text[i], cols);
+    sx_widget_show(E.col_all, cols);
+    sx_widget_show(E.ins, cols);
     E.save_armed[0] = 0;
     sx_entry_paths_on(E.bar_paths, what == 3);     /* paths under it only for Save as, not for Find */
-    sx_widget_show(E.bar_entry, what != 0);
-    sx_widget_show(E.bar_label, what != 0);
+    sx_widget_show(E.bar_entry, what && !cols);
+    sx_widget_show(E.bar_label, what && !cols);
     sx_widget_show(E.rep_label, what == 4);
     sx_widget_show(E.rep_entry, what == 4);
     sx_widget_show(E.b_rep, what == 4);
     sx_widget_show(E.b_all, what == 4);
     sx_widget_show(E.b_bar_x, what != 0);
     sx_widget_show(E.b_to_rep, what == 1);
+    int finds = what == 1 || what == 4;
+    if (finds && E.n_doc) {                 /* a selection over several lines: it can be the only place */
+        SxCodeRange r;
+        if (sx_code_range(E.doc[E.cur].code, &r))
+            E.scope_code = E.doc[E.cur].code, E.scope = r;
+    } else if (!what) {
+        E.scope_code = NULL;
+        sx_check_set(E.c_sel, 0);
+    }
+    sx_widget_show(E.c_wild, finds || what == 5);
+    sx_widget_show(E.c_regex, finds || what == 5);
+    sx_widget_show(E.c_open, finds && E.n_doc > 1);
+    sx_widget_show(E.c_sel, finds && E.scope_code != NULL);
+    sx_widget_show(E.b_list, finds);
     sx_entry_search(E.bar_entry, what == 1 || what == 4 || what == 5);     /* the lupe only when it finds */
-    if (what) {
+    if (cols) {
+        cols_fill();
+        sx_window_focus(E.win, E.col[0]);
+        sx_entry_select(E.col[0], 0, -1);       /* another number: just typed */
+    } else if (what) {
         sx_label_set(E.bar_label, what == 1 || what == 4 ? _("Find") : what == 2 ? _("Line")
                                   : what == 5 ? _("Search the folder") : _("Save as"));
         if (what == 3 && E.n_doc) {         /* the path it has, or the folder on the left */
@@ -2075,6 +2547,8 @@ static void bar_show(int what)
     } else if (E.n_doc) {
         sx_window_focus(E.win, E.doc[E.cur].code);
     }
+    if (!cols)
+        cols_show();                    /* its colour goes */
     if (what == 5 && *E.hits_for)       /* again: what was searched for last time, to change */
         sx_entry_set(E.bar_entry, E.hits_for);
     sx_window_relayout(E.win);
@@ -2089,6 +2563,10 @@ static void hits_clear(void)
         free(E.hit_path[i]);
         free(E.hit_rows[i]);
     }
+    free(E.hit_code);
+    E.hit_code = NULL;
+    sx_find_free(E.hits_find);
+    E.hits_find = NULL;
     free(E.hit_path);
     free(E.hit_rows);
     free(E.hit_line);
@@ -2102,25 +2580,21 @@ static void hits_fill(void)
     sx_list_set_items(E.hits, (const char *const *) E.hit_rows, E.n_hits, -1);
 }
 
-static void hit_line(char *l)
+static void hit_add(const char *l, int line, const char *t, SxWidget *code)
 {
     if (E.n_hits >= MAX_HITS)
         return;
-    char *c1 = strchr(l, ':'), *c2 = c1 ? strchr(c1 + 1, ':') : NULL;  /* path:line:text */
-    if (!c2)
-        return;
-    *c1 = 0;
-    *c2 = 0;
+    E.hit_code = realloc(E.hit_code, sizeof *E.hit_code * (size_t) (E.n_hits + 1));
+    E.hit_code[E.n_hits] = code;
     E.hit_path = realloc(E.hit_path, sizeof *E.hit_path * (size_t) (E.n_hits + 1));
     E.hit_rows = realloc(E.hit_rows, sizeof *E.hit_rows * (size_t) (E.n_hits + 1));
     E.hit_line = realloc(E.hit_line, sizeof *E.hit_line * (size_t) (E.n_hits + 1));
     E.hit_path[E.n_hits] = strdup(l);
-    E.hit_line[E.n_hits] = atoi(c1 + 1);
+    E.hit_line[E.n_hits] = line;
     const char *rel = l;                /* the path from the folder on the left */
     size_t rl = strlen(E.root);
     if (rl && !strncmp(l, E.root, rl) && l[rl] == '/')
         rel = l + rl + 1;
-    char *t = c2 + 1;
     while (*t == ' ' || *t == '\t')
         t++;
     char row[700];
@@ -2130,6 +2604,16 @@ static void hit_line(char *l)
             *q = ' ';
     E.hit_rows[E.n_hits] = strdup(row);
     E.n_hits++;
+}
+
+static void hit_line(char *l)           /* grep's: path:line:text */
+{
+    char *c1 = strchr(l, ':'), *c2 = c1 ? strchr(c1 + 1, ':') : NULL;
+    if (!c2)
+        return;
+    *c1 = 0;
+    *c2 = 0;
+    hit_add(l, atoi(c1 + 1), c2 + 1, NULL);
 }
 
 static void hits_ready(SxApp *a, void *d)
@@ -2167,6 +2651,19 @@ static void hits_ready(SxApp *a, void *d)
     status(m);
 }
 
+/* what the bar looks for, its way too; NULL: nothing typed, or no regular expression (said) */
+static SxFind *bar_find(void)
+{
+    char why[200], m[300];
+    SxFind *f = sx_find_new(sx_entry_get(E.bar_entry), sx_check_get(E.c_regex) ? SX_FIND_REGEX
+                            : sx_check_get(E.c_wild) ? SX_FIND_WILD : SX_FIND_TEXT, why, sizeof why);
+    if (!f && *why) {
+        snprintf(m, sizeof m, _("Not a regular expression: %s"), why);
+        status(m);
+    }
+    return f;
+}
+
 static void search_folder(const char *text)
 {
     if (!*text || !*E.root) {
@@ -2178,9 +2675,14 @@ static void search_folder(const char *text)
         close(E.hits_fd);
         E.hits_fd = -1;
     }
+    SxFind *f = bar_find();
+    if (!f)
+        return;
     hits_clear();
+    E.hits_find = f;
     snprintf(E.hits_for, sizeof E.hits_for, "%s", text);
     E.hits_len = 0;
+    const char *ere = sx_find_ere(f);
     int pp[2];
     if (pipe(pp))
         return;
@@ -2191,9 +2693,9 @@ static void search_folder(const char *text)
         int nul = open("/dev/null", O_WRONLY);
         if (nul >= 0)
             dup2(nul, 2);
-        /* text files only (-I), not in .git and the like; a fixed string, case as typed */
-        execlp("grep", "grep", "-rnIF", "--exclude-dir=.git", "--exclude-dir=node_modules", "--exclude-dir=build",
-               "-m", "50", "--", text, E.root, (char *) NULL);
+        /* text files only (-I), not in .git and the like; a fixed string, case as typed; a pattern as in the files */
+        execlp("grep", "grep", ere ? "-rnIiE" : "-rnIF", "--exclude-dir=.git", "--exclude-dir=node_modules", "--exclude-dir=build",
+               "-m", "50", "--", ere ? ere : text, E.root, (char *) NULL);
         _exit(127);
     }
     close(pp[1]);
@@ -2225,17 +2727,53 @@ static void on_hit(SxWidget *w, void *d)
     if (i < 0 || i >= E.n_hits)
         return;
     int at = -1;
-    for (int k = 0; k < E.n_doc; k++)
+    if (E.hit_code[i])                  /* Find all's: an open file (closed meanwhile: nothing) */
+        at = doc_with(E.hit_code[i]);
+    for (int k = 0; k < E.n_doc && !E.hit_code[i]; k++)
         if (!strcmp(E.doc[k].path, E.hit_path[i]))
             at = k;
-    if (at < 0 && open_file(E.hit_path[i]))
+    if (at < 0 && !E.hit_code[i] && open_file(E.hit_path[i]))
         at = E.n_doc - 1;
     if (at < 0)
         return;
     show_doc(at);
     sx_code_goto(E.doc[at].code, E.hit_line[i]);
-    sx_code_find(E.doc[at].code, E.hits_for, 0);   /* the text itself, selected */
+    if (E.hits_find)
+        sx_code_find(E.doc[at].code, E.hits_find, NULL, 0, 0);     /* the text itself, selected */
     sx_window_focus(E.win, w);          /* the list keeps the keys: ↓ to the next hit */
+}
+
+/* the selection the bar began with, when Selection only is ticked and this is its file */
+static SxCodeRange *bar_scope(void)
+{
+    return sx_check_get(E.c_sel) && E.scope_code && E.n_doc && E.scope_code == E.doc[E.cur].code ? &E.scope : NULL;
+}
+
+static int bar_all_files(void)
+{
+    return E.c_open->visible && sx_check_get(E.c_open) && !bar_scope();
+}
+
+/* the next one (back: the one before): in this file, or on through the open ones; 0: none anywhere */
+static int find_next(SxFind *f, int back)
+{
+    if (!bar_all_files())
+        return sx_code_find(E.doc[E.cur].code, f, bar_scope(), back, 1);
+    if (sx_code_find(E.doc[E.cur].code, f, NULL, back, 0))
+        return 1;
+    for (int k = 1; k <= E.n_doc; k++) {    /* this one last again, from its start */
+        int i = ((E.cur + (back ? -k : k)) % E.n_doc + E.n_doc) % E.n_doc;
+        if (!sx_code_find_edge(E.doc[i].code, f, back))
+            continue;
+        if (i != E.cur) {
+            SxWidget *had = E.win->focus;
+            show_doc(i);
+            if (had == E.bar_entry || had == E.rep_entry)
+                sx_window_focus(E.win, had);        /* the bar keeps the keys */
+        }
+        return 1;
+    }
+    return 0;
 }
 
 static void bar_go(int back)
@@ -2243,11 +2781,11 @@ static void bar_go(int back)
     if (!E.n_doc && E.bar != 5)
         return;
     const char *t = sx_entry_get(E.bar_entry);
-    if (E.bar == 1) {
-        if (!sx_code_find(E.doc[E.cur].code, t, back))
-            status(_("Not found."));
-        else
-            status("");
+    if (E.bar == 1 || E.bar == 4) {         /* Enter in the find field: the next one */
+        SxFind *f = bar_find();
+        if (f)
+            status(find_next(f, back) ? "" : _("Not found."));
+        sx_find_free(f);
     } else if (E.bar == 2) {
         sx_code_goto(E.doc[E.cur].code, atoi(t));
         bar_show(0);
@@ -2255,14 +2793,11 @@ static void bar_go(int back)
         save_as(t);
     } else if (E.bar == 5) {
         search_folder(t);
+        if (*t && *E.root && !E.hits_find)  /* no regular expression: said, and still there to change */
+            return;
         bar_show(0);
         if (E.hits_shown)
             sx_window_focus(E.win, E.hits);
-    } else if (E.bar == 4) {                /* Enter in the find field: the next one */
-        if (!sx_code_find(E.doc[E.cur].code, t, back))
-            status(_("Not found."));
-        else
-            status("");
     }
 }
 
@@ -2275,22 +2810,130 @@ static void on_bar(SxWidget *w, void *d)
 static void on_replace(SxWidget *w, void *d)
 {
     (void) w; (void) d;
-    if (!E.n_doc || !*sx_entry_get(E.bar_entry))
+    SxFind *f = E.n_doc ? bar_find() : NULL;
+    if (!f)
         return;
-    if (!sx_code_replace(E.doc[E.cur].code, sx_entry_get(E.bar_entry), sx_entry_get(E.rep_entry)))
-        status(_("Not found here: Replace again takes the next one."));
+    E.scope_ours = 1;
+    int did = sx_code_replace(E.doc[E.cur].code, f, sx_entry_get(E.rep_entry));
+    E.scope_ours = 0;
+    int more = find_next(f, 0);
+    if (!did)
+        status(more ? _("Not found here: Replace again takes the next one.") : _("Not found."));
+    sx_find_free(f);
+}
+
+static void replace_all_said(int n, int files)
+{
+    char m[160];
+    if (!n)
+        snprintf(m, sizeof m, "%s", _("Not found."));
+    else if (files > 1)
+        snprintf(m, sizeof m, _("%d replaced in %d files (Ctrl+Z takes them back, in each file)."), n, files);
+    else
+        snprintf(m, sizeof m, ngettext("%d replaced (Ctrl+Z takes them all back).", "%d replaced (Ctrl+Z takes them all back).",
+                                       (unsigned long) n), n);
+    status(m);
+}
+
+static void replace_all_files(int button, void *d)
+{
+    (void) d;
+    SxFind *f = button == 1 ? bar_find() : NULL;
+    int n = 0, files = 0;
+    if (!f)
+        return;
+    for (int i = 0; i < E.n_doc; i++) {
+        int k = sx_code_replace_all(E.doc[i].code, f, sx_entry_get(E.rep_entry), NULL);
+        n += k, files += k > 0;
+    }
+    sx_find_free(f);
+    replace_all_said(n, files);
 }
 
 static void on_replace_all(SxWidget *w, void *d)
 {
     (void) w; (void) d;
-    if (!E.n_doc || !*sx_entry_get(E.bar_entry))
+    SxFind *f = E.n_doc ? bar_find() : NULL;
+    if (!f)
         return;
-    int n = sx_code_replace_all(E.doc[E.cur].code, sx_entry_get(E.bar_entry), sx_entry_get(E.rep_entry));
-    char m[64];
-    snprintf(m, sizeof m, n ? ngettext("%d replaced (Ctrl+Z takes them all back).", "%d replaced (Ctrl+Z takes them all back).",
-                                        (unsigned long) n) : _("Not found."), n);
+    if (bar_all_files()) {                  /* files you don't see: asked first */
+        int n = 0, files = 0;
+        for (int i = 0; i < E.n_doc; i++) {
+            int k = sx_code_hits(E.doc[i].code, f, NULL, NULL, NULL);
+            n += k, files += k > 0;
+        }
+        if (files > 1) {
+            const char *const B[] = { _("Cancel"), _("Replace") };
+            char m[200];
+            snprintf(m, sizeof m, _("%d places in %d open files. Nothing is saved yet, and Ctrl+Z works in each file."), n, files);
+            sx_ask(E.app, E.win, _("Replace in all open files"), m, B, 2, replace_all_files, NULL);
+        } else {
+            replace_all_files(1, NULL);
+        }
+        sx_find_free(f);
+        return;
+    }
+    E.scope_ours = 1;                       /* the selection's end moves along */
+    int n = sx_code_replace_all(E.doc[E.cur].code, f, sx_entry_get(E.rep_entry), bar_scope());
+    E.scope_ours = 0;
+    if (n && E.scope_code == E.doc[E.cur].code && !bar_scope())
+        scope_drop();
+    sx_find_free(f);
+    replace_all_said(n, 1);
+}
+
+/* Find all: every line with one, in the list the folder's search has too */
+static int LIST_DOC;
+static void list_line(int line, const char *text, void *d)
+{
+    (void) d;
+    hit_add(*E.doc[LIST_DOC].path ? E.doc[LIST_DOC].path : doc_name(LIST_DOC), line, text, E.doc[LIST_DOC].code);
+}
+
+static void on_list(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    SxFind *f = E.n_doc ? bar_find() : NULL;
+    if (!f)
+        return;
+    if (E.hits_fd >= 0) {                   /* the folder's search still going: this one now */
+        sx_unwatch(E.app, E.hits_fd);
+        close(E.hits_fd);
+        E.hits_fd = -1;
+    }
+    hits_clear();
+    E.hits_find = f;
+    snprintf(E.hits_for, sizeof E.hits_for, "%s", sx_find_text(f));
+    int n = 0, all = bar_all_files();
+    for (LIST_DOC = all ? 0 : E.cur; LIST_DOC < (all ? E.n_doc : E.cur + 1); LIST_DOC++)
+        n += sx_code_hits(E.doc[LIST_DOC].code, f, bar_scope(), list_line, NULL);
+    hits_fill();
+    E.hits_shown = n > 0;
+    sx_widget_show(E.hits, n > 0);
+    char m[200];
+    if (!n)
+        snprintf(m, sizeof m, "%s", _("Not found."));
+    else
+        snprintf(m, sizeof m, ngettext("%d found (click a line; Esc closes the list).", "%d found (click a line; Esc closes the list).",
+                                       (unsigned long) n), n);
     status(m);
+    sx_window_relayout(E.win);
+}
+
+static void on_way(SxWidget *w, void *d)     /* wildcards or regex: one of them at most */
+{
+    (void) d;
+    if (sx_check_get(w))
+        sx_check_set(w == E.c_wild ? E.c_regex : E.c_wild, 0);
+    sx_window_focus(E.win, E.bar_entry);
+}
+
+static void on_where(SxWidget *w, void *d)   /* all open files or the selection */
+{
+    (void) d;
+    if (sx_check_get(w))
+        sx_check_set(w == E.c_open ? E.c_sel : E.c_open, 0);
+    sx_window_focus(E.win, E.bar_entry);
 }
 
 /* ---- the folder on the left ---- */
@@ -2532,6 +3175,8 @@ static void on_close(SxWindow *w, void *d);
 static void change_step(int down);
 static void change_take(int to);
 
+static void command(const char *what);
+
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w; (void) d;
@@ -2555,24 +3200,18 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
             bar_go(shift);
         return 1;
     }
-    if (ks == XK_F10 && !ctrl && !(state & ShiftMask)) {   /* long lines wrap, or scroll sideways (as Kate) */
-        E.wrap = !E.wrap;
-        for (int i = 0; i < E.n_doc; i++)
-            sx_code_wrap(E.doc[i].code, E.wrap);
-        status(E.wrap ? _("Long lines wrap (F10: they don't).") : _("Long lines go on to the right (F10: they wrap)."));
-        return 1;
+    if (E.bar == 6 && (ks == XK_Return || ks == XK_KP_Enter)) {
+        if (E.win->focus == E.ins) {
+            on_cols_do(NULL, (void *) (intptr_t) 3);
+            return 1;
+        }
+        for (int i = 0; i < 4; i++)
+            if (E.win->focus == E.col[i])
+                return 1;
     }
-    if (ctrl && !shift && (ks == XK_b || ks == XK_B)) {     /* the left side shut, or open again */
-        side_toggle(NULL, NULL);
-        return 1;
-    }
-    if (ks == XK_F4 && !ctrl) {             /* a terminal under the file */
-        toggle_terminal();
-        return 1;
-    }
-    if (ctrl && ks == XK_comma) {           /* Ctrl+, : its settings, in slynxsys (no menu of its own) */
-        char *argv[] = { "slynxsys", "--page", "desktop/programs/slynxedit", NULL };
-        sx_spawn(argv, NULL);
+    int cmd = key_command(ks, state);
+    if (cmd >= 0 && (!EDIT_KEYS[cmd].text || (E.n_doc && E.win->focus == E.doc[E.cur].code))) {
+        command(EDIT_KEYS[cmd].k.id + 4);
         return 1;
     }
     if (E.cmp[0] && !ctrl && !shift) {      /* while compared: from change to change, taken over */
@@ -2588,24 +3227,6 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
     if (!ctrl)
         return 0;
     switch (ks) {
-    case XK_s:
-    case XK_S:
-        if (E.n_doc && shift)               /* Ctrl+Shift+S: save as, millerSX chooses where */
-            sx_in_path("millersx") ? pick("save") : bar_show(3);
-        else if (E.n_doc)
-            save_doc(E.cur);
-        return 1;
-    case XK_n:
-    case XK_N:
-        new_doc();
-        return 1;
-    case XK_o:
-    case XK_O:
-        pick("file");
-        return 1;
-    case XK_backslash:                  /* two files side by side, or one again */
-        toggle_split();
-        return 1;
     case XK_plus:
     case XK_equal:
     case XK_KP_Add:
@@ -2622,32 +3243,6 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
             sx_code_zoom(E.doc[i].code, E.zoom);
         save_state();
         sx_window_relayout(E.win);
-        return 1;
-    case XK_h:
-    case XK_H:
-        if (E.n_doc)
-            bar_show(4);
-        return 1;
-    case XK_f:
-    case XK_F:
-        bar_show(shift ? 5 : 1);            /* Ctrl+Shift+F: the whole folder */
-        return 1;
-    case XK_g:
-    case XK_G:
-        bar_show(2);
-        return 1;
-    case XK_r:
-    case XK_R:
-        on_reload(NULL, NULL);
-        return 1;
-    case XK_w:
-    case XK_W:
-        if (E.n_doc)
-            close_doc(E.cur);
-        return 1;
-    case XK_q:
-    case XK_Q:                          /* Quit: as the window's ×, what isn't saved asked about */
-        on_close(E.win, NULL);
         return 1;
     case XK_Tab:
     case XK_ISO_Left_Tab:
@@ -2753,6 +3348,7 @@ static void compare_off(void)
         for (int k = 0; k < E.n_doc && E.cmp[s2]; k++)
             if (E.doc[k].code == E.cmp[s2]) {
                 sx_code_marks(E.cmp[s2], NULL, 0);
+                sx_code_folding(E.cmp[s2], 1);
                 sx_code_on_scroll(E.cmp[s2], NULL, NULL);
             }
     E.cmp[0] = E.cmp[1] = NULL;
@@ -2941,6 +3537,8 @@ static void compare_start(int new_side)     /* new_side: whose lines are marked 
         status(_("Couldn't compare: not enough memory."));
         return;
     }
+    sx_code_folding(E.cmp[0], 0);           /* every line is needed, to go level */
+    sx_code_folding(E.cmp[1], 0);
     int s = cmp_side();                     /* yours stays; the other comes level with it */
     cmp_scrolled(E.cmp[s], (void *) (intptr_t) s);
     char msg[200];
@@ -3291,46 +3889,85 @@ static void layout(SxWindow *w, void *d)
     } else {
         sx_widget_place(E.status, x + pad, bottom + pad / 2, right - x - 2 * pad, sh);
     }
-    if (E.bar) {
-        int lw, lh2, xw, xh;
-        sx_widget_size(E.bar_label, &lw, &lh2);
-        bottom -= ch + pad;
-        sx_widget_size(E.b_bar_x, &xw, &xh);     /* the × at the right end; the rest left of it */
+    if (E.bar == 6) {                       /* Columns 11 to 15, lines 1 to 50; what to do with them below */
+        SxWidget *const first[] = { E.col_text[0], E.col[0], E.col_text[1], E.col[1], E.col_text[2], E.col[2], E.col_text[3], E.col[3], E.col_all },
+                 *const second[] = { E.b_col[0], E.b_col[1], E.b_col[2], E.b_col[4], E.b_col[5], E.col_text[4], E.ins, E.b_col[3] };
+        int end = right - 2 * pad - ch, step = ch + pad / 2, wide[17], high[17], xs[17], ys[17], cx = x + pad, cy = 0;
+        for (int i = 0; i < 17; i++) {      /* as many rows as they need */
+            SxWidget *it = i < 9 ? first[i] : second[i - 9];
+            sx_widget_size(it, &wide[i], &high[i]);
+            int before = i == 4 || i == 8 || i == 14 ? 2 * pad : 0, with = i == 0 || i == 2 || i == 4 || i == 6 || i == 14;
+            int need = wide[i];
+            if (with) {                     /* a word stays with its field */
+                int w2, h2;
+                sx_widget_size(i < 9 ? first[i + 1] : second[i - 8], &w2, &h2);
+                need += pad + w2;
+            }
+            if (i == 9 || (cx > x + pad && cx + before + need > end))
+                cx = x + pad, cy += step, before = 0;
+            xs[i] = cx + before, ys[i] = cy;
+            cx += before + wide[i] + pad;
+        }
+        bottom -= cy + step - pad / 2 + pad;
         sx_widget_place(E.b_bar_x, right - pad - ch, bottom, ch, ch);
-        int right_bar = right - 2 * pad - ch;
-        (void) xw, (void) xh;
-        sx_widget_place(E.bar_label, x + pad, bottom + (ch - lh2) / 2, lw, lh2);
-        int ew = E.bar == 3 ? sx_pt(a, 480) : sx_pt(a, 225);
-        int rw = 0, rh = 0, rb = 0, ab = 0, bh2;
-        if (E.bar == 4) {                   /* both fields share what the labels and buttons leave */
+        for (int i = 0; i < 17; i++) {
+            SxWidget *it = i < 9 ? first[i] : second[i - 9];
+            int text = it == E.col_all || it == E.col_text[0] || it == E.col_text[1] || it == E.col_text[2] || it == E.col_text[3] || it == E.col_text[4];
+            sx_widget_place(it, xs[i], bottom + ys[i] + (text ? (ch - high[i]) / 2 : 0), wide[i], text ? high[i] : ch);
+        }
+        bottom -= pad / 2;
+    } else if (E.bar) {                     /* its widgets from left to right, in as many rows as they need; the × right */
+        int lw, lh2, rw = 0, rh = 0, two = E.bar == 4, left = x + pad, end = right - 2 * pad - ch;
+        sx_widget_size(E.bar_label, &lw, &lh2);
+        if (two) {                          /* the two fields below each other */
             sx_widget_size(E.rep_label, &rw, &rh);
-            sx_widget_size(E.b_rep, &rb, &bh2);
-            sx_widget_size(E.b_all, &ab, &bh2);
-            int room = (right_bar - x) - lw - rw - rb - ab - 7 * pad;
-            ew = room / 2 < sx_pt(a, 225) ? room / 2 : sx_pt(a, 225);
-            if (ew < sx_pt(a, 60))
-                ew = sx_pt(a, 60);
+            if (rw > lw)
+                lw = rw;
         }
-        if (x + 2 * pad + lw + ew > right_bar - pad)    /* save as: never past the window (nor the ×) */
-            ew = right_bar - pad - x - 2 * pad - lw;
-        int bx2 = x + 2 * pad + lw + ew + 2 * pad;
-        sx_widget_place(E.bar_entry, x + 2 * pad + lw, bottom, ew, ch);
-        if (E.bar == 1) {                   /* Find [ ] Replace… */
-            int bw2, bh3;
-            sx_widget_size(E.b_to_rep, &bw2, &bh3);
-            sx_widget_place(E.b_to_rep, bx2, bottom, bw2, ch);
-        }
-        if (E.bar == 4) {                   /* Replace with [ ] Replace All */
-            int bw2;
-            sx_widget_place(E.rep_label, bx2, bottom + (ch - rh) / 2, rw, rh);
-            bx2 += rw + pad;
-            sx_widget_place(E.rep_entry, bx2, bottom, ew, ch);
-            bx2 += ew + pad;
-            sx_widget_size(E.b_rep, &bw2, &bh2);
-            sx_widget_place(E.b_rep, bx2, bottom, bw2, ch);
-            bx2 += bw2 + pad / 2;
-            sx_widget_size(E.b_all, &bw2, &bh2);
-            sx_widget_place(E.b_all, bx2, bottom, bw2, ch);
+        int fx = left + lw + pad, ew = E.bar == 3 ? sx_pt(a, 480) : sx_pt(a, 225);
+        if (fx + ew > end - pad)            /* save as: never past the window (nor the ×) */
+            ew = end - pad - fx;
+        SxWidget *const buttons[] = { E.b_list, E.b_to_rep }, *const ways[] = { E.c_wild, E.c_regex, E.c_open, E.c_sel };
+        int bw = 0, ww = 0, w1, h1, step = ch + pad / 2;
+        for (int i = 0; i < 2; i++)
+            if (buttons[i]->visible)
+                sx_widget_size(buttons[i], &w1, &h1), bw += w1 + pad / 2;
+        for (int i = 0; i < 4; i++)
+            if (ways[i]->visible)
+                sx_widget_size(ways[i], &w1, &h1), ww += w1 + 2 * pad;
+        int beside = ww && fx + ew + pad + bw + 2 * pad + ww <= end;    /* the boxes: behind the buttons, else a row of their own */
+        int rows = 1 + two + (ww && !beside);
+        bottom -= rows * step - pad / 2 + pad;
+        int y0 = bottom, bx = fx + ew + pad;
+        sx_widget_place(E.b_bar_x, right - pad - ch, y0, ch, ch);
+        sx_widget_size(E.bar_label, &w1, &lh2);
+        sx_widget_place(E.bar_label, left, y0 + (ch - lh2) / 2, w1, lh2);
+        sx_widget_place(E.bar_entry, fx, y0, ew, ch);
+        for (int i = 0; i < 2; i++)
+            if (buttons[i]->visible) {
+                sx_widget_size(buttons[i], &w1, &h1);
+                sx_widget_place(buttons[i], bx, y0, w1, ch);
+                bx += w1 + pad / 2;
+            }
+        int wx = beside ? bx + 2 * pad : fx, wy = beside ? y0 : y0 + (rows - 1) * step;
+        for (int i = 0; i < 4; i++)
+            if (ways[i]->visible) {
+                sx_widget_size(ways[i], &w1, &h1);
+                sx_widget_place(ways[i], wx, wy + (ch - h1) / 2, w1, h1);
+                wx += w1 + 2 * pad;
+            }
+        if (two) {
+            SxWidget *const second[] = { E.b_rep, E.b_all };
+            int y1 = y0 + step;
+            bx = fx + ew + pad;
+            sx_widget_size(E.rep_label, &rw, &rh);
+            sx_widget_place(E.rep_label, left, y1 + (ch - rh) / 2, rw, rh);
+            sx_widget_place(E.rep_entry, fx, y1, ew, ch);
+            for (int i = 0; i < 2; i++) {
+                sx_widget_size(second[i], &w1, &h1);
+                sx_widget_place(second[i], bx, y1, w1, ch);
+                bx += w1 + pad / 2;
+            }
         }
         bottom -= pad / 2;
     }
@@ -3369,6 +4006,7 @@ static void layout(SxWindow *w, void *d)
 static void paint(SxWindow *w, SxCanvas *c, void *d)
 {
     (void) d;
+    pos_check();
     count_check();                      /* another file, or the selection moved: the words */
     SxTheme *t = &w->app->theme;
     sx_fill(c, &t->bg, 0, 0, w->w, w->h);
@@ -3761,11 +4399,16 @@ static void new_window(void)
 }
 
 /* ---- the menu bar: File and Text, what the keys do, to find ---- */
-static void act(SxMenu *m, int item, void *data)
+/* what a menu entry or a key does (its name in keys.h, without "key-") */
+static void command(const char *what)
 {
-    (void) m; (void) item;
-    const char *what = data;
-    if (!strcmp(what, "quit"))
+    int *flag = !strcmp(what, "numbers") ? &E.numbers : !strcmp(what, "wrap") ? &E.wrap
+              : !strcmp(what, "spaces") ? &E.show_ws : !strcmp(what, "guides") ? &E.guides : NULL;
+    if (flag) {                             /* what is seen: every open file, until the window closes (else slynxsys) */
+        *flag = !*flag;
+        for (int i = 0; i < E.n_doc; i++)
+            setup_code(&E.doc[i]);
+    } else if (!strcmp(what, "quit"))
         on_close(E.win, NULL);
     else if (!strcmp(what, "new"))
         new_doc();
@@ -3775,15 +4418,39 @@ static void act(SxMenu *m, int item, void *data)
         on_reopen(NULL, NULL);
     else if (!strcmp(what, "save") && E.n_doc)
         save_doc(E.cur);
-    else if (!strcmp(what, "save-as") && E.n_doc)
+    else if (!strcmp(what, "save-all"))
+        save_all();
+    else if (!strcmp(what, "terminal-here"))
+        terminal_here();
+    else if (!strcmp(what, "save-as") && E.n_doc)     /* millerSX chooses where */
         sx_in_path("millersx") ? pick("save") : bar_show(3);
     else if (!strcmp(what, "reload") && E.n_doc)
         on_reload(NULL, NULL);
     else if (!strcmp(what, "close") && E.n_doc)
         close_doc(E.cur);
+    else if (!strcmp(what, "find") && E.n_doc)
+        bar_show(1);
+    else if (!strcmp(what, "replace") && E.n_doc)
+        bar_show(4);
+    else if (!strcmp(what, "find-folder") && *E.root)
+        bar_show(5);
+    else if (!strcmp(what, "columns") && E.n_doc)
+        bar_show(6);
+    else if (!strcmp(what, "goto") && E.n_doc)
+        bar_show(2);
     else if (!strcmp(what, "comment") && E.n_doc) {
         if (!sx_code_toggle_comment(E.doc[E.cur].code))
             status(_("This kind of file has no comments."));
+    } else if (!strcmp(what, "duplicate") && E.n_doc) {
+        sx_code_duplicate(E.doc[E.cur].code);
+    } else if (!strcmp(what, "join") && E.n_doc) {
+        sx_code_join(E.doc[E.cur].code);
+    } else if (!strcmp(what, "upper") && E.n_doc) {
+        sx_code_case(E.doc[E.cur].code, SX_CASE_UPPER);
+    } else if (!strcmp(what, "lower") && E.n_doc) {
+        sx_code_case(E.doc[E.cur].code, SX_CASE_LOWER);
+    } else if (!strcmp(what, "title") && E.n_doc) {
+        sx_code_case(E.doc[E.cur].code, SX_CASE_TITLE);
     } else if (!strcmp(what, "count") && E.n_doc) {
         int l, w, c, sel = sx_code_count(E.doc[E.cur].code, &l, &w, &c);
         char m2[200];
@@ -3796,16 +4463,54 @@ static void act(SxMenu *m, int item, void *data)
         swap_sides();
     else if (!strcmp(what, "diff"))
         patch_make();
+    else if (!strcmp(what, "open"))
+        pick("file");
+    else if (!strcmp(what, "close-all") || !strcmp(what, "open-all")) {
+        if (E.n_doc && !E.cmp[0])
+            sx_code_fold_all(E.doc[E.cur].code, !strcmp(what, "close-all"));
+    } else if (!strcmp(what, "full"))
+        sx_window_full(E.win, -1);
+    else if (!strcmp(what, "folder"))
+        side_toggle(NULL, NULL);
+    else if (!strcmp(what, "terminal"))
+        toggle_terminal();
+    else if ((!strcmp(what, "indent") || !strcmp(what, "unindent")) && E.n_doc)
+        indent_now(E.cur, *what == 'u');
+    else if (!strcmp(what, "settings") || !strcmp(what, "keys")) {
+        char *argv[] = { "slynxsys", "--page", *what == 'k' ? "desktop/programs/slynxedit/Keys" : "desktop/programs/slynxedit", NULL };
+        sx_spawn(argv, NULL);
+    }
+}
+
+static void act(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item;
+    command(data);
+}
+
+/* a command's entry: its name and key (keys.h); check: -1 no tick, else ticked or not; can: 0 greyed out */
+static void entry(SxMenu *m, const char *id, int check, int can)
+{
+    int c = command_named(id);
+    char l[200];
+    snprintf(l, sizeof l, "%s%s%s", _(EDIT_KEYS[c].k.name), KEY_SHOWN[c][0] ? "\t" : "", KEY_SHOWN[c]);
+    if (check < 0)
+        sx_menu_add(m, l, act, (void *) (EDIT_KEYS[c].k.id + 4));
+    else
+        sx_menu_add_check(m, l, check, act, (void *) (EDIT_KEYS[c].k.id + 4));
+    if (!can)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
 }
 
 static SxMenu *file_menu(SxWidget *w, void *data)
 {
     (void) w; (void) data;
     SxMenu *m = sx_menu_new(E.app);
-    sx_menu_add(m, _("New\tCtrl+N"), act, "new");
-    sx_menu_add(m, _("New window"), act, "window");
+    int doc = E.n_doc > 0;
+    entry(m, "new", -1, 1);
+    entry(m, "window", -1, 1);
     sx_menu_add(m, _("Open a folder…"), open_chosen, "folder");
-    sx_menu_add(m, _("Open a file…\tCtrl+O"), open_chosen, "file");
+    entry(m, "open", -1, 1);
     sx_menu_add(m, _("Reopen last time"), act, "reopen");
     if (!E.n_last && !*E.last_root)
         sx_menu_disable(m, sx_menu_count(m) - 1);
@@ -3834,20 +4539,37 @@ static SxMenu *file_menu(SxWidget *w, void *data)
         }
     }
     sx_menu_add_separator(m);
-    sx_menu_add(m, _("Save\tCtrl+S"), act, "save");
-    if (!E.n_doc)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add(m, _("Save as…\tCtrl+Shift+S"), act, "save-as");
-    if (!E.n_doc)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add(m, _("Reload\tCtrl+R"), act, "reload");
-    if (!E.n_doc || !*E.doc[E.cur].path)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
+    entry(m, "save", -1, doc);
+    entry(m, "save-as", -1, doc);
+    entry(m, "save-all", -1, doc);
+    entry(m, "reload", -1, doc && *E.doc[E.cur].path);
     sx_menu_add_separator(m);
-    sx_menu_add(m, _("Close\tCtrl+W"), act, "close");
-    if (!E.n_doc)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add(m, _("Quit\tCtrl+Q"), act, "quit");
+    entry(m, "close", -1, doc);
+    entry(m, "quit", -1, 1);
+    return m;
+}
+
+static SxMenu *view_menu(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    SxMenu *m = sx_menu_new(E.app);
+    sx_menu_add_check(m, _("Full screen\tF11"), sx_window_is_full(E.win), act, "full");
+    sx_menu_add_separator(m);
+    entry(m, "numbers", E.numbers, 1);
+    entry(m, "wrap", E.wrap, 1);
+    entry(m, "spaces", E.show_ws, 1);
+    entry(m, "guides", E.guides, 1);
+    sx_menu_add_separator(m);
+    entry(m, "close-all", -1, E.n_doc && !E.cmp[0]);
+    entry(m, "open-all", -1, E.n_doc && sx_code_folded(E.doc[E.cur].code));
+    sx_menu_add_separator(m);
+    entry(m, "split", E.split, E.n_doc > 1);
+    entry(m, "folder", !E.side_shut, 1);
+    entry(m, "terminal", E.term_on, 1);
+    entry(m, "terminal-here", -1, 1);
+    sx_menu_add_separator(m);
+    entry(m, "settings", -1, 1);
+    sx_menu_add(m, _("Edit keys…"), act, "keys");
     return m;
 }
 
@@ -3855,15 +4577,20 @@ static SxMenu *text_menu(SxWidget *w, void *data)
 {
     (void) w; (void) data;
     SxMenu *m = sx_menu_new(E.app);
-    sx_menu_add(m, _("Comment on or off\tCtrl+/"), act, "comment");
-    if (!E.n_doc)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add(m, _("Count lines and words"), act, "count");
-    if (!E.n_doc)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add_check(m, _("Column view\tCtrl+\\"), E.split, act, "split");
-    if (E.n_doc < 2)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
+    int doc = E.n_doc > 0;
+    entry(m, "find", -1, doc);
+    entry(m, "replace", -1, doc);
+    entry(m, "find-folder", -1, *E.root != 0);
+    entry(m, "goto", -1, doc);
+    entry(m, "columns", -1, doc);
+    sx_menu_add_separator(m);
+    entry(m, "comment", -1, doc);
+    entry(m, "duplicate", -1, doc);
+    entry(m, "join", -1, doc);
+    entry(m, "upper", -1, doc);
+    entry(m, "lower", -1, doc);
+    entry(m, "title", -1, doc);
+    entry(m, "count", -1, doc);
     if (E.split) {
         sx_menu_add(m, _("Swap the two sides"), act, "swap");
         sx_menu_add(m, _("Differences as a .diff"), act, "diff");
@@ -3961,6 +4688,7 @@ int main(int argc, char **argv)
     sx_widget_on_change(E.b_open, on_open, "any");
     E.menubar = sx_menubar_new(E.win);
     sx_menubar_add(E.menubar, N_("File"), file_menu, NULL);
+    sx_menubar_add(E.menubar, N_("View"), view_menu, NULL);
     sx_menubar_add(E.menubar, N_("Text"), text_menu, NULL);
     E.b_reload = sx_button_new(E.win, _("Reload"), SX_BUTTON_NORMAL);
     E.b_compare = sx_button_new(E.win, _("Compare"), SX_BUTTON_NORMAL);
@@ -4012,9 +4740,55 @@ int main(int argc, char **argv)
     sx_widget_show(E.rep_entry, 0);
     sx_widget_show(E.b_rep, 0);
     sx_widget_show(E.b_all, 0);
+    E.c_wild = sx_check_new(E.win, _("Wildcards"), 0);
+    E.c_regex = sx_check_new(E.win, _("Regex"), 0);
+    E.c_open = sx_check_new(E.win, _("All open files"), 0);
+    E.c_sel = sx_check_new(E.win, _("Selection only"), 0);
+    E.b_list = sx_button_new(E.win, _("Find all"), SX_BUTTON_NORMAL);
+    sx_widget_tip(E.c_wild, _("* any characters, ? one; neither a space"));
+    sx_widget_tip(E.c_regex, _("As grep -E. In Replace with: \\1 the first ( ), \\0 all of it, \\n a new line"));
+    sx_widget_on_change(E.c_wild, on_way, NULL);
+    sx_widget_on_change(E.c_regex, on_way, NULL);
+    sx_widget_on_change(E.c_open, on_where, NULL);
+    sx_widget_on_change(E.c_sel, on_where, NULL);
+    sx_widget_on_change(E.b_list, on_list, NULL);
+    SxWidget *const ways[] = { E.c_wild, E.c_regex, E.c_open, E.c_sel, E.b_list };
+    for (int i = 0; i < 5; i++)
+        sx_widget_show(ways[i], 0);
     E.b_to_rep = sx_button_new(E.win, _("Replace…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(E.b_to_rep, on_to_rep, NULL);
     sx_widget_show(E.b_to_rep, 0);
+    const char *const words[] = { _("Columns"), _("to"), _("Lines"), _("to"), _("Insert before") },
+               *const dos[] = { _("Copy"), _("Cut"), _("Delete"), _("Insert"), _("Sort ↑"), _("Sort ↓") };
+    for (int i = 0; i < 5; i++) {
+        E.col_text[i] = sx_label_new(E.win, words[i], SX_LABEL_NORMAL);
+        sx_widget_show(E.col_text[i], 0);
+    }
+    for (int i = 0; i < 4; i++) {
+        E.col[i] = sx_entry_new(E.win, "", "");
+        sx_entry_digits(E.col[i], 1);
+        sx_entry_chars(E.col[i], i < 2 ? 5 : 8);
+        sx_entry_live(E.col[i], 1);
+        sx_widget_on_change(E.col[i], on_cols, NULL);
+        sx_widget_show(E.col[i], 0);
+    }
+    sx_widget_tip(E.col[1], _("Empty: to the end of each line"));
+    E.col_all = sx_check_new(E.win, _("All lines"), 0);
+    sx_widget_on_change(E.col_all, on_cols, NULL);
+    sx_widget_show(E.col_all, 0);
+    for (int i = 0; i < 3; i++)
+        E.b_col[i] = sx_button_new(E.win, dos[i], SX_BUTTON_NORMAL);
+    E.ins = sx_entry_new(E.win, "", "");
+    sx_entry_chars(E.ins, 18);
+    sx_widget_show(E.ins, 0);
+    for (int i = 3; i < 6; i++)
+        E.b_col[i] = sx_button_new(E.win, dos[i], SX_BUTTON_NORMAL);
+    sx_widget_tip(E.b_col[4], _("The lines in the order of this column: A to Z, 1 to 9"));
+    sx_widget_tip(E.b_col[5], _("The lines in the order of this column: Z to A, 9 to 1"));
+    for (int i = 0; i < 6; i++) {
+        sx_widget_on_change(E.b_col[i], on_cols_do, (void *) (intptr_t) i);
+        sx_widget_show(E.b_col[i], 0);
+    }
     E.b_bar_x = sx_button_new(E.win, "×", SX_BUTTON_NORMAL);
     sx_widget_on_change(E.b_bar_x, on_bar_x, NULL);
     sx_widget_show(E.b_bar_x, 0);

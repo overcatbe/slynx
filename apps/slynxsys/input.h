@@ -24,6 +24,7 @@ void input_apply(Display *dpy, const Input *in);
 void input_apply_layout(Display *dpy, const Input *in);
 void input_apply_keyboard(Display *dpy, const Input *in);
 void input_apply_pointers(const Input *in);
+void input_new_device(Display *dpy, int argc, char **argv);     /* slynxsys --new-device */
 void input_apply_pointer(Display *dpy, const Input *in);   /* how it looks: theme and size (lib/pointer.h) */
 void input_apply_numlock(Display *dpy, const Input *in);   /* at login only: Num Lock and Caps Lock */
 

@@ -979,6 +979,19 @@ static int apply_saved(void)
     return 0;
 }
 
+/* --new-device …: a keyboard, mouse or touchpad plugged in (slynx-wm calls it) */
+static int new_device(int argc, char **argv)
+{
+    SxApp *app = sx_open();
+    if (!app)
+        return 1;
+    int maj = XkbMajorVersion, min = XkbMinorVersion;
+    XkbUseExtension(app->dpy, &maj, &min);
+    input_new_device(app->dpy, argc, argv);
+    sx_close(app);
+    return 0;
+}
+
 /* --icon CLASS [NAME [ID]]: the icons, to choose one for that program (a window's "Change icon…"); ID: its
  * desktop file, if there is one */
 static int icon_main(const char *cls, const char *name, const char *id)
@@ -1005,6 +1018,8 @@ int main(int argc, char **argv)
         }
         if (!strcmp(argv[i], "--apply"))
             return apply_saved();
+        if (!strcmp(argv[i], "--new-device"))
+            return new_device(argc - i - 1, argv + i + 1);
         if (!strcmp(argv[i], "--locale-env")) {     /* at login: the locale's formats, the language */
             extern int languages_env(void);
             return languages_env();

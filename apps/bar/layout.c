@@ -12,7 +12,7 @@
 static const char *const WORDS[L_KINDS] = { "menu", "app", "drawer", "windows", "tray", "workspaces",
                                             "network", "sound", "clipboard", "clock", "battery", "keyboard", "music",
                                             "onscreen-keyboard", "bluetooth", "lock-keys", "colour-temperature",
-                                            "do-not-disturb" };
+                                            "do-not-disturb", "separator" };
 
 const char *layout_word(int kind)
 {
@@ -128,6 +128,25 @@ static int from_switches(const char *prog, int bar, LayoutEnt *out, int max)
     return n;
 }
 
+int layout_order(LayoutEnt *e, int count)
+{
+    static LayoutEnt was[LAYOUT_MAX];
+    int n = 0, moved = 0;
+    if (count > LAYOUT_MAX)
+        count = LAYOUT_MAX;
+    memcpy(was, e, sizeof *e * (size_t) count);
+    for (int part = 0; part < 4; part++)            /* the menu, the left side, the windows, the right side */
+        for (int i = 0; i < count; i++) {
+            int kind = was[i].kind, in = kind == L_MENU ? 0 : kind == L_WINDOWS ? 2 : was[i].side ? 3 : 1;
+            if (in != part)
+                continue;
+            moved |= i != n || (in < 3 && was[i].side);
+            e[n] = was[i];
+            e[n++].side = in == 3;
+        }
+    return moved;
+}
+
 int layout_read(const char *prog, int bar, LayoutEnt *out, int max)
 {
     const char *v = sx_setting_get(prog, "layout");
@@ -154,6 +173,7 @@ int layout_read(const char *prog, int bar, LayoutEnt *out, int max)
     if (bar_at)
         n = parse_side(bar_at + 1, 1, out, n, max);
     free(s);
+    layout_order(out, n);
     return n;
 }
 

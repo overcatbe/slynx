@@ -14,6 +14,8 @@
  * file and the open program takes them over at once. A program's own
  * "Settings…" opens slynxsys here, on its tab (slynxsys --page desktop/programs/millersx). */
 #include "../sys.h"
+#include "../keyset.h"
+#include "../../edit/keys.h"
 #include <math.h>
 #include <time.h>
 #include "../../files/trust.h"
@@ -681,8 +683,56 @@ const SysPage page_miller = {
     .build = build_miller, .load = form_theme_load, .apply = form_theme_apply,
 };
 
+/* slynxedit: two tabs, its settings and its keys (apps/edit/keys.h; the lines are System → Keys', keyset.h) */
+static const SlynxKey *edit_key(int i)
+{
+    return &EDIT_KEYS[i].k;
+}
+
+static const KeySet EDIT_SET = { .prog = "edit", .n = EDIT_N_KEYS, .at = edit_key, .parse = edit_key_parse,
+                                 .format = edit_key_format, .fixed = edit_key_fixed };
+_Static_assert(EDIT_N_KEYS <= KEYS_MOST, "keyset.h: KEYS_MOST");
+
+enum { EDIT_SETTINGS = 1, EDIT_KEYS_TAB = 2 };
+static int EDIT_TAB = EDIT_SETTINGS;
+static SysForm *EDIT_FORM;
+
+static void on_edit_tab(SxWidget *w, void *data)
+{
+    (void) data;
+    EDIT_TAB = sx_tabs_get(w) + 1;
+    form_show_tab(EDIT_FORM, EDIT_TAB);
+}
+
+static void edit_load(SysForm *f)
+{
+    keyset_load(f, &EDIT_SET);
+    form_show_tab(f, EDIT_TAB);
+}
+
+static void edit_focus(SysForm *f)
+{
+    keyset_focus(f, &EDIT_SET);
+}
+
+static int edit_apply(SysForm *f, char *msg, int len)
+{
+    return keyset_apply(f, &EDIT_SET, msg, len);
+}
+
 static void build_edit(SysForm *f)
 {
+    static const char *const TABS[] = { N_("Settings"), N_("Keys") };
+    EDIT_FORM = f;
+    EDIT_TAB = sys_page_tab_index(TABS, 2, EDIT_TAB - 1) + 1;
+    SxWidget *tabs = sx_tabs_new(form_window(f), TABS, 2, EDIT_TAB - 1);
+    sx_widget_on_change(tabs, on_edit_tab, NULL);
+    form_header(f, tabs);
+    form_tab(f, EDIT_KEYS_TAB);
+    form_column(f, FORM_TOP);
+    keyset_build(f, &EDIT_SET);
+    form_tab(f, EDIT_SETTINGS);
+    form_column(f, 0);
     form_heading(f, N_("At start"));
     {                                   /* a new document; the folder after */
         static const char *const V[] = { "new", "last" };
@@ -692,22 +742,30 @@ static void build_edit(SysForm *f)
     form_heading(f, N_("Tab key"));
     form_setting_number(f, N_("Width"), "edit", "tab-width", 1, 16, N_("spaces"), 4);
     form_setting_check(f, N_("Tab types spaces"), "edit", "spaces", 1);
+    form_setting_check(f, N_("Indent new lines"), "edit", "auto-indent", 1);
     form_column(f, 1);
     form_heading(f, N_("Spaces"));
     form_setting_check(f, N_("Show spaces and tabs"), "edit", "show-spaces", 0);
     form_setting_check(f, N_("Trim line ends on save"), "edit", "trim-trailing", 1);
     form_setting_check(f, N_("Wrap long lines"), "edit", "wrap", 1);
+    form_setting_check(f, N_("Line numbers"), "edit", "line-numbers", 1);
+    form_setting_check(f, N_("Show indentation lines"), "edit", "indent-lines", 0);
     form_heading(f, N_("Suggestions"));
     form_setting_toggle(f, N_("Suggestions as you type"), "edit", "suggest", 0);
-    form_text(f, N_("→ accepts"));
+    {
+        static const char *const V[] = { "right", "tab" }, *const N[] = { N_("→"), N_("Tab") };
+        form_setting_checks(f, N_("Accept with"), "edit", "suggest-keys", V, N, 2, "right");
+    }
+    form_tab(f, 0);
+    form_show_tab(f, EDIT_TAB);
 }
 
 const SysPage page_edit = {
     .area = N_("Desktop"), .name = N_("slynxedit"), .id = "desktop/programs/slynxedit",
     .words = "slynxedit editor code text tab width spaces indent whitespace trailing trim show start session last time new document "
-             "suggestions complete completion autocomplete words",
+             "suggestions complete completion autocomplete words keys shortcuts keyboard find replace search go to line comment duplicate",
     .about = "The text editor: what the Tab key types.",
-    .build = build_edit, .load = form_theme_load, .apply = form_theme_apply,
+    .build = build_edit, .load = edit_load, .apply = edit_apply, .focus = edit_focus,
 };
 
 
@@ -1322,7 +1380,8 @@ static void clock_settings(SysForm *f)
  * and every installed program; ticked = on this bar. Right, this bar as it will be: two sections
  * that never go ("Left side", "Right side"; "Top", "Bottom" for a standing bar), in them launchers,
  * widgets and drawers, in a drawer its programs (the first on its face). Drag from the left or within,
- * Alt+↑ ↓, right click: New drawer…, Rename…, Remove. "Open windows" is on one bar only: put on
+ * Alt+↑ ↓, right click: New drawer…, Add separator, Rename…, Remove. The menu stays first, the open windows
+ * last on the left side. "Open windows" is on one bar only: put on
  * another, it leaves the one it was on. Apply saves all four. Nothing is set on the bar itself. */
 #define MAX_BARS 4
 static struct {
@@ -1424,6 +1483,8 @@ static void fill_tree(void)
                     if (p && sx_tree_find(BP.tree, p) < 0)
                         sx_tree_add_item(BP.tree, d, p->name, p);
                 }
+            } else if (e->kind == L_SEP) {
+                sx_tree_add_rule(BP.tree, s);
             } else {
                 for (int k = 0; k < N_WIDGETS; k++)
                     if (WIDGETS[k] == e->kind && sx_tree_find(BP.tree, (void *) &WIDGETS[k]) < 0)
@@ -1432,7 +1493,7 @@ static void fill_tree(void)
         }
 }
 
-/* the tree as the shown bar's layout; a widget put into a drawer comes out after it */
+/* the tree as the shown bar's layout; a widget or separator put into a drawer comes out after it */
 static void tree_to_layout(void)
 {
     int n = BP.shown, cnt = 0, side = -1;
@@ -1456,14 +1517,17 @@ static void tree_to_layout(void)
             drawer = &out[cnt++];
             continue;
         }
-        if (depth == 2 && drawer && !is_widget(d)) {
+        int rule = sx_tree_is_rule(BP.tree, r);
+        if (depth == 2 && drawer && !is_widget(d) && !rule) {
             if (drawer->n_apps < DRAWER_MAX)
                 snprintf(drawer->apps[drawer->n_apps++], sizeof drawer->apps[0], "%s", ((SxProgram *) d)->id);
             continue;
         }
         memset(&out[cnt], 0, sizeof out[cnt]);
         out[cnt].side = side > 0;
-        if (is_widget(d)) {
+        if (rule) {
+            out[cnt].kind = L_SEP;
+        } else if (is_widget(d)) {
             out[cnt].kind = *(const int *) d;
         } else {
             out[cnt].kind = L_APP;
@@ -1502,15 +1566,33 @@ static void windows_here_only(void)
     }
 }
 
-/* after every change: a widget in a drawer comes out of it, the left side's ticks follow */
+/* what row r is, to find it again in a tree filled anew: its data, or which separator */
+static int nth_rule(int r)
+{
+    int k = 0;
+    for (int i = 0; i < r; i++)
+        k += sx_tree_is_rule(BP.tree, i);
+    return k;
+}
+
+/* after every change: a widget in a drawer comes out of it, the menu and the open windows go back to
+ * their places (layout_order), the left side's ticks follow */
 static void tree_changed(void)
 {
     int fix = 0;
     for (int r = 0; r < sx_tree_count(BP.tree); r++)
-        fix |= sx_tree_depth(BP.tree, r) == 2 && is_widget(sx_tree_data(BP.tree, r));
+        fix |= sx_tree_depth(BP.tree, r) == 2 && (is_widget(sx_tree_data(BP.tree, r)) || sx_tree_is_rule(BP.tree, r));
+    tree_to_layout();
+    fix |= layout_order(BP.lay[BP.shown - 1], BP.n_lay[BP.shown - 1]);
     if (fix) {
-        tree_to_layout();
+        int sel = sx_tree_selected(BP.tree), rule = sel >= 0 && sx_tree_is_rule(BP.tree, sel) ? nth_rule(sel) : -1;
+        void *d = sel >= 0 && rule < 0 && !sx_tree_is_group(BP.tree, sel) ? sx_tree_data(BP.tree, sel) : NULL;
         fill_tree();
+        if (d)
+            sx_tree_select(BP.tree, sx_tree_find(BP.tree, d));
+        for (int r = 0; rule >= 0 && r < sx_tree_count(BP.tree); r++)
+            if (sx_tree_is_rule(BP.tree, r) && !rule--)
+                sx_tree_select(BP.tree, r);
     }
     windows_here_only();
     ticks_follow();
@@ -1620,7 +1702,19 @@ static void rename_answer(int button, const char *text, void *data)
     tree_changed();
 }
 
-enum { BA_NEW, BA_RENAME, BA_REMOVE };
+/* under the row chosen (under all of a drawer, if it's in one), else at the end of the left side */
+static void add_separator(void)
+{
+    int r = BP.menu_row;
+    if (r < 0 || r >= sx_tree_count(BP.tree))
+        r = 0;
+    while (r > 0 && sx_tree_depth(BP.tree, r) > 1)
+        r--;
+    sx_tree_select(BP.tree, sx_tree_is_fixed(BP.tree, r) ? sx_tree_add_rule(BP.tree, r) : sx_tree_insert_rule(BP.tree, r));
+    tree_changed();
+}
+
+enum { BA_NEW, BA_RENAME, BA_REMOVE, BA_RULE };
 
 static void bp_menu_free_later(SxApp *a, void *m)
 {
@@ -1654,6 +1748,9 @@ static void bp_menu_do(SxMenu *m, int item, void *data)
         sx_tree_remove_marked(BP.tree, BP.menu_row);
         tree_changed();
         break;
+    case BA_RULE:
+        add_separator();
+        break;
     }
 }
 
@@ -1666,11 +1763,12 @@ static void on_tree_menu(SxWidget *w, void *data)
     if (r >= 0 && !sx_tree_is_fixed(w, r)) {
         if (sx_tree_is_group(w, r))
             sx_menu_add(m, _("Rename…"), bp_menu_do, (void *) BA_RENAME);
-        sx_menu_add(m, sx_tree_is_group(w, r) ? _("Remove drawer") : _("Remove from this bar"),
+        sx_menu_add(m, sx_tree_is_group(w, r) ? _("Remove drawer") : sx_tree_is_rule(w, r) ? _("Remove separator") : _("Remove from this bar"),
                     bp_menu_do, (void *) BA_REMOVE);
         sx_menu_add_separator(m);
     }
     sx_menu_add(m, _("New drawer…"), bp_menu_do, (void *) BA_NEW);
+    sx_menu_add(m, _("Add separator"), bp_menu_do, (void *) BA_RULE);
     sx_menu_on_done(m, bp_menu_done, NULL);
     sx_menu_popup_at_pointer(m, 1);
 }
@@ -1681,6 +1779,13 @@ static void on_new_drawer(SxWidget *w, void *data)
     BP.menu_row = sx_tree_selected(BP.tree);
     bp_menu_do(NULL, 0, (void *) BA_NEW);
     (void) data;
+}
+
+static void on_separator(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    BP.menu_row = sx_tree_selected(BP.tree);
+    add_separator();
 }
 
 /* ---- one edge, one bar: the names say where each is, a clash sorts itself out ---- */
@@ -2158,7 +2263,7 @@ static void build_bar(SysForm *f)
     form_fill_down(f, BP.fold, 270);
     form_column(f, 1);
     form_heading(f, N_("This bar"));
-    form_text(f, N_("Drag to move, also to the other side."));
+    form_text(f, N_("Drag to move, also to the other side. Menu stays first, Open windows last on the left"));
     BP.tree = sx_tree_new(win);
     sx_tree_sections(BP.tree, 1);
     sx_widget_on_change(BP.tree, on_tree, NULL);
@@ -2166,7 +2271,10 @@ static void build_bar(SysForm *f)
     form_fill_down(f, BP.tree, 270);
     SxWidget *nd = sx_button_new(win, _("New drawer…"), SX_BUTTON_NORMAL);
     sx_widget_on_change(nd, on_new_drawer, NULL);
-    form_row(f, NULL, nd);
+    SxWidget *sep = sx_button_new(win, _("Add separator"), SX_BUTTON_NORMAL);
+    sx_widget_on_change(sep, on_separator, NULL);
+    SxWidget *both[] = { nd, sep };
+    form_line(f, NULL, both, 2);
     form_column(f, 0);
     form_tab(f, 0);
     for (int i = 1; i <= MAX_BARS; i++)

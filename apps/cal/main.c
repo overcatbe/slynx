@@ -663,6 +663,10 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
     (void) w; (void) state; (void) data;
     if (ks == XK_Escape) {
+        if (sx_window_is_full(w)) {     /* full screen first */
+            sx_window_full(w, 0);
+            return 1;
+        }
         A->quit = 1;
         return 1;
     }

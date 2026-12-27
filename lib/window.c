@@ -5,6 +5,7 @@
 #define _GNU_SOURCE                    /* program_invocation_short_name */
 #include "slynx.h"
 #include <math.h>
+#include <ctype.h>
 #include <X11/Xatom.h>
 #include <X11/extensions/Xrandr.h>
 #include <limits.h>
@@ -211,6 +212,7 @@ SxWindow *sx_window_new_hidden(SxApp *app, const char *title, double width, doub
  * nothing lands across the seam of two monitors or in the dead corner of unequal ones ---- */
 /* the monitor at (px, py), all of it (the nearest one when the point is on none; the whole screen
  * without RandR) */
+static void uni_forget(SxWindow *w);
 static void monitor_at(SxApp *app, int px, int py, int *x, int *y, int *w, int *h)
 {
     *x = *y = 0;
@@ -338,6 +340,7 @@ void sx_window_destroy(SxWindow *w)
         if (app->windows[i]->asks_over == w)
             app->windows[i]->asks_over = NULL;
     sx_drop_forget(w);
+    uni_forget(w);
     if (w->on_destroy)
         w->on_destroy(w, w->data);
     for (int i = 0; i < w->n_widgets; i++) {
@@ -672,6 +675,168 @@ static void set_hover(SxWindow *w, SxWidget *wd)
     w->dirty = 1;
 }
 
+/* ---- a character by its number: Ctrl+Shift+U, the number in hex, Space or Enter (b0: °), as GTK and IBus do
+ * it. Some keyboards write their special characters that way by themselves (QMK). Escape ends it, so does
+ * any other key, which then does what it always does. A bubble at the field shows what is typed so far. Not in
+ * a password field ---- */
+static struct {
+    SxWindow *w, *bubble;               /* w: the window it goes on in; NULL: none */
+    SxWidget *wd;
+    char hex[9];
+} UNI;
+
+static void uni_end(void)
+{
+    if (UNI.bubble) {
+        XUnmapWindow(UNI.bubble->app->dpy, UNI.bubble->win);    /* gone at once; freed after this event */
+        sx_window_close(UNI.bubble);
+    }
+    memset(&UNI, 0, sizeof UNI);
+}
+
+static void uni_forget(SxWindow *w)     /* w goes */
+{
+    if (UNI.bubble == w)
+        UNI.bubble = NULL;
+    if (UNI.w == w)
+        uni_end();
+}
+
+static void uni_paint(SxWindow *w, SxCanvas *c, void *data)
+{
+    (void) data;
+    SxApp *a = w->app;
+    char t[16];
+    snprintf(t, sizeof t, "U+%s", UNI.hex);
+    int line = sx_pt(a, 0.75);
+    sx_rrect_border(c, &a->theme.sidebar, &a->theme.accent, 0, 0, w->w, w->h, sx_line_px(a, a->theme.radius), line > 0 ? line : 1);
+    sx_text(c, a->font, &a->theme.fg, sx_pt(a, 4.5), (w->h - sx_font_height(a->font)) / 2, t);
+}
+
+static void uni_begin(SxWindow *w)
+{
+    SxApp *a = w->app;
+    uni_end();
+    UNI.w = w, UNI.wd = w->focus;
+    int bh = sx_font_height(a->font) + 2 * sx_pt(a, 3), bw = sx_text_width(a, a->font, "U+00000000") + 2 * sx_pt(a, 4.5);
+    int x = w->focus->x, y = w->focus->y + w->focus->h + sx_pt(a, 2), rx, ry;
+    if (y + bh > w->h)                  /* a big one down to the window's edge: inside it */
+        y = w->focus->y + w->focus->h - bh - sx_pt(a, 4), x += sx_pt(a, 4);
+    Window ch;
+    XTranslateCoordinates(a->dpy, w->win, a->root, x, y, &rx, &ry, &ch);
+    UNI.bubble = sx_bubble_new(a, rx, ry, bw, bh, uni_paint, NULL, NULL);
+}
+
+/* 1: the key was part of it */
+static int uni_key(SxWindow *w, XKeyEvent *ev, KeySym ks)
+{
+    int ctrl = (ev->state & ControlMask) != 0, shift = (ev->state & ShiftMask) != 0;
+    if ((ks == XK_u || ks == XK_U) && ctrl && shift && !(ev->state & (Mod1Mask | Mod4Mask))) {
+        if (!w->focus || w->focus->disabled || !w->focus->cls->types || !w->focus->cls->types(w->focus))
+            return 0;
+        uni_begin(w);
+        return 1;
+    }
+    if (UNI.w != w)
+        return 0;
+    if (IsModifierKey(ks))
+        return 1;
+    if (w->focus != UNI.wd) {           /* the keyboard went elsewhere meanwhile */
+        uni_end();
+        return 0;
+    }
+    KeySym plain = XLookupKeysym(ev, 0);    /* Ctrl and Shift may still be held */
+    int d = ks >= XK_KP_0 && ks <= XK_KP_9 ? (int) (ks - XK_KP_0) + '0' : ks < 0x80 && isxdigit((int) ks) ? (int) ks
+          : plain < 0x80 && isxdigit((int) plain) ? (int) plain : 0;
+    size_t n = strlen(UNI.hex);
+    if (d) {
+        if (n + 1 < sizeof UNI.hex)
+            UNI.hex[n] = (char) tolower(d);
+    } else if (ks == XK_BackSpace && n) {
+        UNI.hex[n - 1] = 0;
+    } else if (ks == XK_space || ks == XK_Return || ks == XK_KP_Enter) {
+        unsigned long u = strtoul(UNI.hex, NULL, 16);
+        SxWidget *wd = UNI.wd;
+        char out[5] = "";
+        uni_end();
+        if (u >= 0x20 && u != 0x7f && !(u >= 0x80 && u < 0xa0) && !(u >= 0xd800 && u < 0xe000) && u < 0x110000) {
+            if (u < 0x80)
+                out[0] = (char) u;
+            else if (u < 0x800)
+                out[0] = (char) (0xc0 | u >> 6), out[1] = (char) (0x80 | (u & 63));
+            else if (u < 0x10000)
+                out[0] = (char) (0xe0 | u >> 12), out[1] = (char) (0x80 | (u >> 6 & 63)), out[2] = (char) (0x80 | (u & 63));
+            else
+                out[0] = (char) (0xf0 | u >> 18), out[1] = (char) (0x80 | (u >> 12 & 63)),
+                out[2] = (char) (0x80 | (u >> 6 & 63)), out[3] = (char) (0x80 | (u & 63));
+            wd->cls->key(wd, NoSymbol, out, 0);
+        }
+        return 1;                       /* (no such character: nothing) */
+    } else {
+        uni_end();
+        return ks == XK_Escape;
+    }
+    if (UNI.bubble)
+        sx_window_redraw(UNI.bubble);
+    return 1;
+}
+
+/* an atom among a window's property's (_NET_WM_STATE's fullscreen); -1: it has no such property */
+static int has_atom(SxWindow *w, const char *prop, const char *atom)
+{
+    Display *d = w->app->dpy;
+    Atom type, want = XInternAtom(d, atom, False);
+    int fmt, hit = 0;
+    unsigned long n = 0, left;
+    unsigned char *data = NULL;
+    if (XGetWindowProperty(d, w->win, XInternAtom(d, prop, False), 0, 32, False, XA_ATOM, &type, &fmt, &n, &left,
+                           &data) != Success || type != XA_ATOM) {
+        if (data)
+            XFree(data);
+        return -1;
+    }
+    for (unsigned long i = 0; i < n; i++)
+        hit |= ((Atom *) data)[i] == want;
+    if (data)
+        XFree(data);
+    return hit;
+}
+
+int sx_window_is_full(SxWindow *w)
+{
+    return has_atom(w, "_NET_WM_STATE", "_NET_WM_STATE_FULLSCREEN") > 0;
+}
+
+/* asked of the window manager, whichever it is (EWMH) */
+void sx_window_full(SxWindow *w, int on)
+{
+    Display *d = w->app->dpy;
+    XEvent e = { 0 };
+    e.xclient.type = ClientMessage;
+    e.xclient.window = w->win;
+    e.xclient.message_type = XInternAtom(d, "_NET_WM_STATE", False);
+    e.xclient.format = 32;
+    e.xclient.data.l[0] = on < 0 ? 2 : on;      /* remove, add, the other */
+    e.xclient.data.l[1] = (long) XInternAtom(d, "_NET_WM_STATE_FULLSCREEN", False);
+    e.xclient.data.l[3] = 1;
+    XSendEvent(d, w->app->root, False, SubstructureRedirectMask | SubstructureNotifyMask, &e);
+    XFlush(d);
+}
+
+/* a program's window: no popup, bar or dialog, and its size may change */
+static int may_be_full(SxWindow *w)
+{
+    Display *d = w->app->dpy;
+    Window over = None;
+    XSizeHints h = { 0 };
+    long got;
+    if (w->popup || w->asks_over || (XGetTransientForHint(d, w->win, &over) && over != None) ||
+        !has_atom(w, "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_NORMAL"))
+        return 0;
+    return !(XGetWMNormalHints(d, w->win, &h, &got) && h.flags & PMaxSize && h.flags & PMinSize &&
+             h.max_width == h.min_width && h.max_height == h.min_height);
+}
+
 static void key(SxWindow *w, XKeyEvent *ev)
 {
     char text[64] = "";
@@ -697,6 +862,8 @@ static void key(SxWindow *w, XKeyEvent *ev)
         }
     }
     text[len > 0 ? len : 0] = 0;
+    if (uni_key(w, ev, ks))
+        return;
     if (w->on_key && w->on_key(w, ks, ev->state, w->data))
         return;
     if (ks == XK_Escape && w->popup == SX_POPUP_LIST) {
@@ -706,7 +873,11 @@ static void key(SxWindow *w, XKeyEvent *ev)
     if (w->focus && w->focus->cls->key && !w->focus->disabled &&
         w->focus->cls->key(w->focus, ks, text, ev->state))
         return;
-    if (ks == XK_Tab || ks == XK_ISO_Left_Tab)
+    if (ks == XK_F11 && !(ev->state & (ControlMask | Mod1Mask | Mod4Mask | ShiftMask)) && may_be_full(w))
+        sx_window_full(w, -1);
+    else if (ks == XK_Escape && !w->popup && sx_window_is_full(w))
+        sx_window_full(w, 0);
+    else if (ks == XK_Tab || ks == XK_ISO_Left_Tab)
         focus_step(w, ks == XK_ISO_Left_Tab || (ev->state & ShiftMask) ? -1 : 1);
     else if ((ks == XK_Page_Up || ks == XK_Page_Down) && w->n_scrolls) {
         /* the region the keyboard is in, else the first one */
@@ -819,6 +990,8 @@ void sx_window_event(SxWindow *w, XEvent *ev)
         break;
     case ButtonPress: {
         int x = ev->xbutton.x, y = ev->xbutton.y;
+        if (UNI.w == w)
+            uni_end();
         if (!w->popup) {
             /* one window inside another (slynxedit's terminal): the keys go where the click was. X gives
              * them to the focus window, which the window manager only sets for the outer one */
@@ -925,6 +1098,19 @@ void sx_window_event(SxWindow *w, XEvent *ev)
                 wd->cls->release(wd, x, y, inside);
             set_hover(w, widget_at(w, ev->xbutton.x, ev->xbutton.y));
             w->dirty = 1;
+        } else if ((w->popup == SX_POPUP_MENU || w->popup == SX_POPUP_SUBMENU) && ev->xbutton.button <= 3) {
+            /* pressed in one menu, let go in its submenu (or back): the one under the mouse has it */
+            for (int i = 0; i < app->n_windows; i++) {
+                SxWindow *m = app->windows[i];
+                if (m == w || !m->grab || (m->popup != SX_POPUP_MENU && m->popup != SX_POPUP_SUBMENU))
+                    continue;
+                m->grab->pressed = 0;
+                m->grab = NULL;
+                SxWidget *wd = widget_at(w, ev->xbutton.x, ev->xbutton.y);
+                if (wd && wd->cls->release)
+                    wd->cls->release(wd, ev->xbutton.x - wd->x, ev->xbutton.y - wd->y, 1);
+                break;
+            }
         }
         break;
     case KeyPress:
@@ -941,6 +1127,8 @@ void sx_window_event(SxWindow *w, XEvent *ev)
             w->on_xevent(w, ev, w->data);
         break;
     case FocusOut:
+        if (UNI.w == w && ev->xfocus.mode == NotifyNormal)
+            uni_end();
         if (w->ic)
             XUnsetICFocus(w->ic);
         if (w->on_xevent)
@@ -1019,6 +1207,10 @@ int sx_esc_closes(SxWindow *w, KeySym ks, unsigned state, void *data)
     (void) state; (void) data;
     if (ks != XK_Escape)
         return 0;
+    if (!w->popup && sx_window_is_full(w)) {    /* full screen first */
+        sx_window_full(w, 0);
+        return 1;
+    }
     sx_window_close(w);
     return 1;
 }

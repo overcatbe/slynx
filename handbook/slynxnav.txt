@@ -21,6 +21,7 @@ On the left all installed programs, on the right the menu as it will be. Apply s
 - tick a program or drag it over: it is added to the menu
 - drag inside the menu: change the order, of programs, categories, separators & the menu's own rows alike; move into a category; a category into another one (one level deep: Games ▸ Emulators ▸ programs)
 - right click: New category, New category in "Games"…, Rename, Icon…, Remove from menu; the programs stay installed
+- right click on a program: Rename… changes its name in the menu only, the list on the left keeps the original; Icon… applies to the menu & the bar's launchers. As it comes restores the original
 - right click, Add separator: a line under the row clicked, also inside a category; Remove separator on a line
 - the menu's own rows, slynxsys, Run… to Shut down, Show all, Nav settings…, go anywhere but can't be removed. A category that is removed leaves them in its place
 - ★ marks programs installed since the last visit

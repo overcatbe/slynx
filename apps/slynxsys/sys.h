@@ -144,6 +144,9 @@ void form_setting_dropdown(SysForm *f, const char *label, const char *prog, cons
                            const char *const *values, const char *const *names, int n, const char *dflt);
 void form_setting_choice(SysForm *f, const char *label, const char *prog, const char *key,
                          const char *const *values, const char *const *names, int n, const char *dflt);
+/* check boxes in a row, one or several ticked, never none: the value is a list ("right, tab") */
+void form_setting_checks(SysForm *f, const char *label, const char *prog, const char *key,
+                         const char *const *values, const char *const *names, int n, const char *dflt);
 /* a slider over fixed numbers, smallest first, the value's name beside it; values and names must stay */
 void form_theme_steps(SysForm *f, const char *label, const char *var, const char *const *values,
                       const char *const *names, int n);
@@ -223,6 +226,8 @@ SxWidget *sys_icon_new(SxWindow *win, const char *name, double pt);
 /* a name in the heading font as there: a slynx program's own part ("cal" of "Clock/slynxcal") in
  * the accent, the rest plain */
 SxWidget *sys_name_new(SxWindow *win, const char *name);
+/* a QR code, black on white, never written to a file (qr.c); NULL: too much text */
+SxWidget *sys_qr_new(SxWindow *win, const char *text);
 /* an AI server's version & what it's built for, under its field (pages/aihelp.c); red when it won't do */
 struct AiTested;
 void aicheck_tint(SxWidget *list, int row, int level);      /* aicheck_line's: 1 the accent, 2 danger, 0 none */

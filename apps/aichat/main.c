@@ -19,6 +19,7 @@
  * - No history on disk: closing the window purges the rooms. */
 #define _GNU_SOURCE
 #include "chat.h"
+#include "droid.h"
 #include "hub.h"
 #include "link.h"
 #include "paint.h"
@@ -67,6 +68,7 @@ typedef struct {
     char target[96];                /* non-empty: direct order from GUI to this name@host */
     int is_order, is_private, term_sent;
     int msg;                        /* index in chat widget */
+    int nr, shade;                  /* nr: counted over lines and pictures, for the phone */
     char *text;
 } Line;
 
@@ -142,6 +144,15 @@ static struct {
     int n_left;
 } C;
 
+static struct {
+    char *text;                     /* the user's line that waits (hold), NULL none */
+    int room, timer;
+    long msg;                       /* its place in the room's view (chat_id) */
+} HELD;
+
+static void held_go(void);
+static int held_back(void);
+
 static int muted(void)
 {
     return !sx_setting_bool("aichat", "notifications", 1);
@@ -195,6 +206,95 @@ static const char *room_label(const Room *r)
     return *r->name ? r->name : "Main";
 }
 
+/* ---- the phone (droid.c): what the window shows, as JSON. A room is its name, "" the first one ---- */
+#define PHONE_LINES 100
+#define PHONE_TEXT (64 * 1024)      /* of one line: slynxdroid ends at a MB, and all of it would come again */
+#define PHONE_PICTURES 20
+static struct { int nr, room; char name[96], at[8], file[420]; } SHOWN[PHONE_PICTURES];     /* the newest pictures */
+static int N_SHOWN, NR;
+
+static void phone_put(const char *what, SxJson *in)
+{
+    SxJson *j = sx_json_new_object();
+    sx_json_set(j, what, in);
+    droid_send(j);
+}
+
+static SxJson *phone_item(int nr, const char *room, const char *name, const char *at)
+{
+    SxJson *o = sx_json_new_object();
+    sx_json_set(o, "n", sx_json_new_int(nr));
+    sx_json_set(o, "room", sx_json_new_string(room));
+    sx_json_set(o, "name", sx_json_new_string(name));
+    sx_json_set(o, "at", sx_json_new_string(at));
+    return o;
+}
+
+static int by_user(const Line *l);
+static void phone_faces(void);
+
+static void phone_line(const Line *l)
+{
+    const Room *r = droid_on() ? room_by_id(l->room) : NULL;
+    if (!r)
+        return;
+    char hex[8];
+    SxJson *o = phone_item(l->nr, r->name, l->name, l->at);
+    sx_tag_colour(C.app, l->shade, hex);
+    sx_json_set(o, "color", sx_json_new_string(hex));
+    size_t k = strnlen(l->text, PHONE_TEXT + 1);
+    char *cut = NULL;
+    if (k > PHONE_TEXT) {
+        for (k = PHONE_TEXT; k && ((unsigned char) l->text[k] & 0xc0) == 0x80;)
+            k--;                            /* not in the middle of a letter */
+        if (asprintf(&cut, "%.*s … (cut, all of it on the PC)", (int) k, l->text) < 0)
+            cut = NULL;
+    }
+    sx_json_set(o, "text", sx_json_new_string(cut ? cut : k <= PHONE_TEXT && !l->text[k] ? l->text : ""));
+    free(cut);
+    sx_json_set(o, "user", sx_json_new_bool(by_user(l)));
+    if (l->is_order) {
+        sx_json_set(o, "target", sx_json_new_string(l->target));
+        sx_json_set(o, "private", sx_json_new_bool(l->is_private));
+    }
+    phone_put("line", o);
+}
+
+static void phone_picture(int i)
+{
+    const Room *r = droid_on() ? room_by_id(SHOWN[i].room) : NULL;
+    if (!r)
+        return;
+    SxJson *o = phone_item(SHOWN[i].nr, r->name, SHOWN[i].name, SHOWN[i].at);
+    sx_json_set(o, "file", sx_json_new_string(SHOWN[i].file));
+    phone_put("picture", o);
+}
+
+static void picture_shown(int room, const char *who, const char *file)
+{
+    time_t now = time(NULL);
+    if (N_SHOWN == PHONE_PICTURES)
+        memmove(SHOWN, SHOWN + 1, sizeof *SHOWN * (size_t) --N_SHOWN);
+    SHOWN[N_SHOWN].nr = ++NR;
+    SHOWN[N_SHOWN].room = room;
+    snprintf(SHOWN[N_SHOWN].name, sizeof SHOWN->name, "%s", who);
+    snprintf(SHOWN[N_SHOWN].file, sizeof SHOWN->file, "%s", file);
+    strftime(SHOWN[N_SHOWN].at, sizeof SHOWN->at, "%H:%M", localtime(&now));
+    phone_picture(N_SHOWN++);
+}
+
+static void phone_rooms(void)
+{
+    SxJson *arr = sx_json_new_array();
+    for (int i = 0; droid_on() && i < C.n_rooms; i++) {
+        SxJson *o = sx_json_new_object();
+        sx_json_set(o, "room", sx_json_new_string(C.room[i].name));
+        sx_json_set(o, "paused", sx_json_new_bool(C.room[i].paused));
+        sx_json_push(arr, o);
+    }
+    phone_put("rooms", arr);
+}
+
 static int room_paused(int id)
 {
     const Room *r = room_by_id(id);
@@ -203,11 +303,93 @@ static int room_paused(int id)
 
 static void pause_put(Room *r, int on)
 {
+    int was = r->paused;
     if (r->paused != on)
         r->paused_at = time(NULL);
     r->paused = on;
     if (!on)
         r->alone = 0;
+    if (was != on && droid_on())
+        phone_rooms();
+}
+
+static SxJson *phone_person(const char *name, const char *pc, int room, int on, int persona)
+{
+    const Room *r = room_by_id(room);
+    SxJson *o = sx_json_new_object();
+    sx_json_set(o, "name", sx_json_new_string(name));
+    sx_json_set(o, "pc", sx_json_new_string(pc));
+    sx_json_set(o, "room", sx_json_new_string(r ? r->name : ""));
+    sx_json_set(o, "on", sx_json_new_bool(on));
+    sx_json_set(o, "persona", sx_json_new_bool(persona));
+    return o;
+}
+
+/* who is there, and whom an @ can call; only when it's another list than the last one */
+static void phone_people(int anyway)
+{
+    static char *last;
+    if (!droid_on())
+        return;
+    SxJson *j = sx_json_new_object(), *p = sx_json_new_array(), *c = sx_json_new_array();
+    for (int i = 0; i < C.ns; i++)
+        if (!C.s[i].hidden)
+            sx_json_push(p, phone_person(C.s[i].name, link_here(), C.s[i].room, sx_check_get(C.s[i].tick) != 0, 0));
+    for (int i = 0; i < C.n_far; i++)
+        sx_json_push(p, phone_person(C.far[i].name, C.far[i].pc, C.far[i].room, C.far[i].on, 0));
+    for (int i = 0; i < C.n_in; i++)
+        sx_json_push(p, phone_person(C.in[i].p.name, link_here(), C.in[i].room, sx_check_get(C.in[i].tick) != 0, 1));
+    for (int i = 0; i < C.n_mine + C.n_far_p; i++) {
+        const ChatPersona *q = i < C.n_mine ? &C.mine[i] : &C.far_p[i - C.n_mine].p;
+        char call[140];
+        SxJson *o = sx_json_new_object();
+        snprintf(call, sizeof call, "%s@%s", q->id, i < C.n_mine ? link_here() : C.far_p[i - C.n_mine].pc);
+        sx_json_set(o, "call", sx_json_new_string(call));
+        sx_json_set(o, "name", sx_json_new_string(q->name));
+        sx_json_push(c, o);
+    }
+    sx_json_set(j, "people", p);
+    sx_json_set(j, "personas", c);
+    char *now = sx_json_write(j, 0);
+    if (!anyway && now && last && !strcmp(now, last)) {
+        free(now);
+        sx_json_free(j);
+        return;
+    }
+    free(last);
+    last = now;
+    droid_send(j);
+}
+
+/* all there is, from the start: slynxdroid was started, or a room was cleared, closed or renamed */
+static void phone_hello(void)
+{
+    if (!droid_on())
+        return;
+    phone_put("reset", sx_json_new_bool(1));
+    for (int i = N_SHOWN - 1; i >= 0; i--)
+        if (!room_by_id(SHOWN[i].room))
+            memmove(&SHOWN[i], &SHOWN[i + 1], sizeof *SHOWN * (size_t) (--N_SHOWN - i));
+    const SxTheme *t = &C.app->theme;
+    const struct { const char *name; const XftColor *c; } K[] = { { "bg", &t->bg }, { "fg", &t->fg }, { "dim", &t->dim },
+        { "surface", &t->surface }, { "border", &t->border }, { "accent", &t->accent }, { "accent_text", &t->accent_text } };
+    SxJson *o = sx_json_new_object();
+    char hex[8];
+    for (size_t i = 0; i < sizeof K / sizeof *K; i++) {
+        sx_color_hex(K[i].c, hex);
+        sx_json_set(o, K[i].name, sx_json_new_string(hex));
+    }
+    sx_json_set(o, "user", sx_json_new_string(C.user));
+    phone_put("theme", o);
+    phone_rooms();
+    phone_people(1);
+    phone_faces();
+    int l = C.n > PHONE_LINES ? C.n - PHONE_LINES : 0, p = 0;
+    while (l < C.n || p < N_SHOWN)          /* both are in order of nr */
+        if (p == N_SHOWN || (l < C.n && C.l[l].nr < SHOWN[p].nr))
+            phone_line(&C.l[l++]);
+        else
+            phone_picture(p++);
 }
 
 static void room_note(int id, const char *text)
@@ -215,6 +397,12 @@ static void room_note(int id, const char *text)
     Room *r = room_by_id(id);
     if (!r)
         return;
+    if (droid_on()) {
+        SxJson *o = sx_json_new_object();
+        sx_json_set(o, "room", sx_json_new_string(r->name));
+        sx_json_set(o, "text", sx_json_new_string(text));
+        phone_put("note", o);
+    }
     chat_add(r->view, CHAT_INFO, text);
     chat_to_end(r->view);
 }
@@ -266,6 +454,7 @@ static void state_show(void)
     sx_button_set_kind(C.pause, r->paused ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
     sx_widget_show(C.show_hid, hidden_count() > 0);
     sx_window_relayout(C.win);
+    phone_people(0);
 }
 
 /* indent continuation lines by 4 spaces so no message can forge a header or order block */
@@ -405,13 +594,17 @@ static void pause_tell(int room, const char *but_id)
     }
 }
 
-/* ---- faces: faces/NAME.png of the settings, a persona's own picture, else the first letter ---- */
+/* ---- faces: faces/NAME.png of the settings, a persona's own picture, else what the linked machine it is on sent,
+ * else the first letter. Sent as plain dots, not as a file: nothing foreign is decoded or saved here ---- */
 #define MOST_FACES 64
+#define SENT 64                         /* dots wide and high */
 static struct Face {
     char who[96], path[PATH_MAX];       /* name@machine; "" a letter */
     ChatFace face;
     struct timespec saved;
-    int size;
+    int size, got;                      /* got: another one was sent since it was drawn */
+    uint32_t *sent;                     /* SENT x SENT from its machine; NULL none */
+    int due;                            /* to be sent to the linked machines */
 } *FACE[MOST_FACES];                    /* each stays where it is: messages point to it */
 static int N_FACES;
 
@@ -453,32 +646,114 @@ static int face_path(const char *name, const char *pc, char *out, size_t n)
     return 0;
 }
 
-/* a picture as a disc d wide, its middle; NULL: can't be read */
-static SxImage *disc(const char *path, int d)
+/* its middle square, d wide, each dot the mean of what falls onto it; round: with a soft rim, nothing outside */
+static uint32_t *square(const uint32_t *px, int w, int h, int d, int round)
 {
-    int w = 0, h = 0;
-    uint32_t *px = sx_pic_pixels(path, 512, &w, &h), *out = NULL;
     int side = w < h ? w : h, x0 = (w - side) / 2, y0 = (h - side) / 2;
-    if (px && side > 0 && d > 0 && (out = malloc((size_t) d * (size_t) d * 4)))
-        for (int y = 0; y < d; y++)
-            for (int x = 0; x < d; x++) {
-                /* the mean of what falls onto this dot */
-                int ax = x0 + x * side / d, bx = x0 + (x + 1) * side / d, ay = y0 + y * side / d, by = y0 + (y + 1) * side / d;
-                long r = 0, g = 0, b = 0, k = 0;
-                bx = bx > ax ? bx : ax + 1, by = by > ay ? by : ay + 1;
-                for (int j = ay; j < by; j++)
-                    for (int i = ax; i < bx; i++, k++) {
-                        uint32_t p = px[(size_t) j * (size_t) w + (size_t) i];
-                        r += p >> 16 & 0xff, g += p >> 8 & 0xff, b += p & 0xff;
-                    }
-                double in = d / 2.0 + 0.5 - hypot(x + 0.5 - d / 2.0, y + 0.5 - d / 2.0);     /* a soft rim */
-                uint32_t a = in <= 0 ? 0 : in >= 1 ? 255 : (uint32_t) (in * 255);
-                out[(size_t) y * (size_t) d + (size_t) x] = a << 24 | (uint32_t) (r / k) << 16 | (uint32_t) (g / k) << 8 | (uint32_t) (b / k);
-            }
+    uint32_t *out = px && side > 0 && d > 0 && d <= 4096 ? malloc((size_t) d * (size_t) d * 4) : NULL;
+    for (int y = 0; out && y < d; y++)
+        for (int x = 0; x < d; x++) {
+            int ax = x0 + x * side / d, bx = x0 + (x + 1) * side / d, ay = y0 + y * side / d, by = y0 + (y + 1) * side / d;
+            long r = 0, g = 0, b = 0, k = 0;
+            bx = bx > ax ? bx : ax + 1, by = by > ay ? by : ay + 1;
+            for (int j = ay; j < by; j++)
+                for (int i = ax; i < bx; i++, k++) {
+                    uint32_t p = px[(size_t) j * (size_t) w + (size_t) i];
+                    r += p >> 16 & 0xff, g += p >> 8 & 0xff, b += p & 0xff;
+                }
+            double in = round ? d / 2.0 + 0.5 - hypot(x + 0.5 - d / 2.0, y + 0.5 - d / 2.0) : 1;
+            uint32_t a = in <= 0 ? 0 : in >= 1 ? 255 : (uint32_t) (in * 255);
+            out[(size_t) y * (size_t) d + (size_t) x] = a << 24 | (uint32_t) (r / k) << 16 | (uint32_t) (g / k) << 8 | (uint32_t) (b / k);
+        }
+    return out;
+}
+
+static SxImage *disc(const uint32_t *px, int w, int h, int d)
+{
+    uint32_t *out = square(px, w, h, d, 1);
     SxImage *im = out ? sx_image_new(C.app, out, d, d) : NULL;
-    free(px);
     free(out);
     return im;
+}
+
+/* as 6 hex digits a dot; "" none (any more) */
+static char *face_hex(const struct Face *f)
+{
+    int w = 0, h = 0;
+    uint32_t *px = *f->path ? sx_pic_pixels(f->path, 512, &w, &h) : NULL, *sq = square(px, w, h, SENT, 0);
+    const uint32_t *dots = sq ? sq : f->sent;
+    char *hex = calloc(1, SENT * SENT * 6 + 1);
+    for (int i = 0; dots && hex && i < SENT * SENT; i++)
+        snprintf(hex + i * 6, 7, "%06x", (unsigned) (dots[i] & 0xffffff));
+    free(sq);
+    free(px);
+    return hex;
+}
+
+/* somebody's here: to the linked machines */
+static void face_send(const struct Face *f)
+{
+    const char *at = strrchr(f->who, '@');
+    if (!at || strcasecmp(at + 1, link_here()) || !link_heard())    /* who comes later gets them all: far_joined */
+        return;
+    char *hex = face_hex(f);
+    if (hex) {
+        SxJson *j = sx_json_new_object();
+        sx_json_set(j, "pc", sx_json_new_string(link_here()));
+        sx_json_set(j, "face_of", sx_json_new_string(f->who));
+        sx_json_set(j, "face", sx_json_new_string(hex));
+        link_send(j);
+    }
+    free(hex);
+}
+
+/* anybody's: to the phone */
+static void phone_face(const struct Face *f)
+{
+    char *hex = droid_on() ? face_hex(f) : NULL;
+    if (hex) {
+        SxJson *o = sx_json_new_object();
+        sx_json_set(o, "who", sx_json_new_string(f->who));
+        sx_json_set(o, "dots", sx_json_new_string(hex));
+        phone_put("face", o);
+    }
+    free(hex);
+}
+
+static void phone_faces(void)
+{
+    for (int i = 0; i < N_FACES; i++)
+        phone_face(FACE[i]);
+}
+
+/* one after another: all at once would be more than a link takes, and it would break */
+#define FACE_MS 250
+static void faces_send(SxApp *a, void *d);
+static int FACES_LATER;
+
+static void face_due(struct Face *f)
+{
+    f->due = 1;
+    if (!FACES_LATER)
+        FACES_LATER = sx_after(C.app, FACE_MS, faces_send, NULL);
+}
+
+static void faces_send(SxApp *a, void *d)
+{
+    (void) a, (void) d;
+    FACES_LATER = 0;
+    for (int i = 0, done = 0; i < N_FACES; i++) {
+        if (!FACE[i]->due)
+            continue;
+        if (done) {
+            face_due(FACE[i]);
+            return;
+        }
+        FACE[i]->due = 0;
+        face_send(FACE[i]);
+        const char *at = strrchr(FACE[i]->who, '@');
+        done = at && !strcasecmp(at + 1, link_here());      /* the others' cost nothing */
+    }
 }
 
 /* its picture read when it's new, another file or another size; 1: it looks different now */
@@ -493,24 +768,31 @@ static int face_look(struct Face *f)
         *at++ = 0;
     if (!face_path(name, at ? at : "", path, sizeof path) || stat(path, &st) != 0)
         *path = 0;
-    if (!strcmp(path, f->path) && f->size == d && st.st_mtim.tv_sec == f->saved.tv_sec && st.st_mtim.tv_nsec == f->saved.tv_nsec)
+    if (!f->got && !strcmp(path, f->path) && f->size == d && st.st_mtim.tv_sec == f->saved.tv_sec && st.st_mtim.tv_nsec == f->saved.tv_nsec)
         return 0;
     SxImage *old = f->face.im;
-    f->face.im = *path ? disc(path, d) : NULL;
+    int w = 0, h = 0, other = strcmp(path, f->path) || st.st_mtim.tv_sec != f->saved.tv_sec || st.st_mtim.tv_nsec != f->saved.tv_nsec;
+    uint32_t *px = *path ? sx_pic_pixels(path, 512, &w, &h) : NULL;
+    f->face.im = px ? disc(px, w, h, d) : f->sent ? disc(f->sent, SENT, SENT, d) : NULL;
+    free(px);
+    f->got = 0;
     if (old)
         sx_image_free(old);
     snprintf(f->path, sizeof f->path, "%s", path);
     f->saved = st.st_mtim;
     f->size = d;
+    if (other)
+        face_due(f);
+    phone_face(f);
     return 1;
 }
 
-static const ChatFace *face_of(const char *who)
+static struct Face *face_find(const char *who)
 {
     for (int i = 0; i < N_FACES; i++)
         if (!strcmp(FACE[i]->who, who))
-            return &FACE[i]->face;
-    struct Face *f = N_FACES < MOST_FACES ? calloc(1, sizeof *f) : NULL;
+            return FACE[i];
+    struct Face *f = N_FACES < MOST_FACES && *who ? calloc(1, sizeof *f) : NULL;
     if (!f)
         return NULL;
     FACE[N_FACES++] = f;
@@ -522,7 +804,13 @@ static const ChatFace *face_of(const char *who)
     if (k == 1)
         *f->face.letter = (char) toupper((unsigned char) *f->face.letter);
     face_look(f);
-    return &f->face;
+    return f;
+}
+
+static const ChatFace *face_of(const char *who)
+{
+    const struct Face *f = face_find(who);
+    return f ? &f->face : NULL;
 }
 
 static void faces_look(void)
@@ -532,6 +820,30 @@ static void faces_look(void)
         any |= face_look(FACE[i]);
     for (int i = 0; any && i < C.n_rooms; i++)
         sx_widget_redraw(C.room[i].view);
+}
+
+/* from a linked machine, only for somebody of its own (who: name@pc) */
+static void face_got(const char *who, const char *pc, const char *hex)
+{
+    const char *at = strrchr(who, '@');
+    size_t n = strlen(hex);
+    if (!at || at == who || strcasecmp(at + 1, pc) || !strcasecmp(pc, link_here()) || strlen(who) >= sizeof FACE[0]->who ||
+        (n && (n != SENT * SENT * 6 || strspn(hex, "0123456789abcdef") != n)))
+        return;
+    struct Face *f = face_find(who);
+    uint32_t *px = f && n ? malloc(SENT * SENT * sizeof *px) : NULL;
+    if (!f || (n && !px))
+        return;
+    for (int i = 0; px && i < SENT * SENT; i++) {
+        char one[7];
+        memcpy(one, hex + i * 6, 6);
+        one[6] = 0;
+        px[i] = 0xff000000u | (uint32_t) strtoul(one, NULL, 16);
+    }
+    free(f->sent);
+    f->sent = px;
+    f->got = 1;
+    faces_look();
 }
 
 static void line_add(Room *r, int pid, const char *sid, const char *name, const char *pc, int shade,
@@ -566,6 +878,9 @@ static void line_add(Room *r, int pid, const char *sid, const char *name, const 
         snprintf(head, sizeof head, "%s → %s%s  %s", l->name, l->target, is_private ? " (private)" : "", l->at);
     else
         snprintf(head, sizeof head, "%s  %s", l->name, l->at);
+    l->shade = shade;
+    l->nr = ++NR;
+    phone_line(l);
     l->msg = chat_add_from(r->view, head, shade, text);
     chat_set_face(r->view, l->msg, face_of(l->name));
     room_news(r);
@@ -1149,6 +1464,12 @@ static void room_close(int i, long long at, Room *into)
     snprintf(name, sizeof name, "%s", C.room[i].name);
     snprintf(new, sizeof new, "%s", into ? into->name : "");
     int to = into ? into->id : C.room[0].id;
+    if (HELD.text && HELD.room == id) {     /* the user's waiting line: along, or back to the user */
+        if (into)
+            HELD.room = to;
+        else
+            held_back();
+    }
     lines_drop(id);
     for (int k = 0; k < C.ns; k++)
         if (C.s[k].room == id) {
@@ -1182,6 +1503,7 @@ static void room_close(int i, long long at, Room *into)
     tabs_fill();
     room_show(C.open);
     roster_send();
+    phone_hello();
 }
 
 /* its messages gone. A new id: what is still on its way to the old one, an answer or a picture, finds no room */
@@ -1205,9 +1527,12 @@ static void room_clear(Room *r)
             memmove(&C.called[k], &C.called[k + 1], sizeof C.called[0] * (size_t) (--C.n_called - k));
     if (ASK_ROOM == old)
         ASK_ROOM = id;
+    if (HELD.room == old)
+        HELD.room = id;
     r->id = id;
     r->alone = 0;
     r->cleared_at = time(NULL);
+    phone_hello();
 }
 
 static void room_rename(Room *r, const char *name, long long at)
@@ -1220,11 +1545,23 @@ static void room_rename(Room *r, const char *name, long long at)
     rooms_save();
     tabs_fill();
     state_show();
+    phone_hello();
 }
 
 static char ASK_WHO[96];                /* … for this session (name@host), "" none */
 static int ASK_LOCAL;
 static void put_there(const char *who, int local, Room *r);
+
+/* the room of that (clean) name, made when there's none; NULL: too many */
+static Room *room_get(const char *name)
+{
+    Room *r = room_by_name(name);
+    if (!r && (r = room_add(name, now_after(name)))) {
+        tabs_fill();
+        rooms_save();
+    }
+    return r;
+}
 
 static void room_named(int button, const char *text, void *d)
 {
@@ -1242,11 +1579,7 @@ static void room_named(int button, const char *text, void *d)
         room_tell("room_rename", old, name, at);
         return;
     }
-    if (!r && (r = room_add(name, now_after(name)))) {
-        tabs_fill();
-        rooms_save();
-    }
-    if (!r)
+    if (!(r = room_get(name)))
         return;
     if (*ASK_WHO)
         put_there(ASK_WHO, ASK_LOCAL, r);
@@ -1364,6 +1697,7 @@ static void tabs_fill(void)
     }
     n_had = C.n_rooms;
     sx_window_relayout(C.win);
+    phone_rooms();
 }
 
 static void menu_free_cb(SxMenu *m, void *d);
@@ -1552,8 +1886,8 @@ static void far_roster_update(const char *peer, const char *from_pc, const SxJso
             memmove(&C.far[i], &C.far[i + 1], sizeof C.far[0] * (size_t) (--C.n_far - i));
             changed = 1;
         } else {
+            changed |= C.far[i].room != rooms[keep] || C.far[i].on != ons[keep];
             C.far[i].on = ons[keep];
-            changed |= C.far[i].room != rooms[keep];
             C.far[i].room = rooms[keep];
             sx_check_set(C.far[i].tick, ons[keep]);
         }
@@ -1845,6 +2179,8 @@ static int ago(long long at)
 static void far_joined(void)
 {
     roster_send();
+    for (int i = 0; i < N_FACES; i++)
+        face_due(FACE[i]);
     for (int i = 0; i < C.n_rooms; i++) {
         const Room *r = &C.room[i];
         if (!r->paused_at && !r->cleared_at)
@@ -1958,6 +2294,7 @@ static void picture_there(int room, const char *who, const char *file, const cha
         return;
     }
     chat_add(r->view, CHAT_PICTURE, file);
+    picture_shown(room, who, file);
     chat_to_end(r->view);
     room_news(r);
     if (rel && *rel) {                  /* made or posted here: the others hear of it, from us only */
@@ -2198,6 +2535,7 @@ static void far_got(const char *peer, const char *json)
     const char *closed = sx_json_str(sx_json_get(j, "room_close"));
     const char *renamed = sx_json_str(sx_json_get(j, "room_rename"));
     const SxJson *state = sx_json_get(j, "pause_state");
+    const char *face_who = sx_json_str(sx_json_get(j, "face_of")), *face = sx_json_str(sx_json_get(j, "face"));
     const SxJson *cleared = sx_json_get(j, "cleared_ago");
     int clear = sx_json_bool(sx_json_get(j, "clear"), 0);
     Room *r = NULL;
@@ -2267,6 +2605,8 @@ static void far_got(const char *peer, const char *json)
             persona_next();
         }
         state_show();
+    } else if (face_who && face && from_pc) {
+        face_got(face_who, from_pc, face);
     } else if (closed && *closed) {
         char gone[ROOM_NAME];
         const char *t = sx_json_str(sx_json_get(j, "at"));
@@ -2324,6 +2664,35 @@ static void far_got(const char *peer, const char *json)
         state_show();
     }
     sx_json_free(j);
+}
+
+/* a job of AIcoveSX is done (aicovesx --job, jobs.c): its answer, as a line of that persona in the first room; its
+ * pictures after it. Nobody asked in here: a @name in it calls no persona */
+static char *job_done(const char *text, int *ok)
+{
+    SxJson *j = sx_json_parse(text, (size_t) -1, NULL), *pics = sx_json_get(j, "pictures");
+    char name[64], who[120];
+    snprintf(name, sizeof name, "%.60s", sx_json_str_or(sx_json_get(j, "name"), ""));
+    const char *job = sx_json_str_or(sx_json_get(j, "job"), ""), *said = sx_json_str_or(sx_json_get(j, "text"), "");
+    char *line = NULL;
+    Room *r = &C.room[0];
+    if (*sx_trim(name) && said[strspn(said, " \t\r\n")] && asprintf(&line, "%s\n\n%s", job, said) >= 0) {
+        sx_trim(line);
+        int room = r->id;
+        *ok = 1;
+        snprintf(who, sizeof who, "%s@%s", name, link_here());
+        line_add(r, 0, NULL, name, link_here(), far_shade(name, link_here()), NULL, 0, 0, line);
+        far_send(r, name, line, NULL, 0, 0);
+        after_line(r, NULL, who, line);
+        for (size_t i = 0; i < sx_json_len(pics) && i < 8; i++) {
+            char full[420] = "", rel[160] = "", err[240] = "";
+            if (paint_attach(sx_json_str(sx_json_at(pics, i)), full, sizeof full, rel, sizeof rel, err, sizeof err) == 0)
+                picture_there(room, name, full, rel, NULL, 0);
+        }
+    }
+    free(line);
+    sx_json_free(j);
+    return strdup(*ok ? "Posted." : "Not a job's result.");
 }
 
 /* ---- hub requests ---- */
@@ -2392,6 +2761,8 @@ static char *asked(const char *what, const char *id, const char *text, int *ok)
         picture_there(s->room, s->name, full, rel, NULL, 0);
         return strdup("Posted.");
     }
+    if (!strcmp(what, "job"))
+        return job_done(text, ok);
     if (strcmp(what, "say"))
         return strdup("unknown request");
     if (!s)
@@ -2643,6 +3014,7 @@ static void order_send(SxWidget *w, void *d)
     Room *r = room_by_id(to ? to->room : far ? far->room : C.room[C.open].id);
     if (!r)
         r = &C.room[0];
+    held_go();
     line_add(r, 0, NULL, C.user, link_here(), 0, C.ord.target, 1, priv, text);
     if (!C.ord.local || !priv)
         far_send(r, C.user, text, C.ord.target, 1, priv);
@@ -2765,6 +3137,174 @@ static void personas_clicked(SxWidget *w, void *d)
 }
 
 /* ---- user input ---- */
+/* the user's line, typed here or on the phone (pc "phone") */
+static void user_says(Room *r, const char *pc, const char *text)
+{
+    int room = r->id;
+    line_add(r, 0, NULL, C.user, pc, 0, NULL, 0, 0, text);
+    far_send(r, C.user, text, NULL, 0, 0);
+    chat_to_end(r->view);
+    pause_put(r, 0);
+    deliver();
+    state_show();
+    if (!personas_hear(room, text, 1, NULL))
+        plain_paint_check(room, C.user, text);
+}
+
+/* ---- the user's line waits a moment before it goes out: Esc takes it back into the input line. Until then only the
+ * view has it, no session, machine, phone or persona ---- */
+#define HELD_MS 2000
+
+/* out of the view; its text, the caller's to free */
+static char *held_take(void)
+{
+    char *text = HELD.text;
+    Room *r = room_by_id(HELD.room);
+    int at = r ? chat_find(r->view, HELD.msg) : -1;
+    if (at >= 0) {
+        chat_remove(r->view, at);
+        for (int i = 0; i < C.n; i++)       /* what came in meanwhile moves up */
+            if (C.l[i].room == r->id && C.l[i].msg > at)
+                C.l[i].msg--;
+    }
+    if (HELD.timer)
+        sx_after_cancel(C.app, HELD.timer);
+    HELD.text = NULL;
+    HELD.timer = 0;
+    return text;
+}
+
+/* now, before what comes next: another line, an order, Pause (a line of the user ends it), Clear, the window closing */
+static void held_go(void)
+{
+    if (!HELD.text)
+        return;
+    int room = HELD.room;
+    char *text = held_take();
+    Room *r = room_by_id(room);
+    if (r)
+        user_says(r, link_here(), text);
+    free(text);
+}
+
+static void held_due(SxApp *a, void *d)
+{
+    (void) a, (void) d;
+    HELD.timer = 0;
+    held_go();
+}
+
+static void hold(Room *r, const char *text)
+{
+    held_go();
+    if (!(HELD.text = strdup(text)))
+        return;
+    char me[140], head[220], at[8];
+    time_t now = time(NULL);
+    strftime(at, sizeof at, "%H:%M", localtime(&now));
+    snprintf(me, sizeof me, "%s@%s", C.user, link_here());
+    snprintf(head, sizeof head, "%s  %s", me, at);
+    int i = chat_add_from(r->view, head, 0, text);
+    chat_set_face(r->view, i, face_of(me));
+    chat_waits(r->view, i, "Esc: edit");
+    chat_to_end(r->view);
+    HELD.room = r->id;
+    HELD.msg = chat_id(r->view, i);
+    HELD.timer = sx_after(C.app, HELD_MS, held_due, NULL);
+}
+
+/* back into the input line, before what was typed since, in the room it was written in */
+static int held_back(void)
+{
+    if (!HELD.text)
+        return 0;
+    int room = HELD.room;
+    char *text = held_take(), *all = NULL;
+    const char *since = sx_textbox_get(C.input);
+    if (asprintf(&all, "%s%s%s", text, *since ? "\n" : "", since) >= 0) {
+        sx_textbox_set(C.input, all);
+        sx_textbox_cursor_end(C.input);
+        free(all);
+    }
+    free(text);
+    for (int i = 0; i < C.n_rooms; i++)
+        if (C.room[i].id == room && i != C.open)
+            room_show(i);
+    sx_window_focus(C.win, C.input);
+    return 1;
+}
+
+static void win_close(SxWindow *w, void *d)
+{
+    (void) d;
+    held_go();
+    sx_window_close(w);
+}
+
+/* a checkbox from the phone, as a click on it here: {"tick":name,"pc":machine,"room":name,
+ * "persona":false,"on":true}. A persona may sit in several rooms, and be called as a session is */
+static void phone_tick(const SxJson *j, const char *name)
+{
+    const char *pc = sx_json_str_or(sx_json_get(j, "pc"), "");
+    const Room *r = room_by_name(sx_json_str_or(sx_json_get(j, "room"), ""));
+    int on = sx_json_bool(sx_json_get(j, "on"), -1), here = !strcasecmp(pc, link_here());
+    int persona = sx_json_bool(sx_json_get(j, "persona"), 0);
+    if (!r || on < 0)
+        return;
+    for (int i = 0; here && !persona && i < C.ns; i++)
+        if (!C.s[i].hidden && C.s[i].room == r->id && !strcmp(C.s[i].name, name)) {
+            sx_check_set(C.s[i].tick, on);
+            ticked(C.s[i].tick, NULL);
+            return;
+        }
+    for (int i = 0; here && persona && i < C.n_in; i++)
+        if (C.in[i].room == r->id && !strcmp(C.in[i].p.name, name)) {
+            sx_check_set(C.in[i].tick, on);
+            state_show();
+            return;
+        }
+    for (int i = 0; !here && !persona && i < C.n_far; i++)
+        if (C.far[i].room == r->id && !strcmp(C.far[i].name, name) && !strcasecmp(C.far[i].pc, pc)) {
+            sx_check_set(C.far[i].tick, on);
+            far_ticked(C.far[i].tick, NULL);
+            state_show();
+            return;
+        }
+}
+
+/* from the phone: a line {"say":text,"room":name}, only into a room that is there; a checkbox; {"new_room":name} */
+static void phone_got(const SxJson *j)
+{
+    const char *tick = sx_json_str(sx_json_get(j, "tick")), *make = sx_json_str(sx_json_get(j, "new_room"));
+    char name[ROOM_NAME];
+    if (tick) {
+        phone_tick(j, tick);
+        return;
+    }
+    if (make) {
+        if (room_name(make, name, sizeof name) && strcasecmp(name, "Main"))
+            room_get(name);
+        return;
+    }
+    const char *say = sx_json_str(sx_json_get(j, "say")), *in = sx_json_str_or(sx_json_get(j, "room"), "");
+    Room *r = say && strlen(say) <= 8000 ? room_by_name(in) : NULL;
+    char *text = r ? strdup(say) : NULL;
+    if (!text)
+        return;
+    char *to = text;
+    for (const char *c = text; *c; c++)
+        if ((unsigned char) *c >= ' ' || *c == '\n' || *c == '\t')
+            *to++ = *c;
+    *to = 0;
+    sx_trim(text);
+    if (*text) {
+        user_says(r, "phone", text);
+        if (r != &C.room[C.open])
+            room_news(r);
+    }
+    free(text);
+}
+
 static void send_line(SxWidget *w, void *d)
 {
     (void) w, (void) d;
@@ -2773,19 +3313,8 @@ static void send_line(SxWidget *w, void *d)
         return;
     sx_trim(text);
     if (*text) {
-        Room *r = &C.room[C.open];
-        int room = r->id;
-        line_add(r, 0, NULL, C.user, link_here(), 0, NULL, 0, 0, text);
-        far_send(r, C.user, text, NULL, 0, 0);
-        char *said = strdup(text);
-        chat_to_end(r->view);
         sx_textbox_set(C.input, "");
-        pause_put(r, 0);
-        deliver();
-        state_show();
-        if (said && !personas_hear(room, said, 1, NULL))
-            plain_paint_check(room, C.user, said);
-        free(said);
+        hold(&C.room[C.open], text);
     }
     free(text);
     sx_window_focus(C.win, C.input);
@@ -2798,6 +3327,8 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
         send_line(NULL, NULL);
         return 1;
     }
+    if (ks == XK_Escape && held_back())
+        return 1;
     size_t from, to;
     return (state & ControlMask) && (ks == XK_c || ks == XK_C) && !sx_textbox_selection(C.input, &from, &to) &&
            chat_copy_marked(C.room[C.open].view);
@@ -2833,6 +3364,7 @@ static void grip_double(SxWidget *w, void *d)
 static void pause_clicked(SxWidget *w, void *d)
 {
     (void) w, (void) d;
+    held_go();
     Room *r = &C.room[C.open];
     pause_put(r, !r->paused);
     if (r->paused)
@@ -2854,6 +3386,7 @@ static void mute_clicked(SxWidget *w, void *d)
 static void clear_clicked(SxWidget *w, void *d)
 {
     (void) w, (void) d;
+    held_go();
     Room *r = &C.room[C.open];
     room_clear(r);
     state_show();
@@ -2874,6 +3407,7 @@ static void on_settings(SxApp *app, const char *prog, void *d)
     if (!strcmp(prog, "aichat") || !strcmp(prog, "ai")) {
         read_user();
         link_reload();
+        droid_reload();
         deliver();                      /* "Wake only when called" may be off now */
         state_show();
     }
@@ -2999,6 +3533,8 @@ int main(int argc, char **argv)
             return client("leave", id, NULL);
         if (!strcmp(argv[ai], "--say") && ai + 2 == argc)
             return client("say", id, argv[ai + 1]);
+        if (!strcmp(argv[ai], "--job") && ai + 2 == argc && !strcmp(argv[ai + 1], "-"))     /* AIcoveSX's (jobs.c) */
+            return client("job", id, "-");
         if (!strcmp(argv[ai], "--picture") && ai + 2 == argc) {
             char *rp = realpath(argv[ai + 1], NULL);
             if (!rp) {
@@ -3040,6 +3576,7 @@ int main(int argc, char **argv)
     if (!C.win)
         return 1;
     sx_window_main(C.win);
+    C.win->on_close = win_close;
     C.state = sx_label_new(C.win, "", SX_LABEL_DIM);
     C.show_hid = sx_button_new(C.win, "Show hidden", SX_BUTTON_NORMAL);
     sx_widget_on_change(C.show_hid, show_hidden_clicked, NULL);
@@ -3077,7 +3614,9 @@ int main(int argc, char **argv)
     link_start(C.app, state_show, far_got, far_joined);
     paint_start(C.app, picture_there);
     paint_after(personas_talk);
+    droid_start(C.app, C.self, phone_hello, phone_got);
     sx_main(C.app);
+    droid_stop();
     link_stop();
     paint_stop();
     sx_close(C.app);

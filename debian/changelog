@@ -1,3 +1,13 @@
+slynx (0.5.9) unstable; urgency=medium
+
+  * AIchatSX on the phone (slynxdroid), through WireGuard only, off by default.
+  * slynxedit: code folding, wildcards & regular expressions, columns, own keys.
+  * slynx-wm: settings for devices plugged in later; screen edge to the next workspace.
+  * F11: full screen in every slynx program.
+  * More in docs/changes.md.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Sun, 27 Dec 2026 13:20:41 +0200
+
 slynx (0.5.8) unstable; urgency=medium
 
   * slynxsys: User page: picture, name, shell, password, groups, expiry.

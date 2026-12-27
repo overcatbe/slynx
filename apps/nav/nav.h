@@ -51,6 +51,8 @@ typedef struct {
     int unsorted;           /* a file from before [layout]: shown / pinned / categories say what is in it */
     char **icon_cat, **icon_name;   /* a category's own icon: [category-icons] Games=applications-games */
     int n_icon;
+    char **name_id, **name_own;     /* your own name for a program: [program-names] firefox.desktop=Web */
+    int n_name;
 } Conf;
 
 void conf_load(Conf *c);
@@ -62,6 +64,8 @@ const char *conf_category(const Conf *c, const SxProgram *a);    /* yours, or th
 int conf_save(const Conf *c);                               /* to ~/.config/slynx/nav.conf */
 const char *conf_cat_icon(const Conf *c, const char *cat);  /* a category's own icon, NULL none */
 void conf_set_cat_icon(Conf *c, const char *cat, const char *icon);    /* NULL or "": none (the usual) */
+const char *conf_program_name(const Conf *c, const char *id);   /* your own name for a program, NULL none */
+void conf_set_program_name(Conf *c, const char *id, const char *name);  /* NULL or "": none (the program's own) */
 const char *conf_file(void);   /* the file that was read */
 
 #endif

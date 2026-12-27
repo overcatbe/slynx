@@ -377,7 +377,8 @@ static void add_cat(SxMenu *m, const char *name, SxMenu *sub)
 
 static void add_app(SxMenu *m, SxProgram *a)
 {
-    sx_menu_add(m, a->name, on_app, a);
+    const char *own = conf_program_name(&CONF, a->id);     /* yours, from slynxsys (Your menu → Rename…) */
+    sx_menu_add(m, own ? own : a->name, on_app, a);
     const char *icon = sx_program_icon(a);
     if (icon && sx_setting_bool("nav", "icons", 0))   /* read anew when the file changed: a switch counts at once */
         sx_menu_icon(m, icon);
