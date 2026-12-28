@@ -23,7 +23,9 @@
  *                     that holds keyboard and mouse, so the first key or movement only ends it (and
  *                     goes nowhere else). The screen going off ends it; the lock coming starts
  *                     slynxlock --saver, which shows it on behind the lock until a key or the mouse;
- *                     locked already (Super+L): the lock is told (_SLYNX_LOCK_SAVER) and shows it
+ *                     locked already (Super+L): the lock is told (_SLYNX_LOCK_SAVER) and shows it.
+ *                     slynxlock alone means locked by hand and may start with the screensaver at once
+ *                     (saver-lock): what we lock ourselves says --saver or --no-saver
  *
  * Sleep, restart and shut down go through elogind (org.freedesktop.login1): no root needed for
  * the session in front of the screen. */
@@ -319,11 +321,11 @@ static void lock_watch(SxApp *app, void *data)
         LOCK_OWED = 0;
     else if (pid > 0 && !locker_running()) {
         fprintf(stderr, "slynx-power: slynxlock (pid %ld) ended without the password: locked again\n", pid);
-        sx_spawn_sh("slynxlock", NULL);
+        sx_spawn_sh("slynxlock --no-saver", NULL);
     } else if (LOCK_OWED && !sx_in_path("slynxlock")) {
         LOCK_OWED = 0;                      /* nothing to lock with */
     } else if (LOCK_OWED && !locker_running()) {
-        sx_spawn_sh("slynxlock 2>/dev/null", NULL);     /* a program held the keyboard then: till it's locked, after a sleep too */
+        sx_spawn_sh("slynxlock --no-saver 2>/dev/null", NULL);     /* a program held the keyboard then: till it's locked, after a sleep too */
     }
     sx_after(app, LOCK_OWED ? 250 : 1000, lock_watch, NULL);    /* (soon: opened again at once by a finger, it stays open) */
 }
@@ -341,7 +343,7 @@ static void lock_and_wait(int ms)
             return;
         }
         if (!locker_running() && t - started >= 400 && tries < 3) {
-            sx_spawn_sh("slynxlock", NULL);
+            sx_spawn_sh("slynxlock --no-saver", NULL);
             started = t;
             tries++;
         }
@@ -573,7 +575,7 @@ static void idle_tick(int where)
         int with_saver = SAVER_WIN || (saver && !OFF);
         saver_stop();
         char cmd[80];                   /* again every tick till it's up; its words only the first time */
-        snprintf(cmd, sizeof cmd, "slynxlock%s%s", with_saver ? " --saver" : "", lock_tries++ ? " 2>/dev/null" : "");
+        snprintf(cmd, sizeof cmd, "slynxlock%s%s", with_saver ? " --saver" : " --no-saver", lock_tries++ ? " 2>/dev/null" : "");
         sx_spawn_sh(cmd, NULL);
     }
     if (sleep && idle_s >= sleep && !SLEPT_BY_IDLE) {

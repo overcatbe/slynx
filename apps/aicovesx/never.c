@@ -8,6 +8,7 @@
  * for all words) and kept until the model or the list changes. */
 #define _GNU_SOURCE
 #include "never.h"
+#include "dash.h"
 #include "stream.h"
 #include "../slynxsys/sys.h"
 #include <ctype.h>
@@ -194,7 +195,7 @@ void never_to(SxJson *req, const char *model)
 /* ---- the window ---- */
 static struct {
     SysDialog *d;
-    SxWidget *box, *note;
+    SxWidget *box, *note, *dash;
     char model[300];
 } W;
 
@@ -237,6 +238,8 @@ static void save(SxWidget *w, void *data)
         sys_dialog_status(W.d, _("Couldn't save it."));
         return;
     }
+    sx_setting_put("ai", "long-dashes", sx_check_get(W.dash) ? "off" : "on");
+    sx_settings_save(form_window(sys_dialog_form(W.d))->app, "ai");
     say_what_cannot();
     sys_dialog_status(W.d, _("Saved. It counts from the next message on."));
     sys_dialog_asks(W.d, NULL);
@@ -263,6 +266,8 @@ void never_window(const char *model)
     form_grow(f, W.box, 165);
     W.note = sx_para_new(win, "", SX_LABEL_DIM);
     form_wide(f, W.note);
+    W.dash = sx_check_new(win, _("Long dashes: a short one instead"), !dashes_wanted());
+    form_wide(f, W.dash);
     say_what_cannot();
     sys_dialog_button(W.d, N_("Save"), SX_BUTTON_ACCENT, save);
     sys_dialog_ready(W.d);

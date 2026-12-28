@@ -70,7 +70,6 @@ Your own creates a theme from the colour wheel; red and green stay those of the 
 
 set: Opacity | 10 to 100 % | 100 %
 set: Terminal theme | included, saved, Your own | Theme colours
-set: Also in slynxedit, AIcoveSX | code there in the terminal's colours, in millerSX's Compare too | off
 set: Shape | Full cell, Thin line, Underline | Full cell
 set: Blinks | the cursor; programs can override both | off
 set: Show running program | in the title | on

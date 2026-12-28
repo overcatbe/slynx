@@ -398,7 +398,8 @@ static int item_line(int id, const char *item, char *out, size_t n)
         return ot_server_to_line(item, out, n);
     if (id == S_ROUTES)
         return ot_net_to_line(item, out, n);
-    snprintf(out, n, "%s", item);
+    if (!sx_fitsn(out, n, "%s", item))
+        return 0;
     return item[strspn(item, "0123456789abcdefABCDEF.:")] == 0 && strpbrk(item, ".:") != NULL;
 }
 

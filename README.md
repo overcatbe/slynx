@@ -21,6 +21,15 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.6.0:**
+> - **slynxedit, AI mode**: Claude, agy or Codex propose changes in a second column, each one is taken, edited or dismissed. With a chat: one session writes, another one checks
+> - **AIcoveSX, Writing**: changes by whole sentences, a click switches between new & old
+> - **slynxedit, Columns**: a rectangle is copied, cut & pasted as a block (thanks, SCerovec)
+> - **slynxart**: time elapsed, metadata on request; folder paths are taken out of saved pictures
+> - **slynxcal**: a month to pick the day from
+> - **slynxlock**: covers the whole screen, the screensaver at once with Super+L (thanks, SCerovec)
+> - **millerSX, Gallery**: Ctrl+wheel sets the size of the pictures
+>
 > **New in 0.5.9:**
 > - **AIchatSX on the phone**: the chat as a web page, for paired phones, through WireGuard only. Off by default
 > - **slynxedit**: code folding, indentation by the brackets, search with wildcards & regular expressions, columns with sorting, own keys for every command (thanks, random_guy & SCerovec)

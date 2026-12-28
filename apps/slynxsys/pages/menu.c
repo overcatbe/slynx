@@ -767,7 +767,7 @@ static void build(SysForm *f)
     sx_widget_on_change(M.fold, on_tick, NULL);
     sx_fold_on_open(M.fold, on_open, NULL);
     sx_fold_on_drag(M.fold, on_drag, NULL);
-    form_fill(f, M.fold, 300, 0);      /* every header, and as much of the open one as the window has */
+    form_fill(f, M.fold, 180, 0);      /* what the window has; the rest scrolls */
     form_column(f, 1);                  /* every program left, your menu right */
     form_heading(f, N_("Your menu"));
     SxWidget *icons = sx_toggle_new(win, _("Icons in the menu"), sx_setting_bool("nav", "icons", 0));

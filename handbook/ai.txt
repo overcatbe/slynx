@@ -74,13 +74,15 @@ In a file name 12b is the size of the model in billions of parameters, it means 
 
 Open AIcoveSX, select Buddy, select the model, Start, write. Everything else is described under [AIcoveSX > doc:aicovesx].
 
+Code with Claude, agy or Codex: AI mode in [slynxedit > doc:slynxedit].
+
 == Pictures
 
 cmd: git clone --recursive https://github.com/leejet/stable-diffusion.cpp && cd stable-diffusion.cpp | download
 cmd: cmake -B build -DSD_VULKAN=ON | or another flag, see The graphics card
 cmd: cmake --build build --config Release -j 8 | build
 
-Without either flag it builds fine, then paints on the processor: minutes per picture. slynxsys finds it in ~/src/stable-diffusion.cpp, ~/stable-diffusion.cpp, /opt/stable-diffusion.cpp or the PATH.
+Without a flag the build succeeds, the pictures are computed on the processor: minutes per picture. slynxsys finds stable-diffusion.cpp in ~/src/stable-diffusion.cpp, ~/stable-diffusion.cpp, /opt/stable-diffusion.cpp or the PATH.
 
 A picture model consists of three files: model, VAE, text encoder. They belong in ~/models/images; the [model pages > https://github.com/leejet/stable-diffusion.cpp/tree/master/docs/models] of stable-diffusion.cpp list them. Z-Image Turbo is fast & runs on small cards.
 

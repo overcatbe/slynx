@@ -1,3 +1,13 @@
+slynx (0.6.0) unstable; urgency=medium
+
+  * slynxedit: AI mode, Claude, agy & Codex propose changes, with a chat.
+  * AIcoveSX: Writing shows changes by whole sentences.
+  * slynxart: time elapsed, metadata; paths are taken out of saved pictures.
+  * slynxlock covers the whole screen.
+  * More in docs/changes.md.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Mon, 28 Dec 2026 11:19:16 +0200
+
 slynx (0.5.9) unstable; urgency=medium
 
   * AIchatSX on the phone (slynxdroid), through WireGuard only, off by default.

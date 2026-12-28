@@ -117,7 +117,7 @@ static void keep_in_view(SxWidget *w)
     int x = 0, edge = sx_pt(w->win->app, 15);
     for (int i = 0; i < t->selected && i < t->n; i++)
         x += tab_w(w, i);
-    int tw = t->selected < t->n ? tab_w(w, t->selected) : 0, max = total_w(w) - w->w;
+    int tw = t->selected >= 0 && t->selected < t->n ? tab_w(w, t->selected) : 0, max = total_w(w) - w->w;
     if (x - t->off < edge)
         t->off = x - edge;
     if (x + tw - t->off > w->w - edge)

@@ -43,7 +43,7 @@ static Atom CLIPBOARD, MANAGER, TARGETS, MULTIPLE, TIMESTAMP, INCR, UTF8, TEXT, 
 
 /* the forms we keep, in this order of liking */
 static const char *const WANT[] = { "UTF8_STRING", "text/plain;charset=utf-8", "image/png", "text/uri-list",
-                                    "x-special/gnome-copied-files" };
+                                    "x-special/gnome-copied-files", "application/x-slynx-block" };
 #define N_WANT (sizeof WANT / sizeof WANT[0])
 
 typedef struct {

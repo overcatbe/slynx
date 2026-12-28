@@ -29,6 +29,8 @@ No telemetry. Outgoing connections are made only by these functions:
 - More languages…: one file from GitHub
 - Updates: the updater of the system
 - AIchatSX: SSH to the machines under AI → Machines, while the window is open
+- slynxedit, AI mode: no connection of its own. Invited sessions can read all files in the open folder, personas only the chat
+- Claude, agy & Codex, not part of slynx: invited in [slynxedit > doc:slynxedit] or ticked in [AIchatSX > doc:aichatsx], these programs send everything they read to their provider
 - [slynx-net > doc:slynx-net], while enabled: DHCP, saved Wi-Fi networks
 - Music on slynxbar: MPD on this machine or at the given address, its password isn't encrypted
 

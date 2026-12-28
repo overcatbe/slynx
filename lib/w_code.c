@@ -1139,8 +1139,8 @@ static int state_at(Code *c, int l)
 }
 
 /* ---- painting ---- */
-/* the colours code is drawn in: the desktop theme's, or, with "code in these colours too" on the
- * Terminal page (~/.config/slynx/terminal: code = on), the terminal theme's: its background and text,
+/* the colours code is drawn in: the desktop theme's, or, with "Colours from: slynxterm" on slynxedit's
+ * page (~/.config/slynx/terminal: code = on), the terminal theme's: its background and text,
  * keywords blue, types cyan, strings green, comments its quiet bright black, numbers yellow, the
  * preprocessor and tags magenta. 1: the terminal's (kc filled, by kind) */
 static int code_palette(SxApp *a, SxTheme *t, XftColor kc[8], int diff, int *has_sel)
@@ -1575,6 +1575,18 @@ static void paint(SxWidget *w, SxCanvas *cv)
             sx_fill(cv, &a->theme.accent, w->x + g - c->cw / 2 - bw2, fy, bw2 + more, y + c->lh * nr - fy);
             sx_canvas_clip(cv, w->x + g, w->y, w->w - g, w->h);
         }
+        for (int i = 0; i < c->n_marks; i++) {      /* lines are gone here (SX_MARK_GAP): a wedge between the two rows */
+            SxCodeMark *m = &c->marks[i];
+            int end = l == c->n - 1 && c->len[l] && m->from == line_off + (size_t) c->len[l];
+            if (m->kind != SX_MARK_GAP || (m->from != line_off && !end))
+                continue;
+            int h = c->lh / 4, gy = end ? y + c->lh * nr : y, now = i == c->cur_mark, sw = sx_pt(a, 1.5) > 0 ? sx_pt(a, 1.5) : 1;
+            for (int k = -h; k <= h; k++)
+                if (gy + k >= w->y)
+                    sx_fill(cv, &a->theme.accent, w->x + g, gy + k, h + 1 - abs(k), 1);
+            if (now && gy >= w->y)
+                sx_fill(cv, &a->theme.accent, w->x + g, gy - sw / 2, w->w - g, sw);
+        }
         int col = 0;
         for (int b = 0; b < c->len[l];) {
             int e = b, kind = kinds[b];
@@ -1601,21 +1613,18 @@ static void paint(SxWidget *w, SxCanvas *cv)
             if (px + cols * c->cw >= w->x + g && px < w->x + w->w) {
                 XftColor col_k;
                 int mk = kind >= MK_BASE ? (kind - MK_BASE) & 7 : 0, now = kind >= MK_BASE && (kind - MK_BASE) & 8;
-                if (mk == SX_MARK_NEW) {        /* new: on a faint accent ground (stronger: the one you're on) */
-                    XftColor ground;
-                    sx_color_mix(a, &t->sidebar, &t->accent, now ? 34 : 16, &ground);
-                    sx_fill(cv, &ground, px, RY(col), cols * c->cw, c->lh);
-                }
-                if (mk == SX_MARK_OLD)
+                if (mk == SX_MARK_OLD)          /* old: in the quiet colour */
                     col_k = t->dim;
+                else if (mk == SX_MARK_NEW)     /* new: in the accent */
+                    col_k = t->accent;
                 else if (mk)
                     col_k = t->fg;
                 else
                     colour_of(a, t, term ? kc : NULL, kind, &col_k);
                 sx_text_draw(cv, c->font, &col_k, px, RY(col) + base0, c->line[l] + b, e - b);
-                if (mk == SX_MARK_OLD) {        /* old: a thin line through it */
+                if (mk == SX_MARK_NEW && now) { /* the one you're on: a line under it */
                     int sw = sx_pt(a, 0.75) > 0 ? sx_pt(a, 0.75) : 1;
-                    sx_fill(cv, now ? &t->accent : &t->dim, px, RY(col) + c->lh / 2, cols * c->cw, sw);
+                    sx_fill(cv, &t->accent, px, RY(col) + c->lh - sw - 1, cols * c->cw, sw);
                 }
                 if (mk == SX_MARK_NOTE) {       /* a note: a dotted line under it */
                     int sw = sx_pt(a, 1.5) > 0 ? sx_pt(a, 1.5) : 1;
@@ -2134,13 +2143,25 @@ static void indent_lines(Code *c, int out)
 
 static void copy_sel(Code *c)
 {
-    if (!has_sel(c))
+    if (!has_sel(c)) {
+        if (c->block_on)                /* a rectangle is shown: that is meant */
+            sx_code_block_copy(&c->base, &c->block);
         return;
+    }
     int l1, c1, l2, c2;
     sel_range(c, &l1, &c1, &l2, &c2);
     char *s = range_text(c, l1, c1, l2, c2);
     sx_clip_set(c->base.win->app, s, 0);
     free(s);
+}
+
+static void cut_sel(Code *c)
+{
+    copy_sel(c);
+    if (has_sel(c))
+        delete_sel(c);
+    else if (c->block_on)
+        sx_code_block_delete(&c->base, &c->block);
 }
 
 /* the selection, for a middle click elsewhere (PRIMARY) */
@@ -2184,6 +2205,14 @@ static void pasted(const char *text, void *data)
     *o = 0;
     insert_here(c, t, 0);
     free(t);
+}
+
+static void pasted_any(const char *text, const char *block, void *data)
+{
+    if (block)
+        sx_code_block_put(data, block, -1, 0);
+    else
+        pasted(text, data);
 }
 
 static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
@@ -2445,14 +2474,12 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
             return 1;
         case XK_x:
         case XK_X:
-            copy_sel(c);
-            if (has_sel(c))
-                delete_sel(c);
+            cut_sel(c);
             follow(c);
             return 1;
         case XK_v:
         case XK_V:
-            sx_clip_get(w->win->app, pasted, c);
+            sx_clip_get_block(w->win->app, pasted_any, c);
             return 1;
         case XK_z:
         case XK_Z:
@@ -2552,9 +2579,7 @@ static void edit_item(SxMenu *m, int item, void *data)
     case EM_CUT:
         if (sel_opened(c))
             return;
-        copy_sel(c);
-        if (has_sel(c))
-            delete_sel(c);
+        cut_sel(c);
         break;
     case EM_COPY:
         copy_sel(c);
@@ -2562,7 +2587,7 @@ static void edit_item(SxMenu *m, int item, void *data)
     case EM_PASTE:
         if (sel_opened(c))
             return;
-        sx_clip_get(c->base.win->app, pasted, c);
+        sx_clip_get_block(c->base.win->app, pasted_any, c);
         return;
     case EM_ALL:
         c->al = 0, c->ac = 0;
@@ -2606,10 +2631,10 @@ static void edit_menu(Code *c, int x, int y)
         sx_menu_disable(m, sx_menu_count(m) - 1);
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Cut\tCtrl+X"), edit_item, (void *) (long) EM_CUT);
-    if (!has_sel(c))
+    if (!has_sel(c) && !c->block_on)
         sx_menu_disable(m, sx_menu_count(m) - 1);
     sx_menu_add(m, _("Copy\tCtrl+C"), edit_item, (void *) (long) EM_COPY);
-    if (!has_sel(c))
+    if (!has_sel(c) && !c->block_on)
         sx_menu_disable(m, sx_menu_count(m) - 1);
     sx_menu_add(m, _("Paste\tCtrl+V"), edit_item, (void *) (long) EM_PASTE);
     sx_menu_add_separator(m);
@@ -3391,6 +3416,174 @@ int sx_code_block_delete(SxWidget *w, const SxCodeBlock *b)
 int sx_code_block_insert(SxWidget *w, const SxCodeBlock *b, const char *text)
 {
     return block_edit((Code *) w, b, text);
+}
+
+/* ---- a rectangle on the clipboard: "WIDTH\n", then a row for each line. Tabs are spaces in it, as wide as they were:
+ * at another place they would be wider or smaller, and its columns crooked ---- */
+#define BLOCK_WIDEST 100000
+
+static void buf_spaces(Text *t, int n)
+{
+    static const char SP[] = "                                                                ";
+    for (; n > 0; n -= (int) sizeof SP - 1)
+        buf_add(t, SP, n < (int) sizeof SP - 1 ? (size_t) n : sizeof SP - 1);
+}
+
+/* line l's row; how many columns it has */
+static int block_row(Code *c, const SxCodeBlock *b, int l, Text *t)
+{
+    int from, to, nb;
+    if (!block_in(c, b, l, &from, &to) || to == from)
+        return 0;
+    int x = column(c, l, from);
+    buf_spaces(t, x - b->c1);           /* a tab from before reaches into it */
+    for (int i = from; i < to; i += nb) {
+        int was = x;
+        if (c->line[l][i] == '\t') {
+            nb = 1;
+            x = (x / c->tab + 1) * c->tab;
+            if (b->c2 >= 0 && x > b->c2)
+                x = b->c2;
+            buf_spaces(t, x - was);
+        } else {
+            x += ch_cols(c->line[l] + i, c->len[l] - i, &nb);
+            buf_add(t, c->line[l] + i, (size_t) nb);
+        }
+    }
+    return x - b->c1;
+}
+
+int sx_code_block_copy(SxWidget *w, const SxCodeBlock *b)
+{
+    Code *c = (Code *) w;
+    int n = 0, wide = b->c2 >= 0 ? b->c2 - b->c1 : 0;
+    char *text = sx_code_block_text(w, b, &n), head[24];
+    Text rows = { 0 }, all = { 0 };
+    buf_add(&rows, "", 0);
+    for (int l = b->l1; n && l <= block_last(c, b); l++) {
+        if (l > b->l1)
+            buf_add(&rows, "\n", 1);
+        int k = block_row(c, b, l, &rows);
+        wide = k > wide ? k : wide;
+    }
+    snprintf(head, sizeof head, "%d\n", wide < BLOCK_WIDEST ? wide : BLOCK_WIDEST);
+    buf_add(&all, head, strlen(head));
+    if (rows.s)
+        buf_add(&all, rows.s, rows.n);
+    if (n && text && all.s)
+        sx_clip_set_block(w->win->app, all.s, text);
+    free(text);
+    free(rows.s);
+    free(all.s);
+    return n;
+}
+
+static int text_cols(const char *s, int len)
+{
+    int x = 0, nb;
+    for (int i = 0; i < len; i += nb)
+        x += ch_cols(s + i, len - i, &nb);
+    return x;
+}
+
+/* the place in line l where column col begins; *fill: spaces missing before it (the line is too short, or a wide sign
+ * stands across it: before that one). A tab across it becomes spaces first */
+static int block_place(Code *c, int l, int col, int *fill)
+{
+    int x = 0, i = 0, nb;
+    *fill = 0;
+    while (i < c->len[l]) {
+        int with = i > 0 && joins(c->line[l] + i, c->len[l] - i), tab = c->line[l][i] == '\t';
+        if (x >= col && !with)
+            return i;
+        int to = tab ? (x / c->tab + 1) * c->tab : x + ch_cols(c->line[l] + i, c->len[l] - i, &nb);
+        if (tab)
+            nb = 1;
+        if (to > col && !with) {
+            if (!tab) {
+                *fill = col - x;
+                return i;
+            }
+            Text sp = { 0 };
+            buf_spaces(&sp, to - x);
+            grp_del(c, l, i, l, i + 1);
+            grp_ins(c, l, i, sp.s);
+            free(sp.s);
+            return i + col - x;
+        }
+        x = to;
+        i += nb;
+    }
+    *fill = col > x ? col - x : 0;
+    return i;
+}
+
+int sx_code_block_put(SxWidget *w, const char *block, int line, int col)
+{
+    Code *c = (Code *) w;
+    char *rows;
+    long wide = strtol(block, &rows, 10);
+    if (c->readonly || rows == block || *rows++ != '\n' || wide < 0 || wide > BLOCK_WIDEST || col > BLOCK_WIDEST || line >= c->n)
+        return 0;
+    int n_rows = 0, last = -1, n = 0;   /* last: the last row with something in it */
+    for (const char *p = rows;; p++) {
+        size_t k = strcspn(p, "\n");
+        if (k)
+            last = n_rows;
+        n_rows++;
+        p += k;
+        if (!*p)
+            break;
+    }
+    int l1, c1, l2, c2, at_l, at_c;
+    if (line < 0) {
+        sel_range(c, &l1, &c1, &l2, &c2);
+        at_l = l1;
+        at_c = column(c, l1, c1);
+    } else {
+        l1 = l2 = at_l = line, c1 = c2 = 0, at_c = col;
+    }
+    if (last < 0 || (long long) n_rows * (at_c + wide) > 256 * 1024 * 1024)
+        return 0;
+    int end = l2 + n_rows - 1;
+    unfold_for(c, l1, end < c->n ? end : c->n - 1);     /* nothing changes unseen */
+    grp_begin(c);
+    grp_del(c, l1, c1, l2, c2);         /* a selection gives way, as for any paste */
+    int ended = c->n > 1 && !c->len[c->n - 1];          /* the text ends with a line end: it still will */
+    const char *p = rows;
+    c->cl = at_l, c->cc = 0;
+    for (int i = 0; i < n_rows; i++) {
+        int l = at_l + i, k = (int) strcspn(p, "\n"), fill;
+        if (l >= c->n) {
+            if (i > last)
+                break;
+            grp_ins(c, c->n - 1, c->len[c->n - 1], "\n");
+        }
+        int at = block_place(c, l, at_c, &fill), behind = at < c->len[l], cols = text_cols(p, k);
+        Text t = { 0 };
+        buf_add(&t, "", 0);
+        if (k || behind) {              /* (no spaces at a line's end for nothing) */
+            buf_spaces(&t, fill);
+            buf_add(&t, p, (size_t) k);
+            if (behind)
+                buf_spaces(&t, (int) wide - cols);
+        }
+        if (t.n) {
+            grp_ins(c, l, at, t.s);
+            n++;
+        }
+        if (!i)
+            c->cc = at + (int) t.n;     /* the cursor behind the first row: once more, and it stands beside it */
+        free(t.s);
+        p += k + (p[k] == '\n');
+    }
+    if (ended && c->len[c->n - 1])
+        grp_ins(c, c->n - 1, c->len[c->n - 1], "\n");
+    c->al = c->cl, c->ac = c->cc;
+    c->want = column(c, c->cl, c->cc);
+    changed(c);
+    follow(c);
+    return n;
 }
 
 /* a number as people write it: 12  -3.5  1.234,50  1,234.50; dec: the decimal sign, 0 when it isn't known. 1: it is

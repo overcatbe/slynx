@@ -45,6 +45,7 @@ typedef struct {
     char *head;                     /* a participant's: who and when, NULL none (chat_add_from) */
     const ChatFace *face;           /* in front of it, NULL none */
     int shade;                      /* …and which shade: sx_tag_colour's */
+    int work;                       /* …with the icons to write and check under it (chat_work) */
     const char *waits;              /* …not sent yet: dim, with this hint (chat_waits), NULL sent */
     SxImage *im;                    /* a picture: as shown (loaded the first time it's drawn) */
     int marks;                      /* 👍 👎 ★ done on it (1 << CHAT_A_UP …) */
@@ -94,6 +95,8 @@ typedef struct {
     void (*on_context)(SxWidget *w, int i, SxMenu *menu, void *data);  /* extra right-click items */
     void *context_data;
     void (*on_action)(SxWidget *w, int i, int action, void *data);
+    int can_check, busy_act;        /* chat_work_state */
+    long busy;
     int copy_only;                  /* chat_copy_only: under each message only Copy */
     void *action_data;
     void (*on_picture)(SxWidget *w, const char *picture, void *data);
@@ -460,8 +463,10 @@ static int acts_of(const Chat *c, const Msg *m, int *out)
 {
     static const int YOU[] = { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_DELETE },
                      MODEL[] = { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_AGAIN, CHAT_A_UP, CHAT_A_DOWN, CHAT_A_STAR };
-    if (m->head)                    /* a participant's: Copy is in the menu */
-        return 0;
+    if (m->head) {                  /* a participant's: Copy is in the menu */
+        out[0] = CHAT_A_WRITE, out[1] = CHAT_A_CHECK;
+        return m->work ? 2 : 0;
+    }
     if (c->copy_only) {
         if ((m->who == CHAT_YOU || m->who == CHAT_MODEL) && m->len) {
             out[0] = CHAT_A_COPY;
@@ -524,7 +529,16 @@ static int answers_w(const Chat *c, int i, char *label, size_t n, int *at, int *
 static int full_height(Chat *c, Msg *m)
 {
     int acts[CHAT_N_ACTIONS];
-    return msg_height(c, m) + (acts_of(c, m, acts) ? act_size(c->base.win->app) : 0);
+    return msg_height(c, m) + (!m->work && acts_of(c, m, acts) ? act_size(c->base.win->app) : 0);
+}
+
+/* the icons to write and check: in the row of the name, at its right end. From the message's own corner */
+static void work_place(Chat *c, const Msg *m, int *x, int *y)
+{
+    SxApp *a = c->base.win->app;
+    int p = pad(a), head = sx_font_height(a->font_bold), face = face_w(a, m) ? chat_face_size(a) : 0;
+    *x = m->text_w + 2 * p - p / 2 - 2 * act_size(a);
+    *y = p + ((face > head ? face : head) - act_size(a)) / 2;
 }
 
 /* ---- "So far": the summary's box at the top, a line where what it covers ends ---- */
@@ -898,6 +912,14 @@ static void line_marked(SxCanvas *cv, SxApp *a, XftFont *f, const char *t, int s
 /* ---- drawing ---- */
 /* under message i (its bottom at y) its icons, from x, yours up to x: clear while the mouse is on the message,
  * quiet otherwise */
+/* can this one be clicked now? the one at work always (it stops the waiting) */
+static int work_can(const Chat *c, const Msg *m, int act)
+{
+    if (c->busy)
+        return c->busy == m->id && c->busy_act == act;
+    return act == CHAT_A_WRITE || c->can_check;
+}
+
 static void acts_paint(Chat *c, SxCanvas *cv, int i, int y, int x)
 {
     Msg *m = &c->m[i];
@@ -906,7 +928,7 @@ static void acts_paint(Chat *c, SxCanvas *cv, int i, int y, int x)
     int acts[CHAT_N_ACTIONS], na = acts_of(c, m, acts), as = act_size(a), isz = sx_pt(a, 15);
     static const char *const NAMES[] = { "edit-copy", "document-edit", "edit-delete", "view-refresh",
                                          "rating-up", "rating-down", "starred", "audio-volume-high",
-                                         "media-playback-start" };
+                                         "media-playback-start", "document-edit", "view-reveal" };
     int ax = m->who == CHAT_YOU ? x - na * as : x, lit = c->base.hover && i == c->hover_msg;
     if (!na)
         return;
@@ -926,7 +948,8 @@ static void acts_paint(Chat *c, SxCanvas *cv, int i, int y, int x)
         if (!c->act_icon[act])
             c->act_icon[act] = sx_icon_load(a, NAMES[act], isz);
         int ix = ax + k * as, iy = y + sx_pt(a, 2.25);
-        if (m->marks & (1 << act)) {    /* done: 👍 👎 ★ stay marked */
+        int work = act == CHAT_A_WRITE || act == CHAT_A_CHECK, now = work && c->busy == m->id && c->busy_act == act;
+        if (now || m->marks & (1 << act)) {    /* done: 👍 👎 ★ stay marked */
             XftColor soft;
             sx_color_mix(a, &t->bg, &t->accent, 35, &soft);
             sx_rrect(cv, &soft, ix + sx_pt(a, 1.5), iy, as - sx_pt(a, 3), as - sx_pt(a, 3), sx_pt(a, 4.5));
@@ -934,7 +957,7 @@ static void acts_paint(Chat *c, SxCanvas *cv, int i, int y, int x)
         }
         if (c->act_icon[act])
             sx_image_draw_faded(cv, c->act_icon[act], ix + (as - isz) / 2, iy + (as - sx_pt(a, 3) - isz) / 2,
-                                isz, isz, lit || (m->marks & (1 << act)) ? 100 : 30);
+                                isz, isz, work ? now || work_can(c, m, act) ? 100 : 20 : lit || (m->marks & (1 << act)) ? 100 : 30);
     }
 }
 
@@ -1030,7 +1053,19 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                         sx_circle(cv, &name, bx + p + d / 2.0, y + p + d / 2.0, d / 2.0);
                         sx_text(cv, a->font_bold, &t->bg, bx + p + (d - lw) / 2, ty, m->face->letter);
                     }
-                    sx_text(cv, a->font_bold, m->waits ? &t->dim : &name, bx + p + fw, ty, m->head);
+                    int wx, wy;
+                    const XftColor *ink = m->waits ? &t->dim : &name;
+                    if (m->work)
+                        work_place(c, m, &wx, &wy);
+                    int most = m->work ? wx - p - fw - sx_pt(a, 3) : 0, cut = (int) strlen(m->head);
+                    if (m->work && sx_text_width(a, a->font_bold, m->head) > most) {    /* a long name: "…" before the icons */
+                        int dots = sx_text_width(a, a->font_bold, "…");
+                        while (cut > 0 && sx_text_width_n(a, a->font_bold, m->head, cut) > most - dots)
+                            for (cut--; cut > 0 && ((unsigned char) m->head[cut] & 0xc0) == 0x80;)
+                                cut--;
+                        sx_text(cv, a->font_bold, ink, bx + p + fw + sx_text_width_n(a, a->font_bold, m->head, cut), ty, "…");
+                    }
+                    sx_text_draw(cv, a->font_bold, ink, bx + p + fw, ty, m->head, cut);
                     if (m->waits)
                         sx_text(cv, a->font, &t->dim, bx + p + m->think_hw + sx_pt(a, 9), ty, m->waits);
                     if (w->hover && i == c->hot_head)
@@ -1067,7 +1102,12 @@ static void chat_paint(SxWidget *w, SxCanvas *cv)
                     for (int l = 0; m->len && l < m->ln.n; l++)
                         sx_text_draw(cv, f, col, bx + p, ty + l * lh, m->text + m->ln.start[l], m->ln.count[l]);
                 }
-                acts_paint(c, cv, i, y + h, you ? bx + bw : bx);
+                if (m->work) {
+                    int wx, wy;
+                    work_place(c, m, &wx, &wy);
+                    acts_paint(c, cv, i, y + wy, bx + wx);
+                } else
+                    acts_paint(c, cv, i, y + h, you ? bx + bw : bx);
             }
             if (sel || tsel)
                 XftColorFree(a->dpy, a->visual, a->cmap, &mark);
@@ -1250,7 +1290,16 @@ static void chat_press(SxWidget *w, int x, int y, int button)
             top += extra_before(c, i);
             int h = msg_height(c, &c->m[i]);
             int acts[CHAT_N_ACTIONS], na = acts_of(c, &c->m[i], acts), as = act_size(a);
-            if (na && y >= top + h && y < top + h + as && c->on_action) {     /* an icon under it */
+            if (c->m[i].work && c->on_action) {
+                int wx, wy;
+                work_place(c, &c->m[i], &wx, &wy);
+                int k = x >= pad(a) + wx ? (x - pad(a) - wx) / as : -1;
+                if (y >= top + wy && y < top + wy + as && k >= 0 && k < na) {
+                    if (work_can(c, &c->m[i], acts[k]))
+                        c->on_action(w, i, acts[k], c->action_data);
+                    return;
+                }
+            } else if (na && y >= top + h && y < top + h + as && c->on_action) {     /* an icon under it */
                 Msg *m = &c->m[i];
                 int p = pad(a), lh = sx_font_height(a->font), bw = m->text_w + 2 * p;
                 if (bw < lh + 2 * p)
@@ -1700,6 +1749,23 @@ void chat_copy_only(SxWidget *w)
     ((Chat *) w)->copy_only = 1;
 }
 
+void chat_work(SxWidget *w, int i)
+{
+    Chat *c = (Chat *) w;
+    if (i >= 0 && i < c->n)
+        c->m[i].work = 1;
+    sx_widget_redraw(w);
+}
+
+void chat_work_state(SxWidget *w, int can_check, long busy, int action)
+{
+    Chat *c = (Chat *) w;
+    if (c->can_check == can_check && c->busy == busy && c->busy_act == action)
+        return;
+    c->can_check = can_check, c->busy = busy, c->busy_act = action;
+    sx_widget_redraw(w);
+}
+
 void chat_on_action(SxWidget *w, void (*cb)(SxWidget *w, int i, int action, void *data), void *data)
 {
     ((Chat *) w)->on_action = cb;
@@ -1906,6 +1972,25 @@ void chat_offset_set(SxWidget *w, int offset)
 int chat_at_end(SxWidget *w)
 {
     return ((Chat *) w)->stick;
+}
+
+void chat_show(SxWidget *w, int i)
+{
+    Chat *c = (Chat *) w;
+    if (i < 0 || i >= c->n)
+        return;
+    int top = 0;
+    for (int k = 0; k <= i; k++)
+        top += extra_before(c, k) + (k < i ? full_height(c, &c->m[k]) + gap(w->win->app) : 0);
+    c->offset = top;
+    c->stick = 0;
+    clamp(c);
+    sx_widget_redraw(w);
+}
+
+void chat_stay(SxWidget *w)
+{
+    ((Chat *) w)->stick = 0;
 }
 
 void chat_to_end(SxWidget *w)

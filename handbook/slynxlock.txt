@@ -8,7 +8,7 @@ Locks the screen until the user's password is entered. The desktop picture stays
 
 key: Super+L, Ctrl+Alt+L | lock the screen
 
-Also in slynxnav & the session dialog. [slynx-power > doc:slynx-power] locks when idle, when the lid is closed, before sleep, as set under [Power > page:system/power].
+Also in slynxnav & the session dialog. [slynx-power > doc:slynx-power] locks when idle, when the lid is closed, before sleep, as set under [Power > page:system/power]. After locking by hand the [screensaver > doc:slynxsaver] starts immediately, if Screensaver after has a time. Setting: Screensaver at once when locked by hand, same page.
 
 == On the lock screen
 

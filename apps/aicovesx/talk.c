@@ -56,14 +56,15 @@ static struct {
     int waited;
 } T;
 
-/* ---- what's kept: ~/.local/state/aicovesx/writing ("panel: on", "think: off", "persona: id") ---- */
+/* ---- what's kept: ~/.local/state/aicovesx/writing ("panel: on", "think: off", "persona: id"; the
+ * columns' widths, 1 = SX_STORED pt: "chapters", "talk"; "chapters-shut: on") ---- */
 static void state_path(char *out, size_t n)
 {
     const char *home = getenv("HOME");
     snprintf(out, n, "%s/.local/state/aicovesx/writing", home ? home : "");
 }
 
-static void state_get(const char *key, char *out, size_t n)
+void talk_state_get(const char *key, char *out, size_t n)
 {
     char path[1100], line[400];
     *out = 0;
@@ -79,15 +80,16 @@ static void state_get(const char *key, char *out, size_t n)
         fclose(f);
 }
 
-static void state_put(const char *key, const char *value)
+void talk_state_put(const char *key, const char *value)
 {
-    static const char *const KEYS[] = { "panel", "think", "persona", "input" };
-    char vals[4][300], path[1100], tmp[1200];
-    for (int i = 0; i < 4; i++) {
+    static const char *const KEYS[] = { "panel", "think", "persona", "input", "chapters", "chapters-shut", "talk", "edit-width", "edit-height" };
+    enum { N = sizeof KEYS / sizeof *KEYS };
+    char vals[N][300], path[1100], tmp[1200];
+    for (int i = 0; i < N; i++) {
         if (!strcmp(KEYS[i], key))
             snprintf(vals[i], sizeof vals[i], "%s", value);
         else
-            state_get(KEYS[i], vals[i], sizeof vals[i]);
+            talk_state_get(KEYS[i], vals[i], sizeof vals[i]);
     }
     state_path(path, sizeof path);
     snprintf(tmp, sizeof tmp, "%s.new", path);
@@ -96,7 +98,7 @@ static void state_put(const char *key, const char *value)
     FILE *f = fopen(tmp, "we");
     if (!f)
         return;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < N; i++)
         if (*vals[i])
             fprintf(f, "%s: %s\n", KEYS[i], vals[i]);
     if (fclose(f) || rename(tmp, path))
@@ -118,7 +120,7 @@ static void persona_changed(SxWidget *w, void *d)
     WrProject *pr = T.h.project();
     if (!p)
         return;
-    state_put("persona", p->id);
+    talk_state_put("persona", p->id);
     if (pr && strcmp(pr->persona, p->id)) {     /* the story keeps who it talks with */
         snprintf(pr->persona, sizeof pr->persona, "%s", p->id);
         wr_write(pr);
@@ -132,7 +134,7 @@ void talk_project_changed(void)
     if (pr && *pr->persona)
         snprintf(want, sizeof want, "%s", pr->persona);
     else
-        state_get("persona", want, sizeof want);
+        talk_state_get("persona", want, sizeof want);
     int pick = 0;
     for (int i = 0; i < T.np; i++)
         if (!strcmp(T.ps[i].id, want))
@@ -1155,7 +1157,7 @@ static void fresh_clicked(SxWidget *w, void *d)
 static void think_changed(SxWidget *w, void *d)
 {
     (void) d;
-    state_put("think", sx_check_get(w) ? "on" : "off");
+    talk_state_put("think", sx_check_get(w) ? "on" : "off");
 }
 
 int talk_key(KeySym ks, unsigned state)
@@ -1194,7 +1196,7 @@ static void grip_drag(SxWidget *w, int moved, int phase, void *data)
     if (phase == SX_GRIP_DONE) {
         char v[32];
         snprintf(v, sizeof v, "%d", T.input_h);
-        state_put("input", v);
+        talk_state_put("input", v);
         return;
     }
     int h = grip_from - moved, least = sx_pt(a, 30);  /* up: taller */
@@ -1261,7 +1263,7 @@ int talk_shown(void)
 void talk_show(int on)
 {
     T.shown = on;
-    state_put("panel", on ? "on" : "off");
+    talk_state_put("panel", on ? "on" : "off");
     talk_widgets(on);
 }
 
@@ -1318,12 +1320,12 @@ void talk_init(SxApp *app, SxWindow *win, const TalkHost *host)
     sx_grip_on_drag(T.grip, grip_drag, NULL);
     sx_widget_tip(T.grip, _("Drag: a taller or shorter box"));
     char ih[16];
-    state_get("input", ih, sizeof ih);
+    talk_state_get("input", ih, sizeof ih);
     T.input_h = atoi(ih);
     T.fresh = sx_button_new(win, _("New talk"), SX_BUTTON_NORMAL);
     sx_widget_on_change(T.fresh, fresh_clicked, NULL);
     char think[16];
-    state_get("think", think, sizeof think);
+    talk_state_get("think", think, sizeof think);
     T.think = sx_check_new(win, _("Think"), !strcmp(think, "on"));
     sx_widget_on_change(T.think, think_changed, NULL);
     T.send = sx_button_new(win, _("Send"), SX_BUTTON_ACCENT);
@@ -1331,7 +1333,7 @@ void talk_init(SxApp *app, SxWindow *win, const TalkHost *host)
     T.stop = sx_button_new(win, _("Stop"), SX_BUTTON_NORMAL);
     sx_widget_on_change(T.stop, stop_clicked, NULL);
     char panel[16];
-    state_get("panel", panel, sizeof panel);
+    talk_state_get("panel", panel, sizeof panel);
     T.talk = sx_json_new_array();
     talk_show(strcmp(panel, "off") != 0);
     T.ticker = sx_after(app, 300, tick, NULL);

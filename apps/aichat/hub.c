@@ -16,7 +16,8 @@
 #include <unistd.h>
 
 #define MOST (256 * 1024)           /* bytes of one request */
-#define SOCK_NAME "aichatsx.sock"
+static char SOCK_NAME[48] = "aichatsx.sock";
+static int CODE_KEY;
 
 static HubAsked ASKED;
 static HubWait WAITED;
@@ -241,6 +242,34 @@ static const char *resolve_id(const char *override, char *buf, size_t n)
     return buf;
 }
 
+void hub_code(int key)
+{
+    CODE_KEY = key;
+    snprintf(SOCK_NAME, sizeof SOCK_NAME, "aichatsx-code-%d.sock", key);
+}
+
+int hub_editor(SxJson *ask, char **answer)
+{
+    char path[108], name[48];
+    snprintf(name, sizeof name, "slynxedit-%d.sock", CODE_KEY);
+    int fd = CODE_KEY && sx_runtime_path(path, sizeof path, name) ? reach(path, 2) : -1, done = -1;
+    char *line = fd >= 0 ? sx_json_write(ask, 0) : NULL;
+    *answer = NULL;
+    if (line && put_all(fd, line, strlen(line)) && put_all(fd, "\n", 1)) {
+        char *got = take(fd, 0);
+        if (got && *got) {
+            done = *got == '1';
+            *answer = strdup(got + 1);
+        }
+        free(got);
+    }
+    free(line);
+    sx_json_free(ask);
+    if (fd >= 0)
+        close(fd);
+    return done;
+}
+
 int hub_ask(const char *what, const char *id, const char *text, char **answer)
 {
     char path[108], idbuf[48];
@@ -286,6 +315,8 @@ int hub_wait(const char *id, const char *name, char **out)
             return -1;
         if (term_pid > 0 && kill(term_pid, 0) != 0)
             return -1;
+        if (CODE_KEY && kill(CODE_KEY, 0) != 0)
+            return 2;
         int fd = sx_runtime_path(path, sizeof path, SOCK_NAME) ? reach(path, 0) : -1;
         if (fd >= 0) {
             SxJson *j = sx_json_new_object();
@@ -315,6 +346,13 @@ int hub_wait(const char *id, const char *name, char **out)
         }
         sleep(2);
     }
+}
+
+void hub_gone(void)
+{
+    char path[108];
+    if (CODE_KEY && sx_runtime_path(path, sizeof path, SOCK_NAME))
+        unlink(path);
 }
 
 int hub_wait_push(SxApp *app, int *fd, const char *text)

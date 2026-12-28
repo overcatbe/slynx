@@ -685,7 +685,7 @@ static void say(Call *c, const char *text)
 {
     if (c->kind != K_PICTURE || !c->app || !SAY || !strcmp(c->said, text))
         return;
-    snprintf(c->said, sizeof c->said, "%s", text);
+    snprintf(c->said, sizeof c->said, "%.*s", (int) sizeof c->said - 1, text);
     SAY(text);
 }
 
@@ -934,7 +934,8 @@ static int other_address(Call *c, int code)
             return 0;
     } else if ((code == 7 || code == 35) && c->guessed) {
         c->guessed = 0;
-        snprintf(u, sizeof u, "http://%s", h);
+        if (!sx_fits(u, "http://%s", h))
+            return 0;
     } else
         return 0;
     snprintf(c->url, sizeof c->url, "%s", u);
@@ -1051,6 +1052,7 @@ static char *result_of(Call *c, int code, const char *out, char *pic, size_t pn)
         return strdup(err);
     char path[1500];                    /* how it was made, beside it: to make it again */
     snprintf(path, sizeof path, "%s/%s", c->where, pic);
+    c->ask.seconds = 0;                 /* not timed here */
     paint_note_write(path, &c->ask, *c->tool.remote ? c->tool.remote : "this machine");
     remote_tool_used(&c->tool);         /* its idle stop counts from the end of the picture */
     return strdup("Done: the picture is shown in the chat.");

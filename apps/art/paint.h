@@ -30,6 +30,7 @@ typedef struct {
     int n_loras;
     char desc[4000];                /* the prompt */
     long seed;                      /* <= 0: a new one each time */
+    long seconds;                   /* a painted one: how long it took, 0 not known */
 } PaintAsk;
 
 extern const struct PaintShape { const char *name; int w, h; } PAINT_SHAPE[PAINT_SHAPES];
@@ -40,9 +41,13 @@ double paint_number(const char *s);             /* "1.25" or "1,25", whatever th
 /* "key: value" lines, without prompt and seed (a look's file is only these) */
 void paint_write(FILE *f, const PaintAsk *a);
 int paint_read_line(PaintAsk *a, const char *line);      /* 1: one of its lines */
-/* a picture's own file, <picture>.txt: the lines, the seed, where it was made, an empty line, the prompt */
+/* a picture's own file, <picture>.txt: the lines, the seed, the seconds, where it was made, an empty line, the prompt */
 int paint_note_write(const char *picture, const PaintAsk *a, const char *made_on);      /* 0 written */
 int paint_note_read(const char *picture, PaintAsk *a);  /* 1: it's known how it was made */
+/* the metadata, into the PNG itself, as other programs for AI pictures read it (a text chunk "parameters"):
+ * the whole prompt, a line "Steps: 8, CFG scale: 1.0, Seed: 7, …". No path, no machine's name. 0 written */
+int paint_embed(const char *picture, const PaintAsk *a, const Tool *t);
+void paint_time(long seconds, char *out, size_t n);      /* "0:09", "1:02:03" */
 
 /* a LoRA as the server gets it. The server only takes files in its LoRA folder (tools_loras_dir): one
  * that lies elsewhere, or a server on another machine, needs it put there first (paint_put_argv) */
@@ -73,7 +78,7 @@ char *paint_dgl_request(PaintAsk *a, const Tool *t, const char *script, const ch
 /* an option in its start line ("--steps"), "" not there */
 void paint_default(const Tool *t, const char *option, char *out, size_t n);
 
-/* the picture in a server's answer (any of the ways) into dir/pictures; rel: "pictures/<when>.png"; 0 done */
+/* the picture in a server's answer (any of the ways) into dir/pictures, without the text inside it; rel: "pictures/<when>.png"; 0 done */
 int paint_save(const char *json, const char *dir, char *rel, size_t n, char *err, size_t en);
 
 #endif

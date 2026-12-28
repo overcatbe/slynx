@@ -9,7 +9,8 @@
  *                 and its faces as a DGL job (POST /sdcpp/v1/dgl/jobs); else POST /sdcpp/v1/img_gen.
  *                 Asked every 0.7 s: its step; Stop cancels it there, the model stays loaded
  *   the picture   saved with how it was made. Whether a LoRA fitted is only in the server's log ("(0 /
- *                 480) LoRA tensors have been applied"): read for a server on this machine */
+ *                 480) LoRA tensors have been applied"): read for a server on this machine
+ *   the time      from Paint to the saved picture, beside each step, kept with the picture */
 #define _GNU_SOURCE
 #include "job.h"
 #include "../slynxsys/aiservers.h"
@@ -24,7 +25,7 @@
 
 static struct {
     SxApp *app;
-    int busy, stopping, copying;
+    int busy, stopping, copying, meta, faced;
     PaintAsk ask;
     char dir[1100];
     Tool tool;
@@ -38,6 +39,9 @@ static struct {
     long log_from;
     pid_t pid;                      /* curl or a copy, 0 none */
     int timer;
+    char text[400];                 /* what it's doing, the time beside it every second */
+    long long began;
+    int clock;
     JobSays says;
     JobDone done;
 } J;
@@ -47,10 +51,39 @@ int job_busy(void)
     return J.busy;
 }
 
+static void show_time(void)
+{
+    char t[32], line[480];
+    paint_time((long) ((sx_now_ms() - J.began) / 1000), t, sizeof t);
+    snprintf(line, sizeof line, "%s · %s", J.text, t);
+    J.says(line);
+}
+
+static void told(const char *text)
+{
+    snprintf(J.text, sizeof J.text, "%s", text);
+    show_time();
+}
+
+static void clock_on(SxApp *app, void *data)    /* once a second, on the second */
+{
+    (void) data;
+    show_time();
+    J.clock = sx_after(app, 1000 - (int) ((sx_now_ms() - J.began) % 1000), clock_on, NULL);
+}
+
+static void clock_off(void)
+{
+    if (J.clock)
+        sx_after_cancel(J.app, J.clock);
+    J.clock = 0;
+}
+
 static void finish(const char *picture, const char *why, unsigned misfit)
 {
     if (J.timer)
         sx_after_cancel(J.app, J.timer);
+    clock_off();
     tool_busy(&J.tool, 0);
     remote_tool_used(&J.tool);      /* its idle stop counts from here */
     free(J.body);
@@ -144,7 +177,16 @@ static void answered(SxApp *app, int code, const char *out, void *data)
         if (paint_save(out, J.dir, rel, sizeof rel, err, sizeof err) || !sx_fits(path, "%s/%s", J.dir, rel))
             finish(NULL, _("The picture couldn't be saved."), 0);
         else {
+            J.ask.seconds = (long) ((sx_now_ms() - J.began + 500) / 1000);
+            if (J.ask.seconds < 1)
+                J.ask.seconds = 1;
             paint_note_write(path, &J.ask, *J.tool.remote ? J.tool.remote : "this machine");
+            if (J.meta) {
+                PaintAsk a = J.ask;
+                if (!J.faced)       /* no script, or no face detector: none were painted again */
+                    a.facefix = PAINT_FACES_OFF;
+                paint_embed(path, &a, &J.tool);
+            }
             finish(path, NULL, misfits());
         }
     } else if (!strcmp(st, "failed") || !strcmp(st, "cancelled")) {
@@ -169,7 +211,7 @@ static void answered(SxApp *app, int code, const char *out, void *data)
             snprintf(t, sizeof t, _("%ld of %ld"), step, all);
         else
             snprintf(t, sizeof t, "%s", _("Painting …"));
-        J.says(t);
+        told(t);
         if (time(NULL) - J.used > 20) {     /* a long one isn't an idle server */
             remote_tool_used(&J.tool);
             J.used = time(NULL);
@@ -212,7 +254,7 @@ static void posted(SxApp *app, int code, const char *out, void *data)
         snprintf(J.id, sizeof J.id, "%s", id);
         if (J.stopping)
             cancel_there();
-        J.says(_("Painting …"));
+        told(_("Painting …"));
         after(300, ask_again);
     } else {
         snprintf(why, sizeof why, "%s",
@@ -245,7 +287,7 @@ static void next(void)              /* the server runs: the LoRAs, then the job 
         char *argv[8];
         if (!*p->there)
             continue;
-        J.says(_("Copying the LoRA …"));
+        told(_("Copying the LoRA …"));
         paint_put_argv(&J.tool, p, argv);
         J.pid = sx_run_async(J.app, argv, NULL, NULL, SX_RUN_QUIET, put_done, NULL);
         J.copying = J.pid > 0;
@@ -268,6 +310,7 @@ static void script_got(SxApp *app, int code, const char *out, void *data)
     if (stopped())
         return;
     char *script = code == 0 ? paint_dgl_script(out) : NULL;
+    J.faced = script && !strstr(script, "face_path = \"\"");
     if (script) {                   /* the DGL way: the picture, then its faces */
         char err[300] = "";
         free(J.body);
@@ -320,13 +363,14 @@ static void begin(SxApp *app, void *data)   /* its own turn: "Starting …" is o
     wait_server(J.app, NULL);
 }
 
-int job_start(SxApp *app, const PaintAsk *ask, const char *dir, JobSays says, JobDone done, char *msg, size_t n)
+int job_start(SxApp *app, const PaintAsk *ask, const char *dir, int meta, JobSays says, JobDone done, char *msg, size_t n)
 {
     if (J.busy)
         return 0;
     memset(&J, 0, sizeof J);
     J.app = app;
     J.ask = *ask;
+    J.meta = meta;
     J.says = says;
     J.done = done;
     if (!ai_helper(TOOL_KIND_PICTURES, ask->model, NULL, &J.tool)) {
@@ -356,7 +400,9 @@ int job_start(SxApp *app, const PaintAsk *ask, const char *dir, JobSays says, Jo
     tool_busy(&J.tool, 1);
     char t[300];
     snprintf(t, sizeof t, _("Starting %s …"), J.tool.title);
-    J.says(t);
+    J.began = sx_now_ms();
+    told(t);
+    J.clock = sx_after(app, 1000, clock_on, NULL);
     after(1, begin);
     return 1;
 }
@@ -366,7 +412,7 @@ void job_stop(void)
     if (!J.busy || J.stopping)
         return;
     J.stopping = 1;
-    J.says(_("Stopping …"));
+    told(_("Stopping …"));
     if (*J.id)
         cancel_there();
     else if (J.copying && J.pid > 0)
@@ -377,6 +423,7 @@ void job_leave(void)
 {
     if (!J.busy)
         return;
+    clock_off();
     if (*J.id)
         cancel_there();
     else if (J.pid > 0)

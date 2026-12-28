@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* A date's window: its title, its list, the day (YYYY-MM-DD), all day or from–to, the last day
- * (several days: a trip), how it repeats, "count the years" (Anna (36)), a note. Save (Ctrl+Enter),
- * Cancel (Escape), Delete. One at a time; a repeating date is edited as a whole (its first day is
- * shown). A date as it came from a file keeps its own time lines until its times are changed here. */
+/* A date's window: its title, its list, the day (typed, or picked from a month: pick.c), all day or from
+ * and to, the last day (several days: a trip), how it repeats, "count the years" (Anna (36)), a note. Save
+ * (Ctrl+Enter), Cancel (Escape), Delete. One at a time; a repeating date is edited as a whole (its first day
+ * is shown). A date as it came from a file keeps its own time lines until its times are changed here. */
 #define _GNU_SOURCE
 #include "cal.h"
 #include <errno.h>
+#include <langinfo.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +19,7 @@ enum { L_TITLE, L_LIST, L_DATE, L_FROM, L_LAST, L_REPEAT, L_NOTE, N_LAB };
 static struct {
     SxApp *a;
     SxWindow *win, *parent;
-    SxWidget *lab[N_LAB], *title, *list, *date, *wday, *allday, *from, *dash, *to, *last, *repeat, *count, *note;
+    SxWidget *lab[N_LAB], *title, *list, *date, *b_date, *wday, *allday, *from, *dash, *to, *last, *b_last, *lwday, *repeat, *count, *note;
     SxWidget *err, *b_del, *b_cancel, *b_save;
     int li;                                 /* the list it's in now (-1 new) */
     CalKey key;                             /* the date being edited */
@@ -30,15 +32,63 @@ static struct {
 
 static const char *rep_names[6];
 
-static int parse_date(const char *s, long *day)     /* 2027-03-14 */
+static int month_first(void)        /* the locale writes 3/14/2027 */
 {
+    const char *f = nl_langinfo(D_FMT), *d = strpbrk(f, "de"), *m = strstr(f, "%m"), *y = strpbrk(f, "yY");
+    return strstr(f, "%D") || (m && d && m < d && !(y && y < m));     /* 2027-03-14 says nothing about 3/4 */
+}
+
+/* a day as typed: 2027-03-14, 14.3.2027, 14/3/2027 (3/14/2027 where the locale writes it so; when only one way
+ * gives a day, that one). The year always with four digits. 1 a day, 0 not finished, -1 no day */
+static int read_date(const char *s, long *day)
+{
+    int v[3] = { 0 }, len[3] = { 0 }, n = 0;
+    char sep = 0;
+    s += strspn(s, " ");
+    for (; *s; s++) {
+        if (*s >= '0' && *s <= '9') {
+            if (++len[n] > 4)
+                return -1;
+            v[n] = v[n] * 10 + (*s - '0');
+        } else if (strchr("-./", *s) && len[n] && n < 2 && (!sep || sep == *s)) {
+            sep = *s, n++;
+        } else if (*s == ' ' && (!s[strspn(s, " ")] || (n && !len[n]))) {
+            ;                           /* after it, or "14. 3. 2027" */
+        } else {
+            return -1;
+        }
+    }
     int y, m, d;
-    char extra;
-    if (sscanf(s, " %d-%d-%d %c", &y, &m, &d, &extra) != 3 || y < 1 || y > 9999 || m < 1 || m > 12 || d < 1 ||
-        d > cal_days_in(y, m))
-        return 0;
+    if (len[0] > 2) {                   /* the year first */
+        if (n && len[0] != 4)
+            return -1;
+        y = v[0], m = v[1], d = v[2];
+        if (len[1] > 2 || len[2] > 2 || (n > 0 && (m > 12 || (len[1] == 2 && !m))) || (n > 1 && (!m || d > 31)))
+            return -1;
+        if (n < 2 || !len[2] || (len[2] == 1 && !d))
+            return 0;
+    } else {
+        if (len[1] > 2 || v[0] > 31 || v[1] > 31 || (n > 1 && (!v[0] || !v[1])))
+            return -1;
+        if (n < 2 || len[2] < 4)
+            return 0;
+        y = v[2];
+        int us = sep != '.' && month_first();
+        m = v[us ? 0 : 1], d = v[us ? 1 : 0];
+        if (m > 12 && d <= 12 && sep != '.') {
+            int x = m;
+            m = d, d = x;
+        }
+    }
+    if (y < 1 || m < 1 || m > 12 || d < 1 || d > cal_days_in(y, m))
+        return -1;
     *day = cal_day(y, m, d);
     return 1;
+}
+
+static int parse_date(const char *s, long *day)
+{
+    return read_date(s, day) == 1;
 }
 
 static int parse_time(const char *s, int *min)      /* 14:00, 14.00, 1400, 14 */
@@ -73,20 +123,87 @@ static void say(const char *t)
     sx_window_relayout(E.win);
 }
 
-static void show_weekday(SxWidget *w, void *d)      /* the day's name beside the date: a check */
+/* beside a date what it is, a check: the weekday, and the day itself when it was typed another way; in red what's
+ * wrong with it. left: the keyboard is elsewhere, half a date is a wrong one then */
+static void show_day(SxWidget *field, SxWidget *lab, int left)
+{
+    const char *s = sx_entry_get(field);
+    long day, first;
+    char t[128] = "", iso[32];
+    int st = read_date(s, &day), empty = !s[strspn(s, " ")];
+    if (field == E.last && empty)
+        st = 2;                             /* the same day */
+    if (st == 1) {
+        int y, m, d;
+        cal_ymd(day, &y, &m, &d);
+        struct tm tm = { .tm_year = y - 1900, .tm_mon = m - 1, .tm_mday = d, .tm_hour = 12 };
+        tm.tm_wday = cal_weekday(day);
+        strftime(t, sizeof t, "%A", &tm);
+        day_text(day, iso, sizeof iso);
+        if (strcmp(iso, s))
+            snprintf(t + strlen(t), sizeof t - strlen(t), ", %s", iso);
+        if (field == E.last && parse_date(sx_entry_get(E.date), &first) && day < first) {
+            snprintf(t, sizeof t, "%s", _("before the first day"));
+            st = -1;
+        }
+    } else if (st < 0 || (!st && left)) {
+        snprintf(t, sizeof t, "%s", _("no such day"));
+        st = -1;
+    }
+    sx_label_color(lab, st < 0 ? &E.a->theme.danger : NULL);
+    sx_label_set(lab, t);
+}
+
+static void show_days(void)
+{
+    SxWidget *at = E.win->focus;
+    show_day(E.date, E.wday, at != E.date);
+    show_day(E.last, E.lwday, at != E.last);
+    sx_window_relayout(E.win);
+}
+
+static void date_typed(SxWidget *w, void *d)
 {
     (void) w, (void) d;
-    long day;
-    char t[64] = "";
-    if (parse_date(sx_entry_get(E.date), &day)) {
-        int y, m, dd;
-        cal_ymd(day, &y, &m, &dd);
-        struct tm tm = { .tm_year = y - 1900, .tm_mon = m - 1, .tm_mday = dd, .tm_hour = 12 };
-        mktime(&tm);
-        strftime(t, sizeof t, "%A", &tm);
+    show_days();
+}
+
+static void on_focus(SxWindow *w, SxWidget *at, void *d)    /* a date left: written 2027-03-14 */
+{
+    (void) w, (void) d;
+    SxWidget *f[] = { E.date, E.last };
+    for (int i = 0; i < 2; i++) {
+        long day;
+        char t[32];
+        if (f[i] != at && parse_date(sx_entry_get(f[i]), &day)) {
+            day_text(day, t, sizeof t);
+            if (strcmp(t, sx_entry_get(f[i])))
+                sx_entry_set(f[i], t);
+        }
     }
-    sx_label_set(E.wday, t);
-    sx_window_relayout(E.win);
+    show_days();
+}
+
+static void picked(long day, void *field)
+{
+    char t[32];
+    if (!E.win)
+        return;
+    day_text(day, t, sizeof t);
+    sx_entry_set(field, t);
+    sx_window_focus(E.win, field);
+    show_days();
+}
+
+static void on_pick(SxWidget *w, void *d)
+{
+    (void) d;
+    SxWidget *field = w == E.b_last ? E.last : E.date;
+    long first, day;
+    int known = parse_date(sx_entry_get(E.date), &first);
+    if (!parse_date(sx_entry_get(field), &day))
+        day = known ? first : cal_today();
+    pick_open(field, day, field == E.last && known ? first : LONG_MIN, picked, field);
 }
 
 static void allday_changed(SxWidget *w, void *d)
@@ -364,7 +481,11 @@ static void on_close(SxWindow *w, void *d)  /* its ×, or the year window's: not
 
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
-    (void) w, (void) d;
+    (void) d;
+    if (ks == XK_Down && (state & Mod1Mask) && (w->focus == E.date || w->focus == E.last)) {
+        on_pick(w->focus == E.last ? E.b_last : E.b_date, NULL);
+        return 1;
+    }
     if (ks == XK_Escape) {
         on_close(w, NULL);                  /* as its ×: asked when something was typed */
         return 1;
@@ -403,8 +524,10 @@ static void layout(SxWindow *w, void *d)
     ROW(L_DATE);
     int dw = sx_pt(a, 97.5);
     sx_widget_place(E.date, fx, y, dw, ch);
+    int px = fx + dw + pad / 2;             /* the month's button, then what day it is */
+    sx_widget_place(E.b_date, px, y, ch, ch);
     sx_widget_size(E.wday, &bw, &bh);
-    sx_widget_place(E.wday, fx + dw + pad, y + (ch - bh) / 2, bw, bh);
+    sx_widget_place(E.wday, px + ch + pad, y + (ch - bh) / 2, w->w - pad - px - ch - pad, bh);
     y += ch + pad / 2;
     ROW(L_FROM);
     sx_widget_size(E.allday, &bw, &bh);
@@ -417,6 +540,9 @@ static void layout(SxWindow *w, void *d)
     y += ch + pad / 2;
     ROW(L_LAST);
     sx_widget_place(E.last, fx, y, dw, ch);
+    sx_widget_place(E.b_last, px, y, ch, ch);
+    sx_widget_size(E.lwday, &bw, &bh);
+    sx_widget_place(E.lwday, px + ch + pad, y + (ch - bh) / 2, w->w - pad - px - ch - pad, bh);
     y += ch + pad / 2;
     ROW(L_REPEAT);
     sx_widget_place(E.repeat, fx, y, sx_pt(a, 165) < fw ? sx_pt(a, 165) : fw, ch);
@@ -437,6 +563,14 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(E.b_cancel, sx - pad / 2 - bw, by, bw, ch);
     sx_widget_size(E.b_del, &bw, &bh);
     sx_widget_place(E.b_del, pad, by, bw, ch);
+}
+
+static SxWidget *month_button(void)
+{
+    SxWidget *b = sx_button_new(E.win, "▾", SX_BUTTON_NORMAL);
+    sx_button_set_icon(b, "cat-calendar", _("Pick a day (Alt+↓)"));
+    sx_widget_on_change(b, on_pick, NULL);
+    return b;
 }
 
 static long SPAN_LAST;                      /* a new one over several days: its last (0 none) */
@@ -500,7 +634,8 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day
     day_text(e ? e->start : day, t, sizeof t);
     E.date = sx_entry_new(E.win, t, "2027-03-14");
     sx_entry_live(E.date, 1);
-    sx_widget_on_change(E.date, show_weekday, NULL);
+    sx_widget_on_change(E.date, date_typed, NULL);
+    E.b_date = month_button();
     E.wday = sx_label_new(E.win, "", SX_LABEL_DIM);
     E.allday = sx_check_new(E.win, _("All day"), e ? e->allday : 1);
     sx_widget_on_change(E.allday, allday_changed, NULL);
@@ -521,6 +656,10 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day
     else if (!e && SPAN_LAST)
         day_text(SPAN_LAST, lt, sizeof lt);
     E.last = sx_entry_new(E.win, lt, _("the same day"));
+    sx_entry_live(E.last, 1);
+    sx_widget_on_change(E.last, date_typed, NULL);
+    E.b_last = month_button();
+    E.lwday = sx_label_new(E.win, "", SX_LABEL_DIM);
     rep_names[0] = _("Never");
     rep_names[1] = _("Every day");
     rep_names[2] = _("Every week");
@@ -543,7 +682,8 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day
     sx_widget_tip(E.b_save, _("Ctrl+Enter"));
     E.win->layout = layout;
     allday_changed(NULL, NULL);
-    show_weekday(NULL, NULL);
     E.was = fields_now();
     sx_window_focus(E.win, E.title);
+    E.win->on_focus = on_focus;
+    show_days();
 }

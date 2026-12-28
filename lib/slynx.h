@@ -236,6 +236,10 @@ int sx_notify(const char *app, const char *icon, const char *summary, const char
 void sx_clip_set(SxApp *app, const char *text, int clear_ms);
 /* Paste: the clipboard's text to cb (NULL: none), now or once its owner answered */
 void sx_clip_get(SxApp *app, void (*cb)(const char *text, void *data), void *data);
+/* a rectangle of a text (sx_code_block_copy): block for slynx's editors, text (plain lines) for everybody else. Asked
+ * for, the callback gets one of the two, the other is NULL; both NULL: nothing there */
+void sx_clip_set_block(SxApp *app, const char *block, const char *text);
+void sx_clip_get_block(SxApp *app, void (*cb)(const char *text, const char *block, void *data), void *data);
 /* files, the way file managers pass them (Thunar, GTK's file dialogs, millerX): paths, cut or copied.
  * Pasting gives "copy\n/path\n/path…" or "cut\n…" (plain paths, decoded), NULL if there are none */
 /* text the old X way (STRING: Latin-1) and ours (UTF-8), both ways; malloc'd. A character
@@ -538,7 +542,14 @@ void sx_slider_quiet(SxWidget *w, int on);    /* no value beside it: a number bo
  * Ctrl+C copies, a middle click elsewhere pastes it. */
 /* marks over a text (sx_code and sx_textbox): old, new, a note; line (sx_code): whole lines, an accent bar at
  * their left and a ground under them, the text as it is (slynxedit's Compare) */
-enum { SX_MARK_OLD = 1, SX_MARK_NEW, SX_MARK_NOTE, SX_MARK_LINE };
+enum { SX_MARK_OLD = 1, SX_MARK_NEW, SX_MARK_NOTE, SX_MARK_LINE,
+       SX_MARK_TEXT,                    /* new, as the text it stands in (its changed words: marks SX_MARK_NEW over it) */
+       SX_MARK_GAP,                     /* words are gone here, from == to: a small wedge in the accent under the row (sx_code:
+                                         * lines, from == to == a line's start or the text's end) */
+       SX_MARK_ROWS = 16 };             /* with one of them (sx_textbox): on rows of its own, only on the screen */
+#define SX_MARK_KIND(kind) ((kind) & 15)
+/* with one of them (sx_textbox): its number, from 1 on. Text deleted under it and brought back with Ctrl+Z has it again */
+#define SX_MARK_ID(n) ((n) << 8)
 typedef struct {
     size_t from, to;                    /* bytes in sx_code_get's text */
     int kind;
@@ -563,6 +574,8 @@ char *sx_textbox_selected(SxWidget *w);           /* what's selected (malloc'd),
 /* for writing (a mail, a persona, a chapter; code goes into sx_code): Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y),
  * Ctrl+F and F3 work by themselves; these are for the program */
 void sx_textbox_undo(SxWidget *w);
+int sx_textbox_undo_steps(SxWidget *w);            /* how many Ctrl+Z has */
+void sx_textbox_undo_forget(SxWidget *w);          /* none any more: the program takes back what came last */
 void sx_textbox_redo(SxWidget *w);
 int sx_textbox_modified(SxWidget *w);              /* changed since set or saved */
 void sx_textbox_saved(SxWidget *w);
@@ -572,10 +585,20 @@ int sx_textbox_find(SxWidget *w, const char *needle, int back);    /* found and 
 int sx_textbox_selection(SxWidget *w, size_t *from, size_t *to);  /* bytes; 0: none (the cursor) */
 void sx_textbox_select_bytes(SxWidget *w, size_t from, size_t to);
 void sx_textbox_replace_bytes(SxWidget *w, size_t from, size_t to, const char *text);   /* one undo step */
+/* the program shows other words in place of from … to: no undo step. Ctrl+Z still has what was typed elsewhere; steps in
+ * that place, and the ones before them, go. own: the numbered marks of that place as they are then, counted from from */
+void sx_textbox_swap_bytes(SxWidget *w, size_t from, size_t to, const char *text, const SxCodeMark *own, int n_own);
 /* marks (SxCodeMark: old, new, a note) over its text, moved along with every edit */
 void sx_textbox_marks(SxWidget *w, const SxCodeMark *marks, int n);
 int sx_textbox_marks_get(SxWidget *w, SxCodeMark *out, int max);  /* how many there are; as they are now */
 void sx_textbox_mark_current(SxWidget *w, int i);                 /* -1: none */
+/* what Ctrl+C, Ctrl+X and a middle click elsewhere get of [from, to), when that isn't the text as it stands there (malloc'd) */
+void sx_textbox_on_copy(SxWidget *w, char *(*cb)(SxWidget *w, size_t from, size_t to, void *data), void *data);
+/* a click on a mark: cb(its number, 1). cb(its number, 0) only asks, 1: it can be clicked (the pointer is a hand there) */
+void sx_textbox_on_mark(SxWidget *w, int (*cb)(SxWidget *w, int mark, int click, void *data), void *data);
+int sx_textbox_top(SxWidget *w);                   /* the first row shown */
+void sx_textbox_set_top(SxWidget *w, int row);
+int sx_textbox_mark_at_pointer(SxWidget *w);       /* the last mark under the pointer that isn't a note, -1: none */
 void sx_textbox_font(SxWidget *w, XftFont *font);   /* its font (the caller keeps it open); NULL: the app's */
 
 #include "fits.h"                       /* sx_fits: snprintf that says whether it all fit */
@@ -646,6 +669,11 @@ void sx_code_on_pick(SxWidget *w, SxCallback fn, void *data);   /* the mouse sel
                                                             * selection is left behind */
 char *sx_code_block_text(SxWidget *w, const SxCodeBlock *b, int *n);   /* a line for each line; n: how many have some */
 int sx_code_block_delete(SxWidget *w, const SxCodeBlock *b);
+int sx_code_block_copy(SxWidget *w, const SxCodeBlock *b);     /* to the clipboard, as a block too: lines that have some */
+/* a block from the clipboard (sx_clip_get_block) put in: its rows into the lines from line on, before column col; what is
+ * there moves right by the block's width. Short lines are filled with spaces, missing lines added. line -1: at the
+ * cursor. One undo step; how many lines changed */
+int sx_code_block_put(SxWidget *w, const char *block, int line, int col);
 /* its lines, whole, in the order of what stands in the rectangle (down: the other way round): as numbers, when all of it
  * are numbers (*numbers says so), else as the language sorts, A like a. The same twice keeps its order, lines with
  * nothing there come last. How many lines; 0: they were in order */
@@ -920,7 +948,7 @@ void sx_dropdown_pick(SxWidget *w, int selected);   /* chosen, as a click in its
 
 /* tabs: a row of names, one chosen (accent bar under it); on_change: another was chosen (w_tabs.c) */
 SxWidget *sx_tabs_new(SxWindow *win, const char *const *names, int n, int selected);
-int sx_tabs_get(SxWidget *w);
+int sx_tabs_get(SxWidget *w);                 /* -1: none (only when set so) */
 void sx_tabs_set(SxWidget *w, int selected);
 /* × on each tab (and a middle click): on_close(i), the program decides; marked: ● instead (not saved) */
 void sx_tabs_closable(SxWidget *w, void (*on_close)(SxWidget *w, int i, void *data), void *data);

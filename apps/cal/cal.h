@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
 /* slynxcal's parts: your lists of dates (store.c), read from and written to .ics (ics.c), the year
- * window (year.c), a date's window (edit.c), the holidays and the month beside the clock (main.c). */
+ * window (year.c), a date's window (edit.c), the month to pick a day from (pick.c), the holidays and the month beside the clock (main.c). */
 #ifndef SLYNXCAL_H
 #define SLYNXCAL_H
 
@@ -94,6 +94,7 @@ int cal_holidays_on(void);
 const char *cal_holiday(int y, int m, int d, char *out, size_t n);  /* all of the day's names, or NULL */
 int cal_holidays_have(int y);                       /* that year was fetched */
 int cal_sunday_first(void);
+void cal_weekday_name(int wd, char *out, size_t n);   /* over a column: Mo, sá, Δευ; wd 0 Sunday */
 void cal_holidays_reread(void);                    /* the setting changed */
 
 /* year.c: the year window; its lists, shared with the edit window */
@@ -103,6 +104,9 @@ CalKey cal_key(int list, const CalEvent *e);        /* to find it again after a 
 int cal_find(const CalKey *key, int *list);         /* its index in *list's dates, -1 gone */
 void cal_changed(void);                             /* a list was saved: drawn anew */
 void cal_say(const char *text);                     /* a line in the year window's status */
+/* pick.c: a small month under a widget, day marked, the days before least switched off (LONG_MIN: none are); taken is
+ * told the day clicked, not when it was closed without one */
+void pick_open(SxWidget *under, long day, long least, void (*taken)(long day, void *data), void *data);
 /* edit.c: a date's window; key NULL: a new one on day (in list) */
 void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day);
 void edit_open_span(SxApp *a, SxWindow *parent, int list, long first, long last);   /* a new one, several days */

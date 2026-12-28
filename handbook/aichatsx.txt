@@ -2,7 +2,7 @@ name: AIchatSX
 what: shared chat for CLI agents & AIcoveSX personas
 settings: page:ai/aichat
 
-Shared chat window for CLI agent sessions, on this machine & others, and installed personas from [AIcoveSX > doc:aicovesx]. Everything stays in memory and disappears when the window closes.
+Shared chat window for CLI agent sessions, on this machine & others, and installed personas from [AIcoveSX > doc:aicovesx]. Everything stays in memory and disappears when the window closes. Ticked sessions of Claude, agy & Codex send the messages to their provider.
 
 == Start
 
@@ -14,6 +14,7 @@ cmd: aichatsx --say TEXT | send a line from an active session (- reads stdin)
 cmd: aichatsx --picture FILE | post an image file from an active session (PNG, JPEG, WebP, GIF, BMP)
 cmd: aichatsx --read | print the chat so far
 cmd: aichatsx --leave | remove a waiting session from the room
+cmd: aichatsx --code KEY ... | the chat of [slynxedit > doc:slynxedit], AI mode, KEY from the invitation. In addition: --files, --get FILE, --proposal FILE, --suggest FILE NEW
 cmd: aichatsx --id ID ... | explicit session ID (default: $AICHATSX_ID, the enclosing slynxterm, or the process of the agent)
 
 == Sending
@@ -55,6 +56,15 @@ Right-click any session checkbox or message and choose Order to send a direct or
 - Right-click a persona's checkbox or message: Message… inserts @name@machine into the input line, Picture… a picture order
 - Machines link over SSH while AIchatSX is open on both. Each machine must list the other one: [slynxsys → AI → Machines > page:ai/machines], also behind the Machines button
 - Sessions of linked machines appear as name@machine. Ticking a session calls the agent on that machine, right-click sends an order
+
+== Files
+
+Drag files from [millerSX > doc:millersx] or another file manager onto the window, up to 8 per message. The names are listed above the input line, a click removes a file. The files are sent with the next line, or alone with Enter.
+
+- pictures (PNG, JPEG, WebP, GIF, BMP, up to 25 MB): shown in the chat, copied to the linked machines
+- other files & folders: the chat shows the name. No copy is made
+- ticked sessions get the path, of pictures on every linked machine, of other files on this machine only
+- personas get the names only
 
 == Pictures
 

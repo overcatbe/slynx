@@ -17,10 +17,15 @@ typedef int (*HubWait)(int fd, const char *id, const char *name, int pid);
 /* a read-only link subscriber (aichatsx --stream, only from below sshd): takes ownership of fd on return 1 */
 typedef int (*HubStream)(int fd);
 
+/* the chat of one slynxedit window (its PID), a socket of its own: aichatsx --code KEY. Before anything else here */
+void hub_code(int key);
+/* a request for that slynxedit: {"do":…}; the answer (malloc'd). 1 done, 0 refused, -1 not there */
+int hub_editor(SxJson *ask, char **answer);
 int hub_parent(int pid);                                /* 0: none */
 int hub_listen(SxApp *app, HubAsked asked, HubWait waited, HubStream streamed);
 int hub_ask(const char *what, const char *id, const char *text, char **answer);
-int hub_wait(const char *id, const char *name, char **out);   /* 1 got text, 0 stopped/replaced, -1 parent gone */
+int hub_wait(const char *id, const char *name, char **out);   /* 1 got text, 0 stopped/replaced, -1 parent gone, 2 --code: slynxedit closed */
+void hub_gone(void);                                          /* the end of a --code window: its socket away */
 int hub_wait_push(SxApp *app, int *fd, const char *text);     /* writes text and closes *fd */
 void hub_wait_stop(SxApp *app, int *fd);                      /* signals --wait to exit without retry and closes *fd */
 int hub_stream_open(void);                                    /* fd reading GUI stream, or -1 */

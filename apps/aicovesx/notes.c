@@ -751,7 +751,7 @@ typedef struct {
     size_t n;
 } Plain;
 
-/* small letters, plain quotes and dashes, one space for any, no * */
+/* small letters, plain quotes and dashes, one space for any, none beside a dash, no * */
 static Plain plain(const char *t)
 {
     static const struct { const char *was, *is; } SIGNS[] = {
@@ -775,11 +775,13 @@ static Plain plain(const char *t)
             one[0] = isspace((unsigned char) t[i]) ? ' ' : (char) tolower((unsigned char) t[i]);
             as = one;
         }
-        if (t[i] == '*' || (as && *as == ' ' && p.n && p.s[p.n - 1] == ' ')) {
+        if (t[i] == '*' || (as && *as == ' ' && p.n && (p.s[p.n - 1] == ' ' || p.s[p.n - 1] == '-'))) {
             i += n;
             continue;
         }
         size_t out = as ? strlen(as) : n;
+        if (as && *as == '-' && p.n && p.s[p.n - 1] == ' ')
+            p.n--;                      /* a quote's dashes come with other spaces (dash.c) */
         for (size_t k = 0; k < out; k++) {
             p.s[p.n] = as ? as[k] : t[i + k];
             p.from[p.n] = i;

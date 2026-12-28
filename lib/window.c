@@ -51,13 +51,13 @@ static SxWindow *create(SxApp *app, int x, int y, int width, int height, int pop
         /* see-through-able: 32 bits with alpha; the compositor blends it over what's below */
         at.colormap = app->argb_cmap;
         at.border_pixel = 0;
-        w->win = XCreateWindow(app->dpy, popup || !app->embed ? app->root : app->embed, x, y, width, height, 0, 32,
+        w->win = XCreateWindow(app->dpy, popup || !app->embed || app->n_windows ? app->root : app->embed, x, y, width, height, 0, 32,
                                InputOutput, app->argb_visual,
                                CWBackPixmap | CWBitGravity | CWOverrideRedirect | CWSaveUnder | CWColormap |
                                    CWBorderPixel, &at);
         w->canvas.argb = 1;
     } else {
-        w->win = XCreateWindow(app->dpy, popup || !app->embed ? app->root : app->embed, x, y, width, height, 0,
+        w->win = XCreateWindow(app->dpy, popup || !app->embed || app->n_windows ? app->root : app->embed, x, y, width, height, 0,
                                CopyFromParent, InputOutput,
                                CopyFromParent, CWBackPixmap | CWBitGravity | CWOverrideRedirect | CWSaveUnder,
                                &at);
@@ -293,7 +293,8 @@ void sx_fit_on_screen(SxApp *app, int px, int py, int *x, int *y, int width, int
 SxWindow *sx_popup_new(SxApp *app, int x, int y, int width, int height, SxPaint paint, SxLayout layout,
                        void *data)
 {
-    sx_fit_on_screen(app, x, y, &x, &y, width, height);     /* on its monitor, off the edge */
+    if (width < DisplayWidth(app->dpy, app->screen) || height < DisplayHeight(app->dpy, app->screen))
+        sx_fit_on_screen(app, x, y, &x, &y, width, height); /* on its monitor, off the edge; the lock covers all of it */
     SxWindow *w = create(app, x, y, width, height, SX_POPUP_LIST, paint, layout, data);
     if (!w)
         return NULL;

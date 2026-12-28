@@ -15,7 +15,7 @@ cmd: slynxart --for folder | Save as… is preset to the AI persona with this fo
 
 == Generate
 
-Paint generates one picture, the status line counts the steps. Stop cancels it, the model stays loaded. Again repeats the shown picture with a new seed.
+Paint generates one picture, the status line counts the steps & shows the time elapsed since Paint. Stop cancels the picture, the model stays loaded. Again repeats the shown picture with a new seed.
 
 set: Prompt | what the picture shows | -
 set: Model | a picture model on this machine or another one | as in Defaults
@@ -26,6 +26,7 @@ set: CFG | how strictly the prompt is followed; Turbo models 1, others 4 to 7 | 
 set: Style | added to every prompt | empty
 set: Looks like | the AI persona's appearance, shown only for its looks | from AIcoveSX
 set: Faces | small faces painted again, in more detail: Off, Gentle, Normal, Strong. Strong can change the expression | Normal
+set: Metadata | writes prompt, settings, time & date into the PNG file, text chunk "parameters", readable for other image programs & for everyone who receives the file. Folder paths & machine names are not included | off
 
 Keep this seed takes over the seed of the shown picture: small changes to the prompt then change the picture only a little.
 
@@ -49,14 +50,14 @@ In AIcoveSX a look is selected in the AI persona's window under Pictures. Looks 
 
 == Pictures
 
-The earlier pictures are shown below the current one, newest first.
+The earlier pictures are shown below the current one, newest first. The status line shows the seed & the time the picture took, if known.
 
 key: Click | restore the picture with all its settings
 key: ←, →, Home, End, wheel | move through the pictures
 key: Right click | Save picture…, Delete (to the trash)
 key: Click on the large picture | open it in slynxview
 
-The picture file doesn't contain the prompt, the .txt beside it does.
+The .txt file beside a picture contains the prompt & the settings, the picture file only if Metadata is on.
 
 == Files
 

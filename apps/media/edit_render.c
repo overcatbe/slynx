@@ -763,7 +763,7 @@ static int build(Argv *a, const char *dir, double t0, double t1, int mode, int f
             /* a picture: where it lies on the canvas, and the part of it that's on the canvas */
             int sw = 0, shh = 0, cx = 0, cy = 0, cwid = 0, chei = 0, vw = 0, vh = 0, ox = 0, oy = 0;
             Turned tu;
-            Moving mo;
+            Moving mo = { 0 };
             static Clip still_one;
             int moves = video && tl_moving(c, off, off + d);
             if (video && c->n_moves && !moves) {    /* its keys, but none of their way in this piece: as it lies */

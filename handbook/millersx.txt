@@ -13,6 +13,8 @@ cmd: millersx --trash | the trash
 cmd: millersx --choose file, folder, any | choose an item for a script, the path goes to stdout
 cmd: millersx --choose save name | choose where to save, asks before a file is replaced
 
+In a file dialog the selection in the preview is valid too: Open, Enter or a double click returns the file. In Save as, a click copies the name.
+
 == Keys
 
 key: ←, → | previous column, into the folder
@@ -47,6 +49,7 @@ key: Ctrl+W, Ctrl+Q | close
 
 key: Middle click on a folder | new window
 key: Shift+wheel, tilt the wheel | scroll the columns sideways
+key: Ctrl+wheel in the Gallery | size of the pictures, up to 256 pixels, for all folders
 key: Drag the edge of a column | change its width; a double click resets it
 key: Drag files | Ctrl copies, Shift moves, both link, Alt or the right button asks
 key: Drag from empty space, Shift+drag | mark files in columns, Gallery, or Details; Ctrl adds to existing marks; Esc cancels and restores previous marks
@@ -115,7 +118,7 @@ set: Restart prompt after updates | on, off | on
 set: Folders show | Gallery, Details | Gallery
 set: Folder sizes | Always, Not on network disks, Never | Not on network disks
 set: Thumbnails | Always, Not on network disks, Never | Not on network disks
-set: Size | Tiny 64, Small 100, Medium 200, Large 400 | Medium
+set: Size | Tiny 64, Small 100, Medium 200, Large 400; sizes between with Ctrl+wheel in the Gallery | Medium
 set: A name under each thumbnail | on, off | on
 set: ffmpeg, pdftoppm, Blender | helpers for previews | on
 set: Tidy the cache once a day | removes old thumbnails | on

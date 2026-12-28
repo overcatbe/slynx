@@ -38,7 +38,8 @@
 #include <string.h>
 #include <unistd.h>
 
-static Atom CLIPBOARD, UTF8, TARGETS, TEXT, PASTE, INCR, GNOME_FILES, URI_LIST, SECRET, PNG, JPEG, HTML;
+static Atom CLIPBOARD, UTF8, TARGETS, TEXT, PASTE, INCR, GNOME_FILES, URI_LIST, SECRET, PNG, JPEG, HTML, BLOCK;
+static char *CLIP_BLOCK;            /* copied as a rectangle too (sx_clip_set_block; NULL: text only) */
 static char *CLIP_HTML;             /* copied as a web page too (sx_clip_set_html; NULL: text only) */
 static unsigned char *IMG_PNG, *IMG_JPEG;    /* a copied picture: as PNG, and its own JPEG (NULL: none) */
 static size_t IMG_PNG_LEN, IMG_JPEG_LEN;
@@ -66,6 +67,7 @@ static void atoms(SxApp *a)
     PNG = XInternAtom(a->dpy, "image/png", False);
     JPEG = XInternAtom(a->dpy, "image/jpeg", False);
     HTML = XInternAtom(a->dpy, "text/html", False);
+    BLOCK = XInternAtom(a->dpy, "application/x-slynx-block", False);
 }
 
 static void paste_done(SxApp *a, const char *text)
@@ -121,6 +123,8 @@ static void forget(SxApp *a)
     IMG_PNG = IMG_JPEG = NULL;
     free(CLIP_HTML);
     CLIP_HTML = NULL;
+    free(CLIP_BLOCK);
+    CLIP_BLOCK = NULL;
     IMG_PNG_LEN = IMG_JPEG_LEN = 0;
     if (a->clip_text) {
         explicit_bzero(a->clip_text, strlen(a->clip_text));
@@ -161,6 +165,50 @@ void sx_clip_set_html(SxApp *a, const char *html, const char *text)
 {
     sx_clip_set(a, text ? text : html, 0);
     CLIP_HTML = strdup(html ? html : "");
+}
+
+/* ---- a rectangle of a text ---- */
+void sx_clip_set_block(SxApp *a, const char *block, const char *text)
+{
+    sx_clip_set(a, text, 0);
+    CLIP_BLOCK = strdup(block);
+}
+
+static void (*BLOCK_CB)(const char *text, const char *block, void *data);
+static void *BLOCK_DATA;
+static int BLOCK_CAME;                  /* the answer is a block, not text */
+
+static void block_got(const char *t, void *data)
+{
+    (void) data;
+    int block = BLOCK_CAME;
+    BLOCK_CAME = 0;
+    BLOCK_CB(block ? NULL : t, block ? t : NULL, BLOCK_DATA);
+}
+
+/* the block is asked for first; an owner that has none is asked for its text then (sx_clip_event) */
+void sx_clip_get_block(SxApp *a, void (*cb)(const char *text, const char *block, void *data), void *data)
+{
+    atoms(a);
+    if (!a->clip_win)
+        a->clip_win = XCreateSimpleWindow(a->dpy, a->root, -10, -10, 1, 1, 0, 0, 0);
+    Window owner = XGetSelectionOwner(a->dpy, CLIPBOARD);
+    if (owner == None || (a->clip_text && owner == a->clip_win)) {      /* nobody's; our own */
+        cb(owner == None || CLIP_BLOCK ? NULL : a->clip_text, owner == None ? NULL : CLIP_BLOCK, data);
+        return;
+    }
+    if (PASTE_CB)
+        paste_done(a, NULL);
+    BLOCK_CB = cb;
+    BLOCK_DATA = data;
+    BLOCK_CAME = 0;
+    PASTE_CB = block_got;
+    PASTE_DATA = NULL;
+    PASTE_TARGET = BLOCK;
+    PASTE_SEL = CLIPBOARD;
+    XConvertSelection(a->dpy, CLIPBOARD, BLOCK, PASTE, a->clip_win, CurrentTime);
+    PASTE_TIMER = sx_after(a, 2000, paste_timeout, NULL);
+    XFlush(a->dpy);
 }
 
 /* ---- a picture ---- */
@@ -614,6 +662,12 @@ int sx_clip_event(SxApp *a, XEvent *ev)
     if (ev->type == SelectionNotify && ev->xselection.requestor == a->clip_win) {
         /* the answer to our paste */
         if (ev->xselection.property == None) {
+            if (PASTE_TARGET == BLOCK) {    /* no rectangle: its text */
+                PASTE_TARGET = UTF8;
+                XConvertSelection(a->dpy, CLIPBOARD, UTF8, PASTE, a->clip_win, CurrentTime);
+                XFlush(a->dpy);
+                return 1;
+            }
             if (PASTE_TARGET == UTF8) {     /* an old program: it may have it as STRING (Latin-1) */
                 PASTE_TARGET = XA_STRING;
                 XConvertSelection(a->dpy, PASTE_SEL ? PASTE_SEL : CLIPBOARD, XA_STRING, PASTE, a->clip_win, CurrentTime);
@@ -635,6 +689,7 @@ int sx_clip_event(SxApp *a, XEvent *ev)
                 text[n] = 0;
             }
             if (text) {
+                BLOCK_CAME = PASTE_TARGET == BLOCK && type == BLOCK;    /* (some give text, whatever they are asked for) */
                 paste_done(a, text);
                 free(text);
             } else {
@@ -660,6 +715,14 @@ int sx_clip_event(SxApp *a, XEvent *ev)
         if (rq->target == TARGETS && CLIP_HTML) {          /* a web page's piece, and its text */
             Atom list[] = { TARGETS, HTML, UTF8, XA_STRING, TEXT };
             XChangeProperty(a->dpy, rq->requestor, prop, XA_ATOM, 32, PropModeReplace, (unsigned char *) list, 5);
+            out.property = prop;
+        } else if (rq->target == TARGETS && CLIP_BLOCK) {       /* a rectangle, and its lines */
+            Atom list[] = { TARGETS, BLOCK, UTF8, XA_STRING, TEXT };
+            XChangeProperty(a->dpy, rq->requestor, prop, XA_ATOM, 32, PropModeReplace, (unsigned char *) list, 5);
+            out.property = prop;
+        } else if (rq->target == BLOCK && CLIP_BLOCK) {
+            XChangeProperty(a->dpy, rq->requestor, prop, BLOCK, 8, PropModeReplace, (unsigned char *) CLIP_BLOCK,
+                            (int) strlen(CLIP_BLOCK));
             out.property = prop;
         } else if (rq->target == HTML && CLIP_HTML) {
             XChangeProperty(a->dpy, rq->requestor, prop, HTML, 8, PropModeReplace, (unsigned char *) CLIP_HTML,

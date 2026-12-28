@@ -31,7 +31,7 @@ static struct {
     SysForm *form;
     PowerConf c;
     SxWidget *charge, *energy, *health, *rate, *limit, *light;
-    SxWidget *saver[2], *dim[2], *off[2], *lock[2], *sleep[2], *lid[2];
+    SxWidget *saver[2], *dim[2], *off[2], *lock[2], *sleep[2], *lid[2], *saver_lock[2];
     int lid_here;                       /* a lid to close (lid_present) */
     SxWidget *dim_to, *button, *warn, *low, *lock_sleep, *limit_dd, *boot, *login_light;
     unsigned token;
@@ -293,6 +293,19 @@ static void on_change(SxWidget *w, void *data)
     form_changed(P.form);
 }
 
+/* no screensaver: none when locked by hand either */
+static void saver_lock_show(void)
+{
+    for (int k = 0; k < 2; k++)
+        sx_widget_disable(P.saver_lock[k], !get_minutes(P.saver[k], P.c.saver[k]));
+}
+
+static void on_saver(SxWidget *w, void *data)
+{
+    saver_lock_show();
+    on_change(w, data);
+}
+
 static void load(SysForm *f)
 {
     power_conf_load(&P.c);
@@ -303,7 +316,9 @@ static void load(SysForm *f)
         set_minutes(P.lock[k], P.c.lock[k]);
         set_minutes(P.sleep[k], P.c.sleep[k]);
         sx_dropdown_set(P.lid[k], P.c.lid[k]);
+        sx_check_set(P.saver_lock[k], P.c.saver_lock[k]);
     }
+    saver_lock_show();
     sx_dropdown_set(P.dim_to, pick(DIM_TO, 5, P.c.dim_to));
     sx_dropdown_set(P.button, P.c.button);
     sx_dropdown_set(P.warn, pick(WARN, 5, P.c.low_warn));
@@ -333,6 +348,7 @@ static int apply(SysForm *f, char *msg, int len)
         P.c.lock[k] = get_minutes(P.lock[k], P.c.lock[k]);
         P.c.sleep[k] = get_minutes(P.sleep[k], P.c.sleep[k]);
         P.c.lid[k] = sx_dropdown_get(P.lid[k]);
+        P.c.saver_lock[k] = sx_check_get(P.saver_lock[k]);
     }
     P.c.dim_to = DIM_TO[sx_dropdown_get(P.dim_to)];
     P.c.button = sx_dropdown_get(P.button);
@@ -420,7 +436,12 @@ static void build(SysForm *f)
         }
         form_group(f, k == 0 ? 0 : G_BAT);
         P.saver[k] = dropdown(win, P.min_names, N_MIN);     /* what it shows: Programs → slynxsaver */
+        sx_widget_on_change(P.saver[k], on_saver, NULL);
         form_row(f, N_("Screensaver after"), P.saver[k]);
+        P.saver_lock[k] = sx_check_new(win, _("Screensaver at once when locked by hand"), 1);
+        sx_widget_on_change(P.saver_lock[k], on_change, NULL);
+        sx_widget_tip(P.saver_lock[k], _("The screensaver covers the lock screen immediately. A key or the mouse shows the password field."));
+        form_row(f, NULL, P.saver_lock[k]);
         P.dim[k] = dropdown(win, P.min_names, N_MIN);
         form_group(f, k == 0 ? G_LIGHT : G_DIM_BAT);
         form_row(f, N_("Dim the screen after"), P.dim[k]);
@@ -463,7 +484,7 @@ static void build(SysForm *f)
 const SysPage page_power = {
     .area = N_("System"), .name = N_("Power"), .id = "system/power",
     .words = "power battery energy brightness screen sleep suspend lock lid button idle dim charge limit "
-             "laptop backlight boot login",
+             "screensaver laptop backlight boot login",
     .about = "The battery, the screen's brightness, and what happens when you leave the computer alone, "
                 "close the lid or press the power button.",
 

@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
 /* Fold: sections that open and close, one at a time, each holding items with tick boxes.
- * The open section lists its items one per row, the whole name readable; a long one scrolls
- * inside (the wheel, with a thin bar on the right), so every header stays in view. A section's own box ticks or clears all of it; it shows a dash when only
+ * The open section lists its items one per row, the whole name readable. When it doesn't all fit, headers
+ * and items scroll as one list (the wheel, a bar on the right as a page's); the open section's header stays
+ * at the top while its items go by. A section's own box ticks or clears all of it; it shows a dash when only
  * some are ticked. With a filter, every section with a match opens and shows only the matches.
  *
  * A click on an item's box ticks it (on_change); a click on its name selects it (on_select).
@@ -25,11 +26,10 @@ typedef struct {
 
 typedef struct {
     char *label;
-    int top;                    /* open and long: the first item shown (scrolled) */
-    int max_top;                /* as far as it goes (from the last paint) */
+    int y;                      /* its header, on the widget (from the last paint) */
 } Section;
 
-enum { R_HEADER, R_BOX, R_NAME, R_AREA };
+enum { R_HEADER, R_BOX, R_NAME };
 typedef struct {
     int kind, index;
     int x, y, w, h;
@@ -44,6 +44,9 @@ typedef struct {
     int open;                   /* the open section, -1 none */
     int sel;                    /* the selected item, -1 none */
     int sel_shown;              /* the selection we last scrolled into view */
+    int top, content;           /* px scrolled; how tall all of it is (from the last paint) */
+    int bring;                  /* 1 + the section just opened or closed: to be brought into view */
+    int bar[4], bar_from, bar_top;      /* the bar's thumb (x, y, w, h; w 0: none); dragged: the mouse and top then (-1: not) */
     char filter[128];
     Rect *rects;                /* where things were drawn, for clicks */
     int n_rects;
@@ -62,8 +65,7 @@ int sx_fold_section(SxWidget *w, const char *label)
 {
     Fold *f = (Fold *) w;
     f->sec = realloc(f->sec, (f->n_sec + 1) * sizeof *f->sec);
-    f->sec[f->n_sec].label = strdup(label);
-    f->sec[f->n_sec].top = 0;
+    f->sec[f->n_sec] = (Section) { .label = strdup(label) };
     sx_widget_redraw(w);
     return f->n_sec++;
 }
@@ -87,7 +89,8 @@ void sx_fold_clear(SxWidget *w)
     free(f->it), free(f->sec);
     f->it = NULL, f->sec = NULL;
     f->n_it = f->n_sec = 0;
-    f->sel = -1;
+    f->sel = f->sel_shown = -1;
+    f->bring = 0;
     sx_widget_redraw(w);
 }
 
@@ -141,8 +144,7 @@ void sx_fold_filter(SxWidget *w, const char *text)
 {
     Fold *f = (Fold *) w;
     snprintf(f->filter, sizeof f->filter, "%s", text ? text : "");
-    for (int s = 0; s < f->n_sec; s++)
-        f->sec[s].top = 0;
+    f->top = 0;
     sx_widget_redraw(w);
 }
 
@@ -258,123 +260,188 @@ static void tick_box(SxWidget *w, SxCanvas *c, int x, int y, int s, int state)
     }
 }
 
+typedef struct { int pad, gap, box, words, hh, ih; } Sizes;
+
+static Sizes sizes(SxApp *a)
+{
+    Sizes z = { .pad = sx_space(a, SX_TO_LABEL), .gap = sx_space(a, SX_ROW), .box = sx_pt(a, 12), .words = sx_space(a, SX_TO_LABEL) };
+    z.hh = sx_font_height(a->font) + z.gap + sx_pt(a, 4.5);     /* a header */
+    z.ih = sx_font_height(a->font) + z.gap;                     /* an item */
+    return z;
+}
+
+/* how many items section s shows, when it's open */
+static int section_rows(Fold *f, int s)
+{
+    int n = 0;
+    for (int i = 0; i < f->n_it && is_open(f, s); i++)
+        n += f->it[i].section == s && matches(f, i);
+    return n;
+}
+
+static int section_tall(const Sizes *z, int rows)
+{
+    return z->hh + (rows ? rows * z->ih + z->gap : 0);
+}
+
+static void clamp_top(Fold *f)
+{
+    if (f->top > f->content - f->base.h)
+        f->top = f->content - f->base.h;
+    if (f->top < 0)
+        f->top = 0;
+}
+
+/* where the scrolling stands now: the section just opened or closed stays under the mouse, as long as all
+ * its items are in view then; else its header goes up, at most to the top. A new selection: into view, once */
+static void settle(Fold *f, const Sizes *z)
+{
+    int y = 0, h = f->base.h;
+    for (int s = 0; s < f->n_sec; s++) {
+        if (!section_shows(f, s))
+            continue;
+        int rows = section_rows(f, s), tall = section_tall(z, rows), at = 0;
+        if (f->bring == s + 1) {
+            f->top = y - f->sec[s].y;
+            if (y + tall > f->top + h)
+                f->top = y + tall - h;
+            if (f->top > y)
+                f->top = y;
+        }
+        if (rows && f->sel >= 0 && f->sel != f->sel_shown && f->it[f->sel].section == s && matches(f, f->sel)) {
+            for (int i = 0; i < f->sel; i++)
+                at += f->it[i].section == s && matches(f, i);
+            int iy = y + z->hh + at * z->ih;
+            if (iy - z->hh < f->top || iy + z->ih > f->top + h)
+                f->top = iy - (h - z->ih) / 2;
+            f->sel_shown = f->sel;
+        }
+        y += tall;
+    }
+    f->bring = 0;
+    f->content = y;
+    clamp_top(f);
+}
+
+static void header_paint(Fold *f, SxCanvas *c, const Sizes *z, int s, int y, int wide)
+{
+    SxWidget *w = &f->base;
+    SxApp *a = w->win->app;
+    SxTheme *t = &a->theme;
+    int open = is_open(f, s), bh = z->hh - sx_pt(a, 1.5);
+    XftColor bar;
+    if (open)                           /* its items go by under it */
+        sx_fill(c, &t->bg, w->x, y, wide, z->hh);
+    sx_color_mix(a, &t->bg, &t->fg, open ? 6 : 3, &bar);
+    sx_rrect(c, &bar, w->x, y, wide, bh, sx_line_px(a, t->radius));
+    int bx = w->x + z->gap;
+    tick_box(w, c, bx, y + (bh - z->box) / 2, z->box, section_state(f, s));
+    int on = 0, n = 0, marked = 0;
+    for (int i = 0; i < f->n_it; i++)
+        if (f->it[i].section == s)
+            n++, on += f->it[i].checked, marked |= f->it[i].mark;
+    char head[192], count[32];
+    snprintf(head, sizeof head, "%s%s", marked ? "★ " : "", f->sec[s].label);
+    sx_text(c, a->font, &t->fg, bx + z->box + z->words, y + (bh - sx_font_height(a->font)) / 2, head);
+    snprintf(count, sizeof count, "%d / %d", on, n);
+    double cx = w->x + wide - z->pad, cy = y + bh / 2.0, k = sx_pt(a, 3), lw = sx_stroke(k, 0.375);
+    sx_text(c, a->font_small, &t->dim, (int) cx - sx_text_width(a, a->font_small, count) - 3 * (int) k,
+            (int) cy - sx_font_height(a->font_small) / 2, count);
+    if (open) {
+        sx_line(c, &t->dim, cx - k, cy - k / 2, cx, cy + k / 2, lw);
+        sx_line(c, &t->dim, cx, cy + k / 2, cx + k, cy - k / 2, lw);
+    } else {
+        sx_line(c, &t->dim, cx - k / 2, cy - k, cx + k / 2, cy, lw);
+        sx_line(c, &t->dim, cx + k / 2, cy, cx - k / 2, cy + k, lw);
+    }
+}
+
+static void item_paint(Fold *f, SxCanvas *c, const Sizes *z, int i, int y, int wide, int last)
+{
+    SxWidget *w = &f->base;
+    SxApp *a = w->win->app;
+    SxTheme *t = &a->theme;
+    int ix = w->x + z->pad, colw = wide - 2 * z->pad;
+    if (i == f->sel) {
+        XftColor tint;
+        sx_color_mix(a, &t->bg, &t->accent, 18, &tint);
+        sx_rrect(c, &tint, ix - z->gap / 2, y, colw - z->gap, z->ih, sx_line_px(a, t->radius));
+    }
+    tick_box(w, c, ix, y + (z->ih - z->box) / 2, z->box, f->it[i].checked ? 2 : 0);
+    sx_canvas_clip(c, ix + z->box + z->words, y, colw - z->box - z->words - z->gap, z->ih);
+    char name[300];
+    snprintf(name, sizeof name, "%s%s", f->it[i].mark ? "★ " : "", f->it[i].label);
+    sx_text(c, a->font, &t->fg, ix + z->box + z->words, y + (z->ih - sx_font_height(a->font)) / 2, name);
+    sx_canvas_unclip(c);
+    if (i != f->sel && !last) {         /* a line between the items */
+        XftColor line;
+        sx_rule_color(a, &line);
+        sx_fill(c, &line, ix, y + z->ih - 1, colw - z->gap, 1);
+    }
+}
+
+/* the bar, as a page's (scroll.c): as tall as the part you see, as far down as you are; the width left beside it */
+static int bar_place(Fold *f)
+{
+    SxWidget *w = &f->base;
+    SxApp *a = w->win->app;
+    f->bar[2] = 0;
+    if (f->content <= w->h || w->h <= 0)
+        return w->w;
+    int bw = sx_pt(a, 4.5), th = (int) ((long) w->h * w->h / f->content), least = sx_pt(a, 18);
+    th = th < least ? least : th;
+    f->bar[0] = w->x + w->w - bw;
+    f->bar[1] = w->y + (int) ((long) (w->h - th) * f->top / (f->content - w->h));
+    f->bar[2] = bw;
+    f->bar[3] = th;
+    return w->w - bw - sx_pt(a, 4.5);
+}
+
 static void paint(SxWidget *w, SxCanvas *c)
 {
     Fold *f = (Fold *) w;
     SxApp *a = w->win->app;
     SxTheme *t = &a->theme;
+    Sizes z = sizes(a);
+    settle(f, &z);
     f->n_rects = 0;
-    int pad = sx_space(a, SX_TO_LABEL), gap = sx_space(a, SX_ROW), box = sx_pt(a, 12), words = sx_space(a, SX_TO_LABEL);
-    int hh = sx_font_height(a->font) + gap + sx_pt(a, 4.5);   /* a header */
-    int ih = sx_font_height(a->font) + gap;              /* an item */
-    int y = w->y, bottom = w->y + w->h;
-    for (int s = 0; s < f->n_sec && y + hh <= bottom; s++) {
+    int wide = bar_place(f), y = w->y - f->top, bottom = w->y + w->h;
+    sx_canvas_clip(c, w->x, w->y, w->w, w->h);
+    for (int s = 0; s < f->n_sec; s++) {
         if (!section_shows(f, s))
             continue;
-        int open = is_open(f, s);
-        /* the header: box, name, how many, and ▸ / ▾ */
-        XftColor bar;
-        sx_color_mix(a, &t->bg, &t->fg, open ? 6 : 3, &bar);
-        sx_rrect(c, &bar, w->x, y, w->w, hh - sx_pt(a, 1.5), sx_line_px(a, t->radius));
-        int bx = w->x + gap, by = y + (hh - sx_pt(a, 1.5) - box) / 2;
-        tick_box(w, c, bx, by, box, section_state(f, s));
-        add_rect(f, R_BOX, -1 - s, bx - gap, y, box + gap + words, hh);
-        int on = 0, n = 0;
-        for (int i = 0; i < f->n_it; i++)
-            if (f->it[i].section == s)
-                n++, on += f->it[i].checked;
-        int marked = 0;
-        for (int i = 0; i < f->n_it; i++)
-            marked |= f->it[i].section == s && f->it[i].mark;
-        char head[192];
-        snprintf(head, sizeof head, "%s%s", marked ? "★ " : "", f->sec[s].label);
-        int ty = y + (hh - sx_pt(a, 1.5) - sx_font_height(a->font)) / 2;
-        sx_text(c, a->font, &t->fg, bx + box + words, ty, head);
-        char count[32];
-        snprintf(count, sizeof count, "%d / %d", on, n);
-        int cw = sx_text_width(a, a->font_small, count);
-        double cx = w->x + w->w - pad, cy = y + (hh - sx_pt(a, 1.5)) / 2.0, k = sx_pt(a, 3), lw = sx_stroke(k, 0.375);
-        sx_text(c, a->font_small, &t->dim, (int) cx - cw - 3 * (int) k,
-                (int) cy - sx_font_height(a->font_small) / 2, count);
-        if (open) {
-            sx_line(c, &t->dim, cx - k, cy - k / 2, cx, cy + k / 2, lw);
-            sx_line(c, &t->dim, cx, cy + k / 2, cx + k, cy - k / 2, lw);
-        } else {
-            sx_line(c, &t->dim, cx - k / 2, cy - k, cx + k / 2, cy, lw);
-            sx_line(c, &t->dim, cx + k / 2, cy, cx - k / 2, cy + k, lw);
-        }
-        add_rect(f, R_HEADER, s, bx + box, y, w->w - box - gap, hh);
-        y += hh;
-        if (!open)
+        int rows = section_rows(f, s), end = y + section_tall(&z, rows), hy = y;
+        if (rows && hy < w->y)          /* open and scrolled: its header stays at the top, until its items end */
+            hy = end - z.gap - z.hh < w->y ? end - z.gap - z.hh : w->y;
+        f->sec[s].y = hy - w->y;
+        if (end <= w->y || y >= bottom) {
+            y = end;
             continue;
-        /* the items, one per row */
-        int idx[1024], m = 0, sel_at = -1;
-        for (int i = 0; i < f->n_it && m < 1024; i++)
-            if (f->it[i].section == s && matches(f, i)) {
-                if (i == f->sel)
-                    sel_at = m;
-                idx[m++] = i;
-            }
-        int colw = w->w - 2 * pad;
-        /* the rows that fit, leaving room for every header still to come: all of them stay in view;
-         * the rest scrolls */
-        int later = 0;
-        for (int s2 = s + 1; s2 < f->n_sec; s2++)
-            later += section_shows(f, s2);
-        int room = (bottom - y - later * hh - gap) / ih;
-        if (room < 1)
-            room = 1;
-        int rows = m < room ? m : room;
-        Section *sc = &f->sec[s];
-        if (sel_at >= 0 && f->sel != f->sel_shown) {    /* a new selection: bring it into view, once */
-            if (sel_at < sc->top || sel_at >= sc->top + rows)
-                sc->top = sel_at - rows / 2;
-            f->sel_shown = f->sel;
         }
-        sc->max_top = m - rows;
-        if (sc->top > m - rows)
-            sc->top = m - rows;
-        if (sc->top < 0)
-            sc->top = 0;
-        int items_bottom = y + rows * ih;
-        add_rect(f, R_AREA, s, w->x, y, w->w, items_bottom - y);
-        if (m > rows) {                 /* where we are: a thin bar on the right */
-            int bw = sx_pt(a, 2.25) > 2 ? sx_pt(a, 2.25) : 2, track = items_bottom - y;
-            int th = track * rows / m, tt = track * sc->top / m;
-            if (th < sx_pt(a, 12))
-                th = sx_pt(a, 12);
-            if (tt + th > track)
-                tt = track - th;
-            sx_rrect(c, &t->border, w->x + w->w - bw - sx_pt(a, 1.5), y, bw, track, bw / 2);
-            sx_rrect(c, &t->accent, w->x + w->w - bw - sx_pt(a, 1.5), y + tt, bw, th, bw / 2);
-            colw -= bw + sx_pt(a, 4.5);
-        }
-        sx_canvas_clip(c, w->x, y, w->w, items_bottom - y);
-        for (int row = 0; row < rows; row++) {
-            int i = idx[sc->top + row];
-            int ix = w->x + pad, iy = y + row * ih;
-            if (i == f->sel) {
-                XftColor tint;
-                sx_color_mix(a, &t->bg, &t->accent, 18, &tint);
-                sx_rrect(c, &tint, ix - gap / 2, iy, colw - gap, ih, sx_line_px(a, t->radius));
+        add_rect(f, R_BOX, -1 - s, w->x, hy, z.box + z.gap + z.words, z.hh);   /* (before the items: over them) */
+        add_rect(f, R_HEADER, s, w->x + z.gap + z.box, hy, wide - z.box - z.gap, z.hh);
+        int iy = y + z.hh, row = 0;
+        for (int i = 0; i < f->n_it && row < rows && iy < bottom; i++) {
+            if (f->it[i].section != s || !matches(f, i))
+                continue;
+            row++;
+            if (iy + z.ih > w->y) {
+                int ix = w->x + z.pad;
+                item_paint(f, c, &z, i, iy, wide, row == rows);
+                add_rect(f, R_BOX, i, ix - z.gap / 2, iy, z.box + z.gap, z.ih);
+                add_rect(f, R_NAME, i, ix + z.box + z.gap / 2, iy, wide - 2 * z.pad - z.box - z.gap, z.ih);
             }
-            tick_box(w, c, ix, iy + (ih - box) / 2, box, f->it[i].checked ? 2 : 0);
-            add_rect(f, R_BOX, i, ix - gap / 2, iy, box + gap, ih);
-            sx_canvas_clip(c, ix + box + words, iy, colw - box - words - gap, ih);
-            char name[300];
-            snprintf(name, sizeof name, "%s%s", f->it[i].mark ? "★ " : "", f->it[i].label);
-            sx_text(c, a->font, &t->fg, ix + box + words, iy + (ih - sx_font_height(a->font)) / 2, name);
-            sx_canvas_unclip(c);
-            add_rect(f, R_NAME, i, ix + box + gap / 2, iy, colw - box - gap, ih);
-            if (i != f->sel && row < rows - 1) {    /* a line between the items */
-                XftColor line;
-                sx_rule_color(a, &line);
-                sx_fill(c, &line, ix, iy + ih - 1, colw - gap, 1);
-            }
+            iy += z.ih;
         }
-        sx_canvas_unclip(c);
-        y += rows * ih + gap;
+        header_paint(f, c, &z, s, hy, wide);
+        y = end;
     }
+    if (f->bar[2]) {
+        XftColor thumb;
+        sx_color_mix(a, &t->bg, &t->fg, f->bar_from >= 0 ? 45 : 25, &thumb);
+        sx_rrect(c, &thumb, f->bar[0], f->bar[1], f->bar[2], f->bar[3], f->bar[2] / 2);
+    }
+    sx_canvas_unclip(c);
 }
 
 /* ---- the mouse and the keys ---- */
@@ -388,22 +455,21 @@ static void toggle_section(Fold *f, int s)
     sx_widget_changed(&f->base);
 }
 
-/* the wheel over an open section's items: they scroll, as long as they can */
+static int scroll_to(Fold *f, int top)
+{
+    int was = f->top;
+    f->top = top;
+    clamp_top(f);
+    sx_widget_redraw(&f->base);
+    return f->top != was;
+}
+
+/* the wheel: three rows a notch; at an end the page goes on */
 static int fold_scroll(SxWidget *w, int x, int y, int dir)
 {
+    (void) x; (void) y;
     Fold *f = (Fold *) w;
-    x += w->x, y += w->y;
-    for (int r = 0; r < f->n_rects; r++) {
-        Rect *q = &f->rects[r];
-        if (q->kind != R_AREA || x < q->x || y < q->y || x >= q->x + q->w || y >= q->y + q->h)
-            continue;
-        Section *sc = &f->sec[q->index];
-        if ((dir < 0 && sc->top <= 0) || (dir > 0 && sc->top >= sc->max_top))
-            return 0;
-        sc->top += 3 * dir;             /* paint keeps it in range */
-        return 1;
-    }
-    return 0;
+    return scroll_to(f, f->top + 3 * dir * sizes(w->win->app).ih);
 }
 
 static void press(SxWidget *w, int x, int y, int button)
@@ -412,15 +478,21 @@ static void press(SxWidget *w, int x, int y, int button)
     x += w->x, y += w->y;
     if (button != Button1)
         return;
+    f->bar_from = -1;
+    if (f->bar[2] && x >= f->bar[0] - sx_pt(w->win->app, 3)) {     /* the bar: held, or above or below it a view on */
+        if (y < f->bar[1] || y >= f->bar[1] + f->bar[3])
+            scroll_to(f, f->top + (y < f->bar[1] ? -w->h : w->h));
+        else
+            f->bar_from = y, f->bar_top = f->top;
+        return;
+    }
     for (int r = 0; r < f->n_rects; r++) {
         Rect *q = &f->rects[r];
         if (x < q->x || y < q->y || x >= q->x + q->w || y >= q->y + q->h)
             continue;
-        if (q->kind == R_AREA)
-            continue;                   /* the area behind the items: a click there is for them */
         if (q->kind == R_HEADER) {
             f->open = f->open == q->index ? -1 : q->index;    /* one open at a time */
-            f->sec[q->index].top = 0;
+            f->bring = q->index + 1;
             if (f->open >= 0 && f->on_open)
                 f->on_open(w, f->open_data);
             sx_window_relayout(w->win);     /* taller or shorter now (sx_fold_height) */
@@ -447,6 +519,12 @@ static void press(SxWidget *w, int x, int y, int button)
 static void drag(SxWidget *w, int x, int y)
 {
     Fold *f = (Fold *) w;
+    if (f->bar_from >= 0) {
+        int room = w->h - f->bar[3];
+        if (room > 0)
+            scroll_to(f, f->bar_top + (int) ((long) (y + w->y - f->bar_from) * (f->content - w->h) / room));
+        return;
+    }
     if (!f->on_drag || f->drag_item < 0)
         return;
     x += w->x, y += w->y;
@@ -462,6 +540,10 @@ static void release(SxWidget *w, int x, int y, int inside)
     (void) inside;
     Fold *f = (Fold *) w;
     int item = f->drag_item, was = f->dragging;
+    if (f->bar_from >= 0) {
+        f->bar_from = -1;
+        sx_widget_redraw(w);
+    }
     f->drag_item = -1;
     f->dragging = 0;
     if (was && f->on_drag)
@@ -518,7 +600,8 @@ SxWidget *sx_fold_new(SxWindow *win)
     f->base.visible = f->base.focusable = 1;
     f->open = -1;
     f->sel = -1;
-    f->drag_item = -1;
+    f->sel_shown = -1;
+    f->drag_item = f->bar_from = -1;
     sx_window_add(win, &f->base);
     return &f->base;
 }

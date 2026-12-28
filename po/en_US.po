@@ -175,6 +175,10 @@ msgstr "Git colors"
 msgid "The first tag sets the colour"
 msgstr "The first tag sets the color"
 
+#: apps/slynxsys/pages/programs.c
+msgid "Colours from"
+msgstr "Colors from"
+
 #: apps/slynxsys/pages/terminal.c:325
 msgid "Colours in detail ▾"
 msgstr "Colors in detail ▾"

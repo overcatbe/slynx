@@ -21,6 +21,7 @@
  * own in the persona's chats/ (your task, its answer), so it shows in the chats window. A job that
  * runs once is paused after it ran. */
 #define _GNU_SOURCE
+#include "dash.h"
 #include "buf.h"
 #include "jobs.h"
 #include "notice.h"
@@ -816,6 +817,10 @@ int job_run(const char *persona_id, const char *job_id)
             free(body);
             SxJson *res = code == 0 && out.s ? sx_json_parse(out.s, (size_t) -1, NULL) : NULL;
             SxJson *msg = sx_json_get(sx_json_at(sx_json_get(res, "choices"), 0), "message");
+            char *said = dashes_all(sx_json_str(sx_json_get(msg, "content")));
+            if (said)
+                sx_json_set(msg, "content", sx_json_new_string(said));
+            free(said);
             const char *text = sx_json_str(sx_json_get(msg, "content"));
             const char *e = sx_json_str(sx_json_get(sx_json_get(res, "error"), "message"));
             SxJson *calls = sx_json_get(msg, "tool_calls");

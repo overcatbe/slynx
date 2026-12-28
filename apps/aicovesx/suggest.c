@@ -7,7 +7,10 @@
  * writes it (bytes here, turned at reading and writing), so the files go both ways. */
 #define _GNU_SOURCE
 #include "suggest.h"
+#include "dash.h"
 #include <ctype.h>
+#include <wchar.h>
+#include <wctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -431,6 +434,22 @@ static void collapse_blank(char *s)
     *w = 0;
 }
 
+static char *blank_lines(char *s)       /* each line end twice (s is taken) */
+{
+    size_t n = strlen(s);
+    char *t = malloc(2 * n + 1), *o = t;
+    if (!t)
+        return s;
+    for (const char *p = s; *p; p++) {
+        *o++ = *p;
+        if (*p == '\n' && p[1] && p[1] != '\n')
+            *o++ = '\n';
+    }
+    *o = 0;
+    free(s);
+    return t;
+}
+
 static int has_blank_line(const char *s)
 {
     while (isspace((unsigned char) *s))
@@ -452,6 +471,8 @@ int sug_diff(const char *old, const char *new_, size_t at, const char *by, Sug *
         return 0;
     if (!has_blank_line(old))
         collapse_blank(nw);
+    else if (!has_blank_line(nw))       /* the model leaves the empty lines between paragraphs out: they are no change */
+        nw = blank_lines(nw);
     Tok *a, *b;
     int na = tokens(old, &a), nb = tokens(nw, &b);
     Op *ops;
@@ -683,7 +704,8 @@ int sug_load(const WrProject *p, const char *file, const char *text, Sug **out)
             continue;
         v[n].at = chars_to_bytes(text, (size_t) at);
         v[n].old = strdup(old);
-        v[n].new_ = strdup(nw);
+        size_t ol = strlen(old);
+        v[n].new_ = dashes_between(text, v[n].at, nw, strncmp(text + v[n].at, old, ol) ? "" : text + v[n].at + ol);
         snprintf(v[n].by, sizeof v[n].by, "%s", sx_json_str_or(sx_json_get(s, "by"), ""));
         v[n].time = sx_json_double(sx_json_get(s, "time"), 0);
         n++;
@@ -839,5 +861,235 @@ int sug_parts(const char *text, size_t from, size_t to, size_t **starts, size_t 
             (*lens)[k++] = stop - (size_t) begin;
         }
     }
+    return k;
+}
+
+/* ---- whole sentences ---- */
+static int in_words(const char *word, size_t n, const char *const *list)
+{
+    for (; *list; list++)
+        if (strlen(*list) == n && !strncasecmp(*list, word, n))
+            return 1;
+    return 0;
+}
+
+static int sign_at(const char *s, const char *const *list)     /* one of them stands at s: its length */
+{
+    for (; *list; list++)
+        if (!strncmp(s, *list, strlen(*list)))
+            return (int) strlen(*list);
+    return 0;
+}
+
+/* does a new sentence begin after the full stop (or ! ? …) at text[i]? Then where, else 0. In doubt not: a sentence too
+ * long can still be read, half a one can't. line: where its line begins */
+static size_t sentence_after(const char *text, size_t line, size_t i)
+{
+    static const char *const END[] = { ".", "!", "?", "…", "。", "！", "？", NULL },
+        *const CLOSE[] = { "\"", "'", "”", "’", "“", "»", "«", "›", "‹", ")", "]", "*", "_", NULL },
+        *const OPEN[] = { "\"", "'", "“", "‘", "„", "‚", "«", "»", "‹", "›", "(", "[", "*", "_", "–", "—", "¿", "¡", NULL },
+        *const SHORT[] = { "mr", "mrs", "ms", "dr", "prof", "st", "jr", "sr", "vs", "etc", "e.g", "i.e", "no", "nr", "vol", "fig",
+                           "hr", "fr", "z.b", "d.h", "bzw", "usw", "ca", "u.a", "sra", "dra", "ud", "uds", "p.ej", "κ", "π.χ", NULL };
+    int k = sign_at(text + i, END), dot = text[i] == '.', wide = k == 3 && strncmp(text + i, "…", 3);
+    if (!k)
+        return 0;
+    size_t e = i + (size_t) k;
+    if (dot && text[e] != '.') {
+        size_t w = i;                   /* the word before it: Mr. J. e.g. */
+        while (w > line && !strchr(" \t(\"'", text[w - 1]))
+            w--;
+        size_t chars = 0;
+        for (size_t c = w; c < i; c++)
+            chars += ((unsigned char) text[c] & 0xc0) != 0x80;
+        if (in_words(text + w, i - w, SHORT) || (chars == 1 && !isdigit((unsigned char) text[w])))
+            return 0;
+    }
+    while ((k = sign_at(text + e, END)) || (k = sign_at(text + e, CLOSE)))
+        e += (size_t) k;
+    size_t n = e;
+    while (text[n] == ' ' || text[n] == '\t')
+        n++;
+    if (!text[n] || text[n] == '\n')
+        return 0;                       /* the line ends here */
+    if (n == e)
+        return wide ? n : 0;            /* 3.5, slynx.org */
+    size_t c = n;
+    while ((k = sign_at(text + c, OPEN)))
+        c += (size_t) k;
+    wchar_t ch = 0;
+    mbstate_t st = { 0 };
+    size_t got = mbrtowc(&ch, text + c, MB_CUR_MAX, &st);
+    return got && got < (size_t) -2 && iswalpha((wint_t) ch) && !iswlower((wint_t) ch) ? n : 0;
+}
+
+/* the sentence around [a, b): from where the one with a begins to where the one with b ends (the space after it is its
+ * own). a == b between two sentences: nothing */
+void sug_sentence(const char *text, size_t a, size_t b, size_t *from, size_t *to)
+{
+    size_t line = a, end = b;
+    while (line > 0 && text[line - 1] != '\n')
+        line--;
+    if (b > a && text[b - 1] == '\n')
+        end = b;                        /* whole lines */
+    else
+        while (text[end] && text[end] != '\n')
+            end++;
+    *from = line, *to = end;
+    if (a == b && (a == line || a == end)) {
+        *from = *to = a;
+        return;
+    }
+    for (size_t i = line, first = line; i < end; i++) {
+        if (text[i] == '\n') {
+            first = i + 1;
+            continue;
+        }
+        size_t n = ((unsigned char) text[i] & 0xc0) == 0x80 ? 0 : sentence_after(text, first, i);
+        if (!n)
+            continue;
+        if (n <= a)
+            *from = n;
+        if (n >= b && n < *to)
+            *to = n;
+        i = n - 1;
+    }
+    if (a == b && a == *from)
+        *to = a;
+}
+
+static int words_in(const char *s)
+{
+    int n = 0;
+    for (; *s; s++)
+        n += !strchr(" \t\n", *s) && (!s[1] || strchr(" \t\n", s[1]));
+    return n;
+}
+
+int sug_small(const Sug *s)
+{
+    return !strchr(s->old, '\n') && !strchr(s->new_, '\n') && words_in(s->old) <= 3 && words_in(s->new_) <= 3;
+}
+
+static size_t line_ends(const char *s)  /* a run of spaces with a line end in it begins at s: its length, else 0 */
+{
+    size_t k = strspn(s, " \t\r\n");
+    return k && memchr(s, '\n', k) ? k : 0;
+}
+
+static int paragraphs(const char *s)    /* how many such runs */
+{
+    int n = 0;
+    for (size_t k; *s; s += k ? k : 1)
+        n += (k = line_ends(s)) != 0;
+    return n;
+}
+
+/* the changes paragraph by paragraph: between them only a line end more or less isn't one, the text keeps its own. As
+ * many paragraphs before and after: a change for each; else (joined, parted) as it is. How many (*out malloc'd) */
+static int by_paragraph(const Sug *s, int n, Sug **out)
+{
+    int most = 1, k = 0;
+    for (int i = 0; i < n; i++)
+        most += paragraphs(s[i].old) + 1;
+    Sug *v = calloc((size_t) most, sizeof *v);
+    for (int i = 0; v && i < n; i++) {
+        const char *o = s[i].old, *w = s[i].new_;
+        int same = paragraphs(o) == paragraphs(w);
+        for (int more = 1; more;) {
+            size_t ol = 0, wl = 0, oe = 0, we = 0;
+            if (same) {
+                while (o[ol] && !(oe = line_ends(o + ol)))
+                    ol++;
+                while (w[wl] && !(we = line_ends(w + wl)))
+                    wl++;
+            } else {
+                ol = strlen(o), wl = strlen(w);
+            }
+            if (ol != wl || memcmp(o, w, ol)) {     /* (only the dashes differ: no change, see below) */
+                v[k].at = s[i].at + (size_t) (o - s[i].old);
+                v[k].old = strndup(o, ol);
+                v[k].new_ = strndup(w, wl);
+                snprintf(v[k].by, sizeof v[k].by, "%s", s[i].by);
+                v[k].time = s[i].time;
+                v[k].flip = s[i].flip;
+                if (v[k].old && v[k].new_ && (dashes_wanted() || !dashes_only(v[k].old, v[k].new_)))
+                    k++;
+                else
+                    free(v[k].old), free(v[k].new_);
+            }
+            more = oe && we;
+            o += ol + oe, w += wl + we;
+        }
+    }
+    *out = v;
+    return k;
+}
+
+int sug_sentences(const char *text, const Sug *all, int n_all, Sug **out)
+{
+    Sug *s;
+    int n = by_paragraph(all, n_all, &s);
+    size_t len = strlen(text), pos = 0;
+    Sug *v = calloc((size_t) (n ? n : 1), sizeof *v);
+    int k = 0;
+    *out = v;
+    for (int i = 0; v && i < n;) {
+        size_t ol = strlen(s[i].old), a, b;
+        if (s[i].at < pos || s[i].at + ol > len) {      /* over the one before, or not there */
+            i++;
+            continue;
+        }
+        sug_sentence(text, s[i].at, s[i].at + ol, &a, &b);
+        if (a < pos)
+            a = pos;
+        int j = i + 1;
+        for (size_t last = s[i].at + ol; j < n; j++) {  /* the others that begin in it: it may grow with them */
+            size_t jl = strlen(s[j].old), a2, b2;
+            if (s[j].at < last || s[j].at + jl > len)
+                continue;
+            sug_sentence(text, s[j].at, s[j].at + jl, &a2, &b2);
+            if (a2 >= b)
+                break;
+            b = b2 > b ? b2 : b;
+            last = s[j].at + jl;
+        }
+        Sug *g = &v[k++];
+        snprintf(g->by, sizeof g->by, "%s", s[i].by);
+        g->time = s[i].time;
+        g->flip = s[i].flip;
+        if (j == i + 1 && sug_small(&s[i])) {
+            g->at = s[i].at;
+            g->old = strdup(s[i].old);
+            g->new_ = strdup(s[i].new_);
+        } else {
+            char *nw = NULL;
+            size_t nn = 0, at = a;
+            FILE *f = open_memstream(&nw, &nn);
+            for (int q = i; f && q < j; q++) {
+                size_t ql = strlen(s[q].old);
+                if (s[q].at < at || s[q].at + ql > len)
+                    continue;
+                fwrite(text + at, 1, s[q].at - at, f);
+                fputs(s[q].new_, f);
+                at = s[q].at + ql;
+            }
+            if (f) {
+                fwrite(text + at, 1, b - at, f);
+                fclose(f);
+            }
+            g->at = a;
+            g->old = strndup(text + a, b - a);
+            g->new_ = nw;
+        }
+        if (!g->old || !g->new_) {
+            free(g->old), free(g->new_);
+            memset(g, 0, sizeof *g);
+            k--;
+            break;
+        }
+        pos = g->at + strlen(g->old);
+        i = j;
+    }
+    sug_free(s, n);
     return k;
 }

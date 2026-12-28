@@ -70,7 +70,7 @@ When a chat fills the context, the oldest messages are summarised. The AI person
 
 Included are Buddy, Balthazar the Unsupervised, Scotty. Scotty knows this Handbook, always the installed version: the line handbook: yes at the top of persona.txt gives it to any AI persona. Knowledge holds files it works from: text, Markdown, PDF, EPUB, Word, HTML. Small files are sent completely, large ones are searched.
 
-persona-settings.txt contains the sentences all AI personas get in addition to their prompt. Never write contains single words no AI persona may use.
+persona-settings.txt contains the sentences all AI personas get in addition to their prompt. Never write contains single words no AI persona may use. Long dashes, in the same window, replaces long dashes by short ones in all output of the AI personas: chat, Writing, jobs, summaries, AIchatSX; not in code. Files: only .txt & .md, only new or changed lines. Text typed by the user is not changed. On by default.
 
 == Rights
 
@@ -97,11 +97,25 @@ Post the result in AIchatSX: the answer & its pictures also appear in AIchatSX, 
 
 == Writing
 
-Longer texts as projects with chapters. Talk discusses the open chapter with an AI persona, its changes are proposed in the text: Take, No, Edit…, Take all, No to all. Memory keeps notes on each chapter, the cast, the threads; what the user edits is locked. Keep versions saves every change with git.
+Longer texts as projects with chapters. Talk discusses the open chapter with an AI persona, proposed changes appear in the text, see Changes below. Memory keeps notes on each chapter, the cast, the threads; what the user edits is locked. Keep versions saves every change with git.
 
 Review puts notes on the open chapter: a dotted line in the text, a list at the right. They never change the text. Check works without a model: phrases from the Slop list…, many gestures close together, long dialogue, repeated words, sentences that start alike, "It wasn't X. It was Y." from three on. Review lets the AI persona chosen in Talk read the chapter, or only the selected part, with the story memory & write notes: the passage, the kind, why, sometimes a suggestion. "gives it away" means a character shows too early what they would hide; it works best with the cast in Memory. A chapter too long for the model is read in parts. Without notes, the reason is in Talk.
 
+Changes are proposed by whole sentences:
+
+- the chapter shows the new sentence, changed words in the accent colour; from 40 % new words on, the whole sentence
+- a click switches between the new & the old sentence, the old one dimmed. Nothing is decided by the click
+- deleted words are dimmed, or marked by a wedge under the line
+- right click: Take the new, Keep the old, Edit…
+- Edit… opens the version shown, as a whole sentence, in a window; Take it or Ctrl+Enter copies the text into the chapter
+- above the text: previous & next change, Take all, Dismiss all
+- Ctrl+Z restores a change after Take the new or Keep the old, also a change deleted with the surrounding text
+- the arrow keys move the cursor into a changed sentence, for typing there
+- undecided changes are kept when the window is closed. File, export, word count & copied text contain the old version until a change is taken; words selected within a new sentence are copied as shown
+
 Try it puts a suggestion into the text as a change to take or decline. Ask… takes the note to Talk. Dismiss means it isn't a problem, Check won't bring it back. If a passage changes too much, its note is outdated. The notes are gone when the window is closed.
+
+The borders beside the text set the width of the columns, the widths are kept. Below the minimum width the chapters are hidden, a double click on the border shows them again. A double click on the right border restores the default width.
 
 Cast… opens beside the Writing window, always for the chapter open there; a tick is saved at once. It sets who is in the chapter: the AI persona gets only their entries of the cast. Without a pick it's whoever is named in the chapter.
 
@@ -110,6 +124,12 @@ Import… reads pasted text, HTML, PDF, Markdown. Export… writes Markdown, pla
 If a chapter can't be saved, it stays open. Closing the window asks then: Stay here, Close anyway. Closing AIcoveSX saves the chapter too & asks about a changed AI persona or job. The windows for a message, a summary, the model settings, File access & Never write ask too, if something isn't saved.
 
 key: Ctrl+S | save; otherwise within a minute
+key: Ctrl+B | hide or show the chapters
+key: Alt+→, Alt+←, F8, F7 | next, previous change
+key: Alt+↓ | switch between the new & the old sentence
+key: Alt+Enter, Alt+Delete | Take the new, Keep the old
+key: Menu | the menu of the change at the cursor
+key: Ctrl+Z | undo; after Take the new or Keep the old the change is undecided again
 
 == Export, import an AI persona
 

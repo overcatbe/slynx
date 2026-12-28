@@ -26,6 +26,7 @@
 #include <sys/stat.h>
 
 #define SAVE_EVERY 60000            /* ms: changed text is written to its file once a minute */
+#define NEW_SENTENCE 40             /* %: so many of its words new, and the whole sentence is in the accent */
 #define COUNT_AFTER 1000            /* ms without typing before word counts and labels catch up */
 
 static struct {
@@ -37,10 +38,16 @@ static struct {
     SxWidget *rtabs;                    /* the right panel: Talk | Review | Memory */
     int rtab;
     SxWidget *new_ch, *del_ch, *up, *down, *done, *cast;
+    SxWidget *lgrip, *rgrip;            /* between the chapters and the text, the text and the right panel */
+    int left_w, right_w;                /* their widths as dragged (1 = SX_STORED pt; 0: as at first) */
+    int left_shut, left_was, from;      /* the chapters hidden; left_w and the width when a drag began */
+    struct { char *text, *after; Sug *s; int n, cur; } back[30];    /* Ctrl+Z after Take or No: as it was */
+    int n_back;
+    int n_word, bulk;               /* the marks of changed words, after the changes'; all are being decided */
     int n_note, note_now;           /* Review's marks (review.c): in the editor before the changes'; the one looked at, -1 */
     /* changes waiting (suggest.c): marks in the editor, two each (old, new); who and when of each */
-    SxWidget *s_lbl, *s_prev, *s_next, *s_take, *s_no, *s_edit, *s_take_all, *s_no_all;
-    struct { char by[128]; double time; } *smeta;
+    SxWidget *s_lbl, *s_prev, *s_next, *s_take_all, *s_no_all;
+    struct { char by[128]; double time; char *hid, *hidn; int flip; } *smeta;     /* hid: the file's words, not in the editor; flip: they are, the new ones not (hidn) */
     int n_sug, cur_sug, sug_decided, sug_timer;
     char file[16];                  /* the chapter in the editor ("" none) */
     char *saved_text;               /* its text as in the file */
@@ -53,8 +60,9 @@ static struct {
 static int pad(void) { return sx_space(W.app, SX_TO_LABEL); }
 static WrProject *project(void) { return W.cur >= 0 && W.cur < W.np ? &W.pr[W.cur] : NULL; }
 
-/* ---- changes waiting: the editor holds the chapter with each change's new text right after its
- * old text (old: struck, new: on an accent ground); the file has only what's taken ---- */
+/* ---- changes waiting, as whole sentences (sug_sentences): the new one stands in the text, its changed words in the
+ * accent; the old one is in smeta (hid), a click shows it instead. The editor holds all that, the file only what's taken.
+ * Its marks: Review's notes, two for each change (old, new; hid: the old one is empty), the changed words ---- */
 static SxCodeMark *marks_all(int *n)
 {
     int k = sx_textbox_marks_get(W.editor, NULL, 0);
@@ -66,24 +74,106 @@ static SxCodeMark *marks_all(int *n)
 static SxCodeMark *marks_now(int *n)        /* the changes' only */
 {
     SxCodeMark *m = marks_all(n);
-    *n = *n > W.n_note ? *n - W.n_note : 0;
+    *n = *n > W.n_note + W.n_word ? *n - W.n_note - W.n_word : 0;
     if (m && W.n_note)
         memmove(m, m + W.n_note, sizeof *m * (size_t) *n);
     return m;
 }
 
+static const char *hidden(int i, const SxCodeMark *m);
+
+/* the words that differ in each new sentence, as marks after the n in *all; how many */
+static int words_marked(SxCodeMark **all, int n, const SxCodeMark *changes, int nc)
+{
+    char *t = nc && !W.bulk ? strdup(sx_textbox_get(W.editor)) : NULL;
+    int words = 0;
+    for (int i = 0; t && i + 1 < nc; i += 2) {
+        const SxCodeMark *o = &changes[i], *nw = &changes[i + 1];
+        if (SX_MARK_KIND(nw->kind) != SX_MARK_TEXT || nw->to <= nw->from)
+            continue;
+        const char *hid = hidden(i / 2, changes);
+        char *os = hid ? strdup(hid) : strndup(t + o->from, o->to - o->from), *ns = strndup(t + nw->from, nw->to - nw->from);
+        Sug *d = NULL;
+        int k = os && ns ? sug_diff(os, ns, 0, "", &d) : 0;
+        long more = 0;
+        int fresh = 0, whole;               /* much of it is new: a new sentence, all of it (the rest is alike by chance) */
+        for (int j = 0; j < k; j++)
+            fresh += wr_words(d[j].new_);
+        whole = ns && fresh * 100 >= NEW_SENTENCE * wr_words(ns);
+        SxCodeMark *a = k ? realloc(*all, sizeof *a * (size_t) (n + words + k + 1)) : NULL;
+        if (a)
+            *all = a;
+        if (a && whole) {
+            size_t nl = strlen(ns);
+            while (nl && strchr(" \t\n", ns[nl - 1]))
+                nl--;
+            a[n + words++] = (SxCodeMark) { nw->from, nw->from + nl, SX_MARK_NEW };
+        }
+        for (int j = 0; a && !whole && j < k; j++) {
+            size_t at = (size_t) ((long) d[j].at + more), nl = strlen(d[j].new_);
+            if (nl && at + nl <= strlen(ns) && !memcmp(ns + at, d[j].new_, nl))
+                a[n + words++] = (SxCodeMark) { nw->from + at, nw->from + at + nl, SX_MARK_NEW };
+            else if (!nl && hid && at <= strlen(ns))        /* words that only went: nothing else would tell */
+                a[n + words++] = (SxCodeMark) { nw->from + at, nw->from + at, SX_MARK_GAP };
+            more += (long) nl - (long) strlen(d[j].old);
+        }
+        sug_free(d, k);
+        free(os);
+        free(ns);
+    }
+    free(t);
+    return words;
+}
+
+/* all the marks: these notes, these changes, the words in them */
+static void marks_set(const SxCodeMark *notes, int nn, const SxCodeMark *changes, int nc)
+{
+    SxCodeMark *all = calloc((size_t) (nn + nc + 1), sizeof *all);
+    if (!all)
+        return;
+    if (nn)
+        memcpy(all, notes, sizeof *all * (size_t) nn);
+    if (nc)
+        memcpy(all + nn, changes, sizeof *all * (size_t) nc);
+    int words = words_marked(&all, nn + nc, changes, nc);
+    sx_textbox_marks(W.editor, all, nn + nc + words);
+    W.n_note = nn;
+    W.n_word = words;
+    free(all);
+}
+
 static void marks_put(const SxCodeMark *changes, int n)     /* with Review's before them, as they are */
 {
     int k;
-    SxCodeMark *m = marks_all(&k), *all = realloc(m, sizeof *all * (size_t) (W.n_note + n + 1));
-    if (!all) {
-        free(m);
-        return;
-    }
-    if (n)
-        memcpy(all + W.n_note, changes, sizeof *all * (size_t) n);
-    sx_textbox_marks(W.editor, all, W.n_note + n);
-    free(all);
+    SxCodeMark *m = marks_all(&k);
+    if (m)
+        marks_set(m, W.n_note, changes, n);
+    free(m);
+}
+
+/* change i's old words that aren't in the editor, NULL: they are. m: the changes' marks. Its new words deleted by hand:
+ * the old ones went with them (Ctrl+Z brings both) */
+static const char *hidden(int i, const SxCodeMark *m)
+{
+    return W.smeta && i < W.n_sug && m[2 * i + 1].to > m[2 * i + 1].from ? W.smeta[i].hid : NULL;
+}
+
+static const char *hidden_new(int i, const SxCodeMark *m)    /* its new ones, while the old ones are shown */
+{
+    return W.smeta && i < W.n_sug && m[2 * i].to > m[2 * i].from ? W.smeta[i].hidn : NULL;
+}
+
+static int nothing_left(int i, const SxCodeMark *m)     /* all of change i deleted by hand */
+{
+    return m[2 * i].to <= m[2 * i].from && m[2 * i + 1].to <= m[2 * i + 1].from;
+}
+
+static void smeta_free(void)
+{
+    for (int i = 0; W.smeta && i < W.n_sug; i++)
+        free(W.smeta[i].hid), free(W.smeta[i].hidn);
+    free(W.smeta);
+    W.smeta = NULL;
 }
 
 static void mark_now(void)              /* the change or note you're on, shown stronger */
@@ -94,49 +184,71 @@ static void mark_now(void)              /* the change or note you're on, shown s
 static void new_text(const char *text)      /* into the editor: no marks in it yet */
 {
     sx_textbox_set(W.editor, text);
-    W.n_note = 0;
+    W.n_note = W.n_word = 0;
     W.note_now = -1;
 }
 
-/* the chapter as its file has it: the editor's text without the new parts */
-static char *chapter_text(void)
+/* [from, to) of the editor as the file has it: without the new parts, with the old words that aren't in the editor */
+static char *file_piece(const char *t, size_t from, size_t to)
 {
-    char *t = strdup(sx_textbox_get(W.editor));
-    if (!t || !W.n_sug)
-        return t;
     int nm;
     SxCodeMark *m = marks_now(&nm);
-    size_t n = strlen(t);
-    char *keep = malloc(n + 1);
-    if (!keep) {
-        free(m);
-        return t;
+    char *out = NULL;
+    size_t n = 0, at = from, len = strlen(t);
+    FILE *f = open_memstream(&out, &n);
+    to = to < len ? to : len;
+    for (int i = 0; f && m && 2 * i + 1 < nm; i++) {
+        const SxCodeMark *nw = &m[2 * i + 1];
+        if (nw->to <= from || nw->from >= to)
+            continue;
+        if (nw->from > at)
+            fwrite(t + at, 1, nw->from - at, f);
+        if (hidden(i, m))
+            fputs(hidden(i, m), f);
+        at = nw->to > at ? nw->to : at;
     }
-    memset(keep, 1, n);
-    for (int i = 1; i < nm; i += 2)
-        for (size_t k = m[i].from; k < m[i].to && k < n; k++)
-            keep[k] = 0;
-    size_t w = 0;
-    for (size_t k = 0; k < n; k++)
-        if (keep[k])
-            t[w++] = t[k];
-    t[w] = 0;
-    free(keep);
+    if (f) {
+        if (to > at)
+            fwrite(t + at, 1, to - at, f);
+        fclose(f);
+    }
     free(m);
-    return t;
+    return out;
+}
+
+/* the chapter as its file has it */
+static char *chapter_text(void)
+{
+    const char *t = sx_textbox_get(W.editor);
+    return W.n_sug ? file_piece(t, 0, strlen(t)) : strdup(t);
+}
+
+/* Ctrl+C: the chapter's text, not both versions; only a piece of the new one selected: that */
+static char *copied(SxWidget *w, size_t from, size_t to, void *d)
+{
+    (void) d;
+    int nm, inside = 0;
+    SxCodeMark *m = marks_now(&nm);
+    for (int i = 1; m && i < nm; i += 2)
+        inside |= from >= m[i].from && to <= m[i].to;
+    free(m);
+    return inside ? strndup(sx_textbox_get(w) + from, to - from) : file_piece(sx_textbox_get(w), from, to);
 }
 
 /* a place in the editor as a place in the file (inside a new part: where it begins) */
 static size_t in_file(size_t off, const SxCodeMark *m, int nm)
 {
-    size_t minus = 0;
+    long minus = 0;
     for (int i = 1; i < nm; i += 2) {
+        const char *hid = hidden(i / 2, m);
+        if (m[i].from >= off)
+            continue;
         if (m[i].to <= off)
-            minus += m[i].to - m[i].from;
-        else if (m[i].from < off)
-            minus += off - m[i].from;
+            minus += (long) (m[i].to - m[i].from) - (long) (hid ? strlen(hid) : 0);
+        else
+            minus += (long) (off - m[i].from);
     }
-    return off - minus;
+    return (size_t) ((long) off - minus);
 }
 
 static size_t to_file(size_t off)
@@ -151,13 +263,15 @@ static size_t to_file(size_t off)
 /* a place in the file as a place in the editor (end: where something ends, before a new part right there) */
 static size_t in_editor(size_t at, int end, const SxCodeMark *m, int nm)
 {
-    size_t plus = 0;
+    long plus = 0;
     for (int i = 1; i < nm; i += 2) {
-        size_t here = m[i].from - plus;         /* new parts come in order */
-        if (here < at || (here == at && !end))
-            plus += m[i].to - m[i].from;
+        long here = (long) m[i].from - plus, fl = hidden(i / 2, m) ? (long) strlen(hidden(i / 2, m)) : 0;     /* they come in order */
+        if (fl && here < (long) at && (long) at < here + fl)
+            return end ? m[i].to : m[i].from;   /* in words that aren't in the editor */
+        if (here + fl < (long) at || (here + fl == (long) at && (fl || !end)))
+            plus += (long) (m[i].to - m[i].from) - fl;
     }
-    return at + plus;
+    return (size_t) ((long) at + plus);
 }
 
 /* ---- Review's notes: dotted lines (an unseen one is only followed) ---- */
@@ -169,9 +283,7 @@ static void note_marks_set(size_t (*spans)[2], const unsigned char *unseen, int 
         all[i] = (SxCodeMark) { in_editor(spans[i][0], 0, m, nm), in_editor(spans[i][1], 1, m, nm),
                                 unseen[i] ? 0 : SX_MARK_NOTE };
     if (m && all) {
-        memcpy(all + n, m, sizeof *all * (size_t) nm);
-        sx_textbox_marks(W.editor, all, n + nm);
-        W.n_note = n;
+        marks_set(all, n, m, nm);
         W.note_now = now;
         mark_now();
     }
@@ -183,6 +295,7 @@ static int note_marks_get(size_t (*spans)[2], int max)
 {
     int k, n = W.n_note < max ? W.n_note : max;
     SxCodeMark *m = marks_all(&k);
+    k -= W.n_word;
     for (int i = 0; m && i < n; i++) {
         spans[i][0] = in_file(m[i].from, m + W.n_note, k - W.n_note);
         spans[i][1] = in_file(m[i].to, m + W.n_note, k - W.n_note);
@@ -219,11 +332,14 @@ static int sug_now(Sug **out)
     int n = 0;
     for (int i = 0; v && t && i < W.n_sug && 2 * i + 1 < nm; i++) {
         SxCodeMark *o = &m[2 * i], *nw = &m[2 * i + 1];
-        if (o->to <= o->from && nw->to <= nw->from)
-            continue;                   /* nothing left of it */
-        v[n].at = to_file(o->from);
-        v[n].old = strndup(t + o->from, o->to > o->from ? o->to - o->from : 0);
-        v[n].new_ = strndup(t + nw->from, nw->to > nw->from ? nw->to - nw->from : 0);
+        if (nothing_left(i, m))
+            continue;
+        const char *hid = hidden(i, m);
+        v[n].at = in_file(hid ? nw->from : o->from, m, nm);
+        v[n].old = hid ? strdup(hid) : strndup(t + o->from, o->to > o->from ? o->to - o->from : 0);
+        const char *hidn = hidden_new(i, m);
+        v[n].new_ = hidn ? strdup(hidn) : strndup(t + nw->from, nw->to > nw->from ? nw->to - nw->from : 0);
+        v[n].flip = W.smeta[i].flip;
         snprintf(v[n].by, sizeof v[n].by, "%s", W.smeta[i].by);
         v[n].time = W.smeta[i].time;
         n++;
@@ -242,21 +358,30 @@ static int by_at(const void *a, const void *b)
 
 static void sug_bar(void);
 
-/* the editor anew: the file's text with these changes laid in (sorted, none over another) */
-static void lay_in(const char *ft, Sug *s, int n)
+static int seen_in(const char *s)       /* more than spaces */
 {
-    if (n)
-        qsort(s, (size_t) n, sizeof *s, by_at);
+    return s[strspn(s, " \t\n")] != 0;
+}
+
+/* the editor anew: the file's text with these changes laid in (sorted, none over another), as whole sentences */
+static void lay_in(const char *ft, Sug *words, int n_words)
+{
+    if (n_words)
+        qsort(words, (size_t) n_words, sizeof *words, by_at);
+    Sug *s;
+    int n = sug_sentences(ft, words, n_words, &s);
     size_t fl = strlen(ft), cap = fl + 1;
     for (int i = 0; i < n; i++)
         cap += strlen(s[i].new_);
     char *doc = malloc(cap);
     SxCodeMark *m = calloc((size_t) (2 * n + 1), sizeof *m);
-    free(W.smeta);
+    smeta_free();
+    W.n_sug = 0;
     W.smeta = calloc((size_t) (n ? n : 1), sizeof *W.smeta);
     if (!doc || !m || !W.smeta) {
         free(doc);
         free(m);
+        sug_free(s, n);
         return;
     }
     size_t pos = 0, d = 0;
@@ -267,11 +392,22 @@ static void lay_in(const char *ft, Sug *s, int n)
             continue;                   /* over the one before, or not there */
         memcpy(doc + d, ft + pos, s[i].at - pos);
         d += s[i].at - pos;
-        m[2 * k] = (SxCodeMark) { d, d + ol, SX_MARK_OLD };
-        memcpy(doc + d, ft + s[i].at, ol);
-        d += ol;
-        size_t nl = strlen(s[i].new_);
-        m[2 * k + 1] = (SxCodeMark) { d, d + nl, SX_MARK_NEW };
+        int small = sug_small(&s[i]), hide = seen_in(s[i].old) && seen_in(s[i].new_);
+        W.smeta[k].flip = s[i].flip && hide;
+        if (W.smeta[k].flip) {          /* a click showed the old ones: only they stand there */
+            hide = 0;
+            W.smeta[k].hidn = strdup(s[i].new_);
+        }
+        if (hide) {                     /* only the new words stand there */
+            m[2 * k] = (SxCodeMark) { d, d, SX_MARK_OLD | SX_MARK_ID(2 * k + 1) };
+            W.smeta[k].hid = strdup(s[i].old);
+        } else {
+            m[2 * k] = (SxCodeMark) { d, d + ol, SX_MARK_OLD | SX_MARK_ID(2 * k + 1) };
+            memcpy(doc + d, ft + s[i].at, ol);
+            d += ol;
+        }
+        size_t nl = W.smeta[k].flip ? 0 : strlen(s[i].new_);
+        m[2 * k + 1] = (SxCodeMark) { d, d + nl, (small ? SX_MARK_NEW : SX_MARK_TEXT) | SX_MARK_ID(2 * k + 2) };
         memcpy(doc + d, s[i].new_, nl);
         d += nl;
         pos = s[i].at + ol;
@@ -284,12 +420,13 @@ static void lay_in(const char *ft, Sug *s, int n)
     doc[d] = 0;
     W.loading = 1;
     new_text(doc);
+    W.n_sug = k;                        /* (marks_put asks hidden()) */
     marks_put(m, 2 * k);
     W.loading = 0;
-    W.n_sug = k;
     W.cur_sug = k ? 0 : -1;
     free(doc);
     free(m);
+    sug_free(s, n);
     sug_bar();
 }
 
@@ -400,84 +537,49 @@ static int leave(const char *note)
 /* ---- the chapters ---- */
 static void fill_list(const char *select);
 
-/* ---- the bar over the editor while changes wait: N waiting · this one: “old” → “new”, by X ---- */
-static void short_piece(const char *s, char *out, size_t n)  /* one line, about 40 letters */
-{
-    if (!*s) {
-        snprintf(out, n, "%s", _("nothing"));
-        return;
-    }
-    int only_space = 1;
-    for (const char *p = s; *p; p++)
-        only_space &= *p == ' ' || *p == '\n';
-    if (only_space) {
-        snprintf(out, n, "%s", strchr(s, '\n') ? "¶" : _("space"));
-        return;
-    }
-    size_t k = 0, chars = 0;
-    for (const char *p = s; *p && k + 5 < n && chars < 40; p++) {
-        out[k++] = *p == '\n' ? ' ' : *p;
-        if (((unsigned char) *p & 0xc0) != 0x80)
-            chars++;
-    }
-    while (k && ((unsigned char) out[k - 1] & 0xc0) == 0x80)
-        k--;
-    if (k && (unsigned char) out[k - 1] >= 0xc0)
-        k--;
-    out[k] = 0;
-    if (strlen(s) > k)
-        snprintf(out + k, n - k, "…");
-}
-
+/* ---- the bar over the editor while changes wait: ◀ ▶ Take all, Dismiss all, how many ---- */
 static void sug_bar(void)
 {
     if (!W.s_lbl)
         return;
-    int on = W.n_sug > 0;
-    SxWidget *all[] = { W.s_lbl, W.s_prev, W.s_next, W.s_take, W.s_no, W.s_edit, W.s_take_all, W.s_no_all };
-    for (int i = 0; i < 8; i++)
-        sx_widget_show(all[i], on);
-    if (on) {
+    int nk, left = 0;                   /* those deleted by hand don't count */
+    SxCodeMark *mk = marks_now(&nk);
+    for (int i = 0; mk && 2 * i + 1 < nk; i++)
+        left += !nothing_left(i, mk);
+    free(mk);
+    SxWidget *all[] = { W.s_prev, W.s_next, W.s_take_all, W.s_no_all, W.s_lbl };
+    for (int i = 0; i < 5; i++)
+        sx_widget_show(all[i], left > 0);
+    if (left) {
         if (W.cur_sug < 0 || W.cur_sug >= W.n_sug)
             W.cur_sug = 0;
-        int nm;
-        SxCodeMark *m = marks_now(&nm);
-        char *t = strdup(sx_textbox_get(W.editor)), o[200] = "", n[200] = "", line[700];
-        if (t && 2 * W.cur_sug + 1 < nm) {
-            SxCodeMark *a = &m[2 * W.cur_sug], *b = &m[2 * W.cur_sug + 1];
-            char *os = strndup(t + a->from, a->to > a->from ? a->to - a->from : 0);
-            char *ns = strndup(t + b->from, b->to > b->from ? b->to - b->from : 0);
-            short_piece(os ? os : "", o, sizeof o);
-            short_piece(ns ? ns : "", n, sizeof n);
-            free(os);
-            free(ns);
-        }
-        const char *by = W.smeta ? W.smeta[W.cur_sug].by : "";
-        snprintf(line, sizeof line, _("%d changes waiting · this one: “%s” → “%s”%s%s"), W.n_sug, o, n,
-                 *by ? _(", by ") : "", by);
+        char line[120];
+        snprintf(line, sizeof line, ngettext("%d change waiting", "%d changes waiting", (unsigned long) left), left);
         sx_label_set(W.s_lbl, line);
-        free(t);
-        free(m);
     }
     mark_now();
     if (W.win)
         sx_window_relayout(W.win);
 }
 
-static void sug_go(int i)               /* to change i: its new text selected, in view */
+static void sug_go(int i)               /* to change i: the cursor there, in view */
 {
     if (!W.n_sug) {                     /* none left: the bar goes */
         sug_bar();
         return;
     }
-    W.cur_sug = (i % W.n_sug + W.n_sug) % W.n_sug;
-    W.note_now = -1;
-    int nm;
+    int nm, step = i < W.cur_sug ? -1 : 1;
     SxCodeMark *m = marks_now(&nm);
+    i = (i % W.n_sug + W.n_sug) % W.n_sug;
+    for (int k = 0; m && k < W.n_sug && 2 * i + 1 < nm && nothing_left(i, m); k++)
+        i = ((i + step) % W.n_sug + W.n_sug) % W.n_sug;     /* one deleted by hand: on to the next */
+    W.cur_sug = i;
+    W.note_now = -1;
     if (2 * W.cur_sug + 1 < nm) {
         SxCodeMark *a = &m[2 * W.cur_sug], *b = &m[2 * W.cur_sug + 1];
         size_t from = a->from < b->from ? a->from : b->from, to = b->to > a->to ? b->to : a->to;
-        sx_textbox_select_bytes(W.editor, from, to);
+        sx_textbox_select_bytes(W.editor, to, to);      /* all of it in view; nothing selected, a key would replace it */
+        sx_textbox_select_bytes(W.editor, from, from);
     }
     free(m);
     sug_bar();
@@ -488,20 +590,79 @@ static void sug_drop(int i)
 {
     int nm;
     SxCodeMark *m = marks_now(&nm);
-    if (2 * i + 1 < nm) {
+    free(W.smeta[i].hid), free(W.smeta[i].hidn);
+    if (i < W.n_sug - 1)
+        memmove(&W.smeta[i], &W.smeta[i + 1], sizeof *W.smeta * (size_t) (W.n_sug - i - 1));
+    W.n_sug--;
+    W.smeta[W.n_sug].hid = W.smeta[W.n_sug].hidn = NULL;    /* (moved, or freed) */
+    if (m && 2 * i + 1 < nm) {          /* (after smeta: the words are looked for with it) */
         memmove(&m[2 * i], &m[2 * i + 2], sizeof *m * (size_t) (nm - 2 * i - 2));
         marks_put(m, nm - 2);
     }
     free(m);
-    if (i < W.n_sug - 1)
-        memmove(&W.smeta[i], &W.smeta[i + 1], sizeof *W.smeta * (size_t) (W.n_sug - i - 1));
-    W.n_sug--;
     W.sug_decided = 1;
     if (W.cur_sug >= W.n_sug)
         W.cur_sug = W.n_sug - 1;
 }
 
 static void typed(SxWidget *w, void *d);
+
+/* ---- Take and No taken back: Ctrl+Z in the text would bring the words again, but not the change ---- */
+static void back_free(int i)
+{
+    free(W.back[i].text);
+    free(W.back[i].after);
+    sug_free(W.back[i].s, W.back[i].n);
+}
+
+static void back_forget(void)
+{
+    while (W.n_back)
+        back_free(--W.n_back);
+}
+
+static void back_note(void)             /* before a decision */
+{
+    enum { MOST = sizeof W.back / sizeof *W.back };
+    if (W.n_back == MOST) {
+        back_free(0);
+        memmove(W.back, W.back + 1, sizeof *W.back * (size_t) (--W.n_back));
+    }
+    W.back[W.n_back].text = chapter_text();
+    W.back[W.n_back].after = NULL;
+    W.back[W.n_back].cur = W.cur_sug;
+    W.back[W.n_back].n = sug_now(&W.back[W.n_back].s);
+    W.n_back++;
+}
+
+static void back_noted(void)            /* and after it */
+{
+    if (W.n_back)
+        W.back[W.n_back - 1].after = chapter_text();
+    sx_textbox_undo_forget(W.editor);
+}
+
+static int back_take(void)              /* Ctrl+Z: 1 when that was a decision */
+{
+    if (!W.n_back || sx_textbox_undo_steps(W.editor))
+        return 0;                       /* typed since: that first */
+    int i = --W.n_back, cur = W.back[i].cur;
+    char *now = chapter_text();
+    int same = now && W.back[i].after && W.back[i].text && !strcmp(now, W.back[i].after);
+    free(now);
+    if (same) {
+        review_leave();
+        lay_in(W.back[i].text, W.back[i].s, W.back[i].n);
+        review_chapter_changed();
+        W.uncommitted = 1;
+        typed(W.editor, NULL);
+        sug_go(cur);
+    }
+    back_free(i);
+    if (!same)
+        back_forget();
+    return same;
+}
 
 /* take (its old text goes) or decline (its new text goes) change i */
 static void sug_decide(int i, int take)
@@ -513,50 +674,232 @@ static void sug_decide(int i, int take)
         return;
     }
     SxCodeMark gone = take ? m[2 * i] : m[2 * i + 1];
+    const char *put = take ? hidden_new(i, m) : hidden(i, m);   /* the words that count and aren't there */
     free(m);
-    if (gone.to > gone.from)
-        sx_textbox_replace_bytes(W.editor, gone.from, gone.to, "");
+    if (!W.bulk)
+        back_note();
+    char *back = put ? strdup(put) : NULL;
+    if (gone.to > gone.from || back)
+        sx_textbox_replace_bytes(W.editor, gone.from, gone.to, back ? back : "");
+    free(back);
     sug_drop(i);
+    if (!W.bulk)
+        back_noted();
     typed(W.editor, NULL);              /* saved as typing is */
     sug_go(W.cur_sug);
 }
 
-static void s_prev_clicked(SxWidget *w, void *d) { (void) w; (void) d; sug_go(W.cur_sug - 1); }
-static void s_next_clicked(SxWidget *w, void *d) { (void) w; (void) d; sug_go(W.cur_sug + 1); }
-static void s_take_clicked(SxWidget *w, void *d) { (void) w; (void) d; sug_decide(W.cur_sug, 1); }
-static void s_no_clicked(SxWidget *w, void *d) { (void) w; (void) d; sug_decide(W.cur_sug, 0); }
+static void s_prev_clicked(SxWidget *w, void *d) { (void) w; (void) d; sug_go(W.cur_sug - 1); sx_window_focus(W.win, W.editor); }
+static void s_next_clicked(SxWidget *w, void *d) { (void) w; (void) d; sug_go(W.cur_sug + 1); sx_window_focus(W.win, W.editor); }
 
-static void edit_answer(int button, const char *text, void *d)
+static void width_put(const char *key, int width)
 {
-    int i = (int) (intptr_t) d;
-    if (button != 1 || i < 0 || i >= W.n_sug)
+    char v[16] = "";
+    if (width)
+        snprintf(v, sizeof v, "%d", width);
+    talk_state_put(key, v);
+}
+
+static int stored(int px)
+{
+    return (int) (sx_to_pt(W.app, px) / SX_STORED + 0.5);
+}
+
+/* ---- Edit…: the version that is shown (the click chose it), its whole sentence, in a window of its own. Take it: what
+ * stands there then goes into the chapter, the change is done. The window stays open while others are decided or
+ * another chapter is shown: the change is looked for again by its words ---- */
+static struct {
+    SysDialog *d;
+    SxWidget *text;
+    char file[16], *project;            /* whose chapter it is */
+    char *old, *new_, *pre, *post;      /* the change; a small one: what its sentence has before and after it */
+    int nth, alike;                     /* the same change may wait in several places: which of them (from 0), of how many */
+    int (*key)(SxWindow *w, KeySym ks, unsigned state, void *data);     /* the dialog's own keys */
+} E;
+
+static void edit_forget(void)
+{
+    free(E.project), free(E.old), free(E.new_), free(E.pre), free(E.post);
+    memset(&E, 0, sizeof E);
+}
+
+static void edit_gone(SysDialog *d, void *data)
+{
+    (void) data;
+    SxWindow *win = form_window(sys_dialog_form(d));
+    width_put("edit-width", stored(win->w));
+    width_put("edit-height", stored(win->h));
+    if (d == E.d)                       /* another change's window may be there already */
+        edit_forget();
+}
+
+/* from a to b in the file's text ft: change j, with the rest of its sentence when it is a small one (never into the
+ * change before or after it) */
+static void edit_span(const char *ft, const Sug *v, int n, int j, size_t *a, size_t *b)
+{
+    size_t at = v[j].at, end = at + strlen(v[j].old), from = at, to = end;
+    if (sug_small(&v[j]))
+        sug_sentence(ft, at, end, &from, &to);
+    size_t lo = j ? v[j - 1].at + strlen(v[j - 1].old) : 0, hi = j + 1 < n ? v[j + 1].at : strlen(ft);
+    from = from < lo ? lo : from;
+    to = to > hi ? hi : to;
+    *a = from < at ? from : at;
+    *b = to > end ? to : end;
+}
+
+static int edit_same(const char *ft, const Sug *v, int n, int j)
+{
+    size_t a, b, at = v[j].at, end = at + strlen(v[j].old);
+    if (strcmp(v[j].old, E.old) || strcmp(v[j].new_, E.new_))
+        return 0;
+    edit_span(ft, v, n, j, &a, &b);
+    return at - a == strlen(E.pre) && !strncmp(ft + a, E.pre, at - a) && b - end == strlen(E.post) && !strncmp(ft + end, E.post, b - end);
+}
+
+/* where it is among v, -1: gone. One of several alike was decided meanwhile: nobody knows which, so gone too, not guessed */
+static int edit_find(const char *ft, const Sug *v, int n)
+{
+    int at = -1, k = 0;
+    for (int j = 0; j < n; j++)
+        if (edit_same(ft, v, n, j) && k++ == E.nth)
+            at = j;
+    return k == E.alike ? at : -1;
+}
+
+static void edit_take(SxWidget *w, void *data)
+{
+    (void) w, (void) data;
+    WrProject *p = project();
+    char *ft = p && E.project && !strcmp(p->id, E.project) && !strcmp(W.file, E.file) ? chapter_text() : NULL;
+    Sug *v = NULL;
+    int n = ft ? sug_now(&v) : 0, j = ft ? edit_find(ft, v, n) : -1;
+    if (j < 0) {
+        sys_dialog_status(E.d, _("This change is gone. Your text stays here."));
+        sug_free(v, n);
+        free(ft);
         return;
-    int nm;
-    SxCodeMark *m = marks_now(&nm);
-    if (2 * i + 1 < nm) {               /* its new text as edited, then taken */
-        SxCodeMark nw = m[2 * i + 1];
-        sx_textbox_replace_bytes(W.editor, nw.from, nw.to, text ? text : "");
     }
-    free(m);
-    sug_decide(i, 1);
+    size_t a, b;
+    edit_span(ft, v, n, j, &a, &b);
+    size_t lead = a + strspn(ft + a, " \t\n"), trail = b;       /* the spaces and line ends around it stay the chapter's */
+    lead = lead > b ? a : lead;
+    while (trail > lead && strchr(" \t\n", ft[trail - 1]))
+        trail--;
+    char *mine = strdup(sx_textbox_get(E.text)), *put = mine ? sx_trim(mine) : NULL, *doc = NULL;
+    if (put && asprintf(&doc, "%.*s%s%s", (int) lead, ft, put, ft + (*put ? trail : b)) < 0)
+        doc = NULL;
+    free(mine);
+    if (doc) {
+        long more = (long) strlen(doc) - (long) strlen(ft);
+        int top = sx_textbox_top(W.editor);
+        back_note();                    /* one step for Ctrl+Z */
+        review_leave();
+        free(v[j].old), free(v[j].new_);
+        memmove(&v[j], &v[j + 1], sizeof *v * (size_t) (--n - j));
+        for (int k = j; k < n; k++)
+            v[k].at = (size_t) ((long) v[k].at + more);
+        lay_in(doc, v, n);
+        W.sug_decided = 1;
+        W.uncommitted = 1;
+        back_noted();
+        review_chapter_changed();
+        typed(W.editor, NULL);          /* saved as typing is */
+        file_select(lead, lead);        /* what's in view stays; then on to the next one, as after Take */
+        sx_textbox_set_top(W.editor, top);
+        sug_go(j < W.n_sug ? j : W.n_sug - 1);
+    }
+    sug_free(v, n);
+    free(ft);
+    if (doc)
+        sys_dialog_close(E.d);
+    free(doc);
+}
+
+static void edit_cancel(SxWidget *w, void *data)
+{
+    (void) w;
+    sys_dialog_close(data);
+}
+
+static int edit_key(SxWindow *w, KeySym ks, unsigned state, void *data)
+{
+    if ((ks == XK_Return || ks == XK_KP_Enter) && state & ControlMask) {
+        edit_take(NULL, NULL);
+        return 1;
+    }
+    return E.key ? E.key(w, ks, state, data) : 0;
 }
 
 static void s_edit_clicked(SxWidget *w, void *d)
 {
-    (void) w;
-    (void) d;
-    int nm, i = W.cur_sug;
+    (void) w, (void) d;
+    if (E.d && sys_dialog_changed(E.d)) {       /* one is open and not taken: that one first */
+        sys_dialog_raise(E.d);
+        sys_dialog_leave(E.d);
+        return;
+    }
+    if (E.d) {
+        sys_dialog_close(E.d);          /* closed after this event: edit_gone() comes when the next one is open */
+        edit_forget();
+    }
+    WrProject *p = project();
+    int nm, j = 0, n;
     SxCodeMark *m = marks_now(&nm);
-    char *t = strdup(sx_textbox_get(W.editor)), *now = NULL;
-    if (t && 2 * i + 1 < nm)
-        now = strndup(t + m[2 * i + 1].from, m[2 * i + 1].to - m[2 * i + 1].from);
-    free(t);
+    for (int k = 0; m && k < W.cur_sug && 2 * k + 1 < nm; k++)
+        j += !nothing_left(k, m);
     free(m);
-    static const char *const B[] = { N_("Cancel"), N_("Take it") };
-    const char *b[2] = { _(B[0]), _(B[1]) };
-    sx_ask_text(W.app, W.win, _("Edit, then take"), _("The new text:"), now ? now : "", -1, b, 2, edit_answer,
-                (void *) (intptr_t) i);
-    free(now);
+    char *ft = chapter_text();
+    Sug *v;
+    n = sug_now(&v);
+    if (!p || !ft || j >= n) {
+        sug_free(v, n);
+        free(ft);
+        return;
+    }
+    size_t a, b, at = v[j].at, end = at + strlen(v[j].old);
+    edit_span(ft, v, n, j, &a, &b);
+    E.pre = strndup(ft + a, at - a);
+    E.post = strndup(ft + end, b - end);
+    E.old = strdup(v[j].old);
+    E.new_ = strdup(v[j].new_);
+    E.project = strdup(p->id);
+    snprintf(E.file, sizeof E.file, "%s", W.file);
+    for (int k = 0; k < n; k++)
+        if (edit_same(ft, v, n, k)) {
+            E.nth += k < j;
+            E.alike++;
+        }
+    char *all = NULL;                   /* the old one: when that is shown, or there are only words to go */
+    if (asprintf(&all, "%s%s%s", E.pre, v[j].flip || !seen_in(v[j].new_) ? E.old : E.new_, E.post) < 0)
+        all = NULL;
+    sug_free(v, n);
+    free(ft);
+    char kept[2][16];
+    talk_state_get("edit-width", kept[0], sizeof kept[0]);
+    talk_state_get("edit-height", kept[1], sizeof kept[1]);
+    int ww = atoi(kept[0]), wh = atoi(kept[1]);
+    E.d = sys_dialog_new(N_("Edit"), NULL, ww > 0 && ww < 10000 ? ww * SX_STORED : 510, wh > 0 && wh < 10000 ? wh * SX_STORED : 240,
+                         edit_gone, NULL);
+    if (!E.d) {
+        free(all);
+        edit_forget();
+        return;
+    }
+    SysForm *f = sys_dialog_form(E.d);
+    SxWindow *win = form_window(f);
+    form_full_width(f);
+    E.text = sx_textbox_new(win, all ? sx_trim(all) : "", 5);
+    free(all);
+    sx_textbox_wrap(E.text, 1);
+    form_fill_down(f, E.text, 75);
+    sys_dialog_button(E.d, N_("Cancel"), SX_BUTTON_NORMAL, edit_cancel);
+    sx_widget_tip(sys_dialog_button(E.d, N_("Take it"), SX_BUTTON_ACCENT, edit_take), "Ctrl+Enter");
+    E.key = win->on_key;
+    win->on_key = edit_key;
+    sys_dialog_ready(E.d);
+    sys_dialog_asks(E.d, NULL);
+    sys_dialog_near_pointer(E.d);
+    sx_window_focus(win, E.text);
 }
 
 static void all_answer(int button, void *d)
@@ -564,8 +907,12 @@ static void all_answer(int button, void *d)
     int take = (int) (intptr_t) d;
     if (button != 1)
         return;
+    back_note();
+    W.bulk = 1;                         /* the words aren't looked for again each time */
     while (W.n_sug)
         sug_decide(W.n_sug - 1, take);
+    W.bulk = 0;
+    back_noted();
 }
 
 static void sug_all(int take)
@@ -580,7 +927,113 @@ static void sug_all(int take)
     snprintf(q, sizeof q, take ? _("Take all %d changes?") : _("Decline all %d changes?"), W.n_sug);
     static const char *const B[] = { N_("Cancel"), N_("Yes") };
     const char *b[2] = { _(B[0]), _(B[1]) };
-    sx_ask(W.app, W.win, take ? _("Take all") : _("No to all"), q, b, 2, all_answer, (void *) (intptr_t) take);
+    sx_ask(W.app, W.win, take ? _("Take all") : _("Dismiss all"), q, b, 2, all_answer, (void *) (intptr_t) take);
+}
+
+/* ---- a click on a change: its old text, its new one; a right click: Take the new, Keep the old, Edit… ---- */
+static int change_of(int mark)          /* which change a mark belongs to, -1: none */
+{
+    int nm, i = mark - W.n_note, found = -1;
+    if (i < 0)
+        return -1;
+    SxCodeMark *m = marks_now(&nm);
+    if (i < nm) {
+        found = i / 2;
+    } else {                            /* a changed word: the sentence it is in */
+        int k;
+        SxCodeMark *all = marks_all(&k);
+        for (int j = 0; all && mark < k && 2 * j + 1 < nm && found < 0; j++)
+            if (all[mark].from >= m[2 * j + 1].from && all[mark].to <= m[2 * j + 1].to)
+                found = j;
+        free(all);
+    }
+    free(m);
+    return found < W.n_sug ? found : -1;
+}
+
+/* a click on a change: its old text stands there instead of the new one, or the new one again. Nothing is decided by it */
+static int change_clicked(SxWidget *w, int mark, int click, void *d)
+{
+    (void) d;
+    int i = change_of(mark), nm;
+    SxCodeMark *m = i >= 0 ? marks_now(&nm) : NULL;
+    int can = m && (hidden(i, m) || hidden_new(i, m));
+    free(m);
+    if (!can || !click)
+        return can;
+    int top = sx_textbox_top(w);
+    m = marks_now(&nm);
+    if (!m)
+        return 0;
+    int flip = !W.smeta[i].flip;
+    SxCodeMark own[2] = { m[2 * i], m[2 * i + 1] };
+    const SxCodeMark is = own[flip];
+    char *put = strdup(flip ? W.smeta[i].hid : W.smeta[i].hidn), *was = strndup(sx_textbox_get(w) + is.from, is.to - is.from);
+    free(m);
+    if (!put || !was) {
+        free(put), free(was);
+        return 0;
+    }
+    review_leave();
+    size_t n = strlen(put);
+    own[0].from = 0, own[0].to = flip ? n : 0;          /* the old one stands there, the new one is empty behind it */
+    own[1].from = flip ? n : 0, own[1].to = n;          /* or the old one empty before the new one */
+    sx_textbox_swap_bytes(w, is.from, is.to, put, own, 2);
+    free(W.smeta[i].hid), free(W.smeta[i].hidn);
+    W.smeta[i].hid = flip ? NULL : was;
+    W.smeta[i].hidn = flip ? was : NULL;
+    W.smeta[i].flip = flip;
+    m = marks_now(&nm);                 /* (they are right, the coloured words aren't yet) */
+    if (m)
+        marks_put(m, nm);
+    free(m);
+    free(put);
+    review_chapter_changed();
+    sug_go(i);
+    sx_textbox_set_top(w, top);         /* what's in view stays */
+    return 1;
+}
+
+static void s_edit_clicked(SxWidget *w, void *d);
+static int MENU_SUG;
+
+static void change_chosen(SxMenu *m, int item, void *d)
+{
+    (void) m, (void) item;
+    int what = (int) (intptr_t) d;
+    if (MENU_SUG >= W.n_sug)
+        return;
+    W.cur_sug = MENU_SUG;
+    if (what == 2)
+        s_edit_clicked(NULL, NULL);
+    else
+        sug_decide(MENU_SUG, what == 0);
+}
+
+static void change_menu_done(SxMenu *m, void *d)
+{
+    (void) d;
+    sx_menu_free(m);
+}
+
+static void change_menu_for(int i)
+{
+    MENU_SUG = i;
+    sug_go(i);                          /* the cursor there too, or the bar goes back to where it is */
+    SxMenu *m = sx_menu_new(W.app);
+    static const char *const T[] = { N_("Take the new"), N_("Keep the old"), N_("Edit…") };    /* whichever is shown */
+    for (int k = 0; k < 3; k++)
+        sx_menu_add(m, _(T[k]), change_chosen, (void *) (intptr_t) k);
+    sx_menu_on_done(m, change_menu_done, NULL);
+    sx_menu_popup_at_pointer(m, 1);
+}
+
+static void change_menu(SxWidget *w, const char *url, void *d)
+{
+    (void) url, (void) d;
+    int i = change_of(sx_textbox_mark_at_pointer(w));
+    if (i >= 0)
+        change_menu_for(i);
 }
 
 static void s_take_all_clicked(SxWidget *w, void *d) { (void) w; (void) d; sug_all(1); }
@@ -598,14 +1051,16 @@ static void sug_tick(SxApp *app, void *d)
         sx_textbox_selection(W.editor, &a, &b);
         int nm;
         SxCodeMark *m = marks_now(&nm);
+        int in = -1;                    /* where one ends and the next begins: the next */
         for (int i = 0; 2 * i + 1 < nm; i++)
-            if (a >= m[2 * i].from && a <= m[2 * i + 1].to && i != W.cur_sug) {
-                W.cur_sug = i;
-                W.note_now = -1;
-                sug_bar();
-                break;
-            }
+            if (a >= m[2 * i].from && (a < m[2 * i + 1].to || (in < 0 && a == m[2 * i + 1].to)))
+                in = i;
         free(m);
+        if (in >= 0 && in != W.cur_sug) {
+            W.cur_sug = in;
+            W.note_now = -1;
+            sug_bar();
+        }
     }
     W.sug_timer = sx_after(app, 400, sug_tick, NULL);
 }
@@ -648,6 +1103,7 @@ static int sug_add(Sug *s, int n)
     sx_textbox_selection(W.editor, &a, &b);
     size_t cur = to_file(a);
     review_leave();
+    back_forget();
     lay_in(ft, all, k);
     review_chapter_changed();           /* its lines again */
     sug_free(all, k);
@@ -666,6 +1122,9 @@ static void open_chapter(int row)
     WrProject *p = project();
     review_leave();                     /* its notes as they are, while the text is still there */
     W.loading = 1;
+    back_forget();
+    smeta_free();
+    W.n_sug = 0;
     free(W.saved_text);
     W.saved_text = NULL;
     int gone = 0;
@@ -807,6 +1266,27 @@ static void save_due(SxApp *app, void *d)
     save();
 }
 
+/* after typing: the bar, when a change was deleted by hand or came back (Ctrl+Z); the accents in a new sentence, when they
+ * went with what was deleted and the sentence is there again */
+static void changes_followed(void)
+{
+    static int was = -1, steps;
+    int nm, k, left = 0, now = sx_textbox_undo_steps(W.editor), lost = now < steps;     /* (fewer: Ctrl+Z) */
+    steps = now;
+    SxCodeMark *m = marks_now(&nm), *all = marks_all(&k);
+    for (int i = 0; m && 2 * i + 1 < nm; i++)
+        left += !nothing_left(i, m);
+    for (int i = W.n_note + nm; all && i < k; i++)
+        lost |= all[i].to <= all[i].from && SX_MARK_KIND(all[i].kind) != SX_MARK_GAP;
+    if (lost && m)
+        marks_put(m, nm);
+    free(all);
+    free(m);
+    if (left != was || lost)
+        sug_bar();
+    was = left;
+}
+
 /* Every keystroke: as little as possible. The save comes within a minute, the counts when you pause. */
 static void typed(SxWidget *w, void *d)
 {
@@ -814,6 +1294,8 @@ static void typed(SxWidget *w, void *d)
     (void) d;
     if (W.loading || !*W.file)
         return;
+    if (W.n_sug && !W.bulk)
+        changes_followed();
     if (!W.save_timer)
         W.save_timer = sx_after(W.app, SAVE_EVERY, save_due, NULL);
     if (W.count_timer)
@@ -1646,10 +2128,152 @@ static void import_window(void)
 }
 
 /* ---- the window ---- */
+/* ---- the columns: the chapters, the text, the right panel ---- */
+#define LEFT_W 225                      /* pt, at first */
+#define LEFT_SHUT 75                    /* dragged narrower than this, the chapters are hidden */
+#define TEXT_MIN 225                    /* the text's, as long as the window has the room */
+
+static int natural(SxWidget *w)
+{
+    int bw, bh;
+    sx_widget_size(w, &bw, &bh);
+    return bw;
+}
+
+static int most_of(SxWidget *const *w, int n)
+{
+    int most = 0;
+    for (int i = 0; i < n; i++)
+        if (natural(w[i]) > most)
+            most = natural(w[i]);
+    return most;
+}
+
+static int left_least(void)             /* its buttons' words fit: two in the first row, three in the second */
+{
+    int p = pad(), two = 2 * most_of((SxWidget *[]) { W.new_ch, W.del_ch }, 2) + p,
+        three = 3 * most_of((SxWidget *[]) { W.up, W.down, W.done }, 3) + 2 * p;
+    return two > three ? two : three;
+}
+
+static int right_least(void)
+{
+    int tabs = natural(W.rtabs), least = sx_pt(W.app, LEFT_W);
+    return tabs > least ? tabs : least;
+}
+
+/* both widths in pixels, 0 when hidden. Too much for the window: the right one gives way first, then the left */
+static void columns(int *left, int *right)
+{
+    int p = pad(), all = W.win->w - 2 * p;
+    int l = W.left_shut ? 0 : sx_pt(W.app, W.left_w ? W.left_w * SX_STORED : LEFT_W), r = 0;
+    if (l && l < left_least())
+        l = left_least();
+    if (talk_shown()) {
+        int third = W.win->w * 32 / 100, first = sx_pt(W.app, 270);
+        r = W.right_w ? sx_pt(W.app, W.right_w * SX_STORED) : third > first ? third : first;
+        if (r < right_least())
+            r = right_least();
+    }
+    int over = l + (l ? p : 0) + r + (r ? p : 0) + sx_pt(W.app, TEXT_MIN) - all;
+    if (over > 0 && r) {
+        int give = r - right_least() < over ? r - right_least() : over;
+        r -= give, over -= give;
+    }
+    if (over > 0 && l)
+        l -= l - left_least() < over ? l - left_least() : over;
+    *left = l, *right = r;
+}
+
+static void left_show(void)             /* hidden or not; the keys never stay in a hidden list */
+{
+    SxWidget *all[] = { W.list, W.new_ch, W.del_ch, W.up, W.down, W.done, W.cast };
+    for (int i = 0; i < 7; i++) {
+        if (W.left_shut && W.win->focus == all[i])
+            sx_window_focus(W.win, W.editor);
+        sx_widget_show(all[i], !W.left_shut);
+    }
+    sx_window_relayout(W.win);
+}
+
+static void left_drag(SxWidget *w, int moved, int phase, void *d)
+{
+    (void) w, (void) d;
+    int l, r;
+    columns(&l, &r);
+    if (phase == SX_GRIP_START) {
+        W.from = l;
+        W.left_was = W.left_w;
+        return;
+    }
+    if (phase == SX_GRIP_DONE) {
+        width_put("chapters", W.left_w);
+        talk_state_put("chapters-shut", W.left_shut ? "on" : "");
+        return;
+    }
+    int px = W.from + moved, was = W.left_shut;
+    int most = W.win->w - 3 * pad() - sx_pt(W.app, TEXT_MIN) - (r ? r + pad() : 0);
+    if (!moved)
+        return;
+    W.left_shut = px < sx_pt(W.app, LEFT_SHUT);
+    if (W.left_shut) {                  /* it opens again as wide as before */
+        W.left_w = W.left_was;
+    } else {
+        if (px > most)
+            px = most;
+        if (px < left_least())
+            px = left_least();
+        W.left_w = stored(px);
+    }
+    if (was != W.left_shut)
+        left_show();
+    sx_window_relayout(W.win);
+}
+
+static void left_toggle(SxWidget *w, void *d)   /* a double click on its grip, Ctrl+B */
+{
+    (void) w, (void) d;
+    W.left_shut = !W.left_shut;
+    talk_state_put("chapters-shut", W.left_shut ? "on" : "");
+    left_show();
+}
+
+static void right_drag(SxWidget *w, int moved, int phase, void *d)
+{
+    (void) w, (void) d;
+    int l, r;
+    columns(&l, &r);
+    if (phase == SX_GRIP_START) {
+        W.from = r;
+        return;
+    }
+    if (phase == SX_GRIP_DONE) {
+        width_put("talk", W.right_w);
+        return;
+    }
+    if (!moved)
+        return;
+    int px = W.from - moved, most = W.win->w - 3 * pad() - sx_pt(W.app, TEXT_MIN) - (l ? l + pad() : 0);
+    if (px > most)
+        px = most;
+    if (px < right_least())
+        px = right_least();
+    W.right_w = stored(px);
+    sx_window_relayout(W.win);
+}
+
+static void right_reset(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    W.right_w = 0;
+    width_put("talk", 0);
+    sx_window_relayout(W.win);
+}
+
 static void layout(SxWindow *w, void *d)
 {
     (void) d;
-    if (!W.status || !W.talk_btn)       /* not all made yet */
+    if (!W.status || !W.talk_btn || !W.rgrip)   /* not all made yet */
         return;
     int p = pad(), ch = sx_control_height(W.app), bw, bh, x = p, y = p;
     sx_widget_place(W.projects, x, y, sx_pt(W.app, 240), ch);
@@ -1665,35 +2289,39 @@ static void layout(SxWindow *w, void *d)
     sx_widget_size(W.talk_btn, &bw, &bh);
     sx_widget_place(W.talk_btn, w->w - p - bw, y, bw, ch);
     y += ch + p;
-    int sh = sx_font_height(W.app->font_small) + p, lw = sx_pt(W.app, 225);
+    int sh = sx_font_height(W.app->font_small) + p, lw, tw;
+    columns(&lw, &tw);
     int body = w->h - y - p - sh;
     /* left: the chapters, their buttons under them */
     SxWidget *btns[] = { W.new_ch, W.del_ch, W.up, W.down, W.done };
-    int rows_h = 3 * ch + 2 * p;
-    sx_widget_place(W.list, p, y, lw, body - rows_h - p);
-    int by = y + body - rows_h, bx = p, half = (lw - p) / 2;
-    sx_widget_place(btns[0], bx, by, half, ch);
-    sx_widget_place(btns[1], bx + half + p, by, lw - half - p, ch);
-    int third = (lw - 2 * p) / 3;
-    sx_widget_place(btns[2], bx, by + ch + p, third, ch);
-    sx_widget_place(btns[3], bx + third + p, by + ch + p, third, ch);
-    sx_widget_place(btns[4], bx + 2 * (third + p), by + ch + p, lw - 2 * (third + p), ch);
-    sx_widget_place(W.cast, bx, by + 2 * (ch + p), lw, ch);
+    if (lw) {
+        int rows_h = 3 * ch + 2 * p;
+        sx_widget_place(W.list, p, y, lw, body - rows_h - p);
+        int by = y + body - rows_h, bx = p, half = (lw - p) / 2;
+        sx_widget_place(btns[0], bx, by, half, ch);
+        sx_widget_place(btns[1], bx + half + p, by, lw - half - p, ch);
+        int third = (lw - 2 * p) / 3;
+        sx_widget_place(btns[2], bx, by + ch + p, third, ch);
+        sx_widget_place(btns[3], bx + third + p, by + ch + p, third, ch);
+        sx_widget_place(btns[4], bx + 2 * (third + p), by + ch + p, lw - 2 * (third + p), ch);
+        sx_widget_place(W.cast, bx, by + 2 * (ch + p), lw, ch);
+    }
+    sx_widget_place(W.lgrip, lw ? p + lw : 0, y, p, body);      /* in the gap; hidden chapters: at the edge */
     /* middle: the chapter; right: the talk, when it's shown */
-    int tw = talk_shown() ? (w->w * 32 / 100 > sx_pt(W.app, 270) ? w->w * 32 / 100 : sx_pt(W.app, 270)) : 0;
-    int ew = w->w - 3 * p - lw - (tw ? tw + p : 0), ex = 2 * p + lw, ey = y, eh = body;
-    if (W.s_lbl && W.s_lbl->visible) {  /* changes waiting: what this one is, its buttons (in rows) */
-        int lh2 = sx_font_height(W.app->font_small) + p / 2;
-        sx_widget_place(W.s_lbl, ex, ey, ew, lh2);
-        int by2 = ey + lh2, bx = ex;
-        SxWidget *btn[] = { W.s_prev, W.s_next, W.s_take, W.s_no, W.s_edit, W.s_take_all, W.s_no_all };
-        for (int i = 0; i < 7; i++) {
+    int ex = p + (lw ? lw + p : 0), ew = w->w - p - ex - (tw ? tw + p : 0), ey = y, eh = body;
+    if (W.s_lbl && W.s_lbl->visible) {  /* changes waiting: the buttons (in rows), how many */
+        SxWidget *btn[] = { W.s_prev, W.s_next, W.s_take_all, W.s_no_all, W.s_lbl };
+        int by2 = ey, bx = ex;
+        for (int i = 0; i < 5; i++) {
             sx_widget_size(btn[i], &bw, &bh);
             if (bx > ex && bx + bw > ex + ew) {    /* no room left in this row */
                 bx = ex;
                 by2 += ch + p / 2;
             }
-            sx_widget_place(btn[i], bx, by2, bw, ch);
+            if (btn[i] == W.s_lbl)
+                sx_widget_place(btn[i], bx + p / 2, by2 + (ch - bh) / 2, ex + ew - bx - p / 2, bh);
+            else
+                sx_widget_place(btn[i], bx, by2, bw, ch);
             bx += bw + p / 2;
         }
         int used = by2 + ch + p / 2 - ey;
@@ -1703,6 +2331,7 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(W.editor, ex, ey, ew, eh);
     if (tw) {                           /* Talk | Review | Memory over the panel */
         int tbw, tbh;
+        sx_widget_place(W.rgrip, ex + ew, y, p, body);
         sx_widget_size(W.rtabs, &tbw, &tbh);
         sx_widget_place(W.rtabs, w->w - p - tw, y, tw, tbh);
         talk_place(w->w - p - tw, y + tbh + p / 2, tw, body - tbh - p / 2);
@@ -1718,12 +2347,51 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
     sx_fill(c, &w->app->theme.bg, 0, 0, w->w, w->h);
 }
 
+/* the changes without a mouse: Alt+← → (F7, F8), Alt+↓ or ↑: old or new; Alt+Enter: the new, Alt+Delete: the old; Menu */
+static int change_key(KeySym ks, unsigned state)
+{
+    int nm, i = W.cur_sug;
+    if (ks == XK_Menu || (ks == XK_F10 && state & ShiftMask)) {
+        size_t a, b;
+        sx_textbox_selection(W.editor, &a, &b);
+        SxCodeMark *m = marks_now(&nm);
+        int in = m && i >= 0 && 2 * i + 1 < nm && a >= m[2 * i].from && a <= m[2 * i + 1].to;
+        free(m);
+        if (in)                         /* (the cursor is in it) */
+            change_menu_for(i);
+        return in;
+    }
+    if ((ks == XK_F7 || ks == XK_F8) && !(state & (Mod1Mask | ControlMask | ShiftMask))) {      /* as in slynxedit's Compare */
+        sug_go(ks == XK_F7 ? i - 1 : i + 1);
+        return 1;
+    }
+    if (!(state & Mod1Mask) || state & (ControlMask | ShiftMask))
+        return 0;
+    switch (ks) {
+    case XK_Left: case XK_KP_Left: sug_go(i - 1); return 1;
+    case XK_Right: case XK_KP_Right: sug_go(i + 1); return 1;
+    case XK_Up: case XK_KP_Up: case XK_Down: case XK_KP_Down: change_clicked(W.editor, W.n_note + 2 * i, 1, NULL); return 1;
+    case XK_Return: case XK_KP_Enter: sug_decide(i, 1); return 1;
+    case XK_Delete: case XK_KP_Delete: sug_decide(i, 0); return 1;
+    }
+    return 0;
+}
+
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w;
     (void) d;
     if ((state & ControlMask) && (ks == XK_s || ks == XK_S)) {
         leave(_("Saved"));
+        return 1;
+    }
+    if (W.n_sug && w->focus == W.editor && change_key(ks, state))
+        return 1;
+    if ((state & ControlMask) && !(state & (ShiftMask | Mod1Mask)) && (ks == XK_z || ks == XK_Z) && w->focus == W.editor &&
+        back_take())
+        return 1;
+    if ((state & ControlMask) && !(state & (ShiftMask | Mod1Mask)) && (ks == XK_b || ks == XK_B)) {
+        left_toggle(NULL, NULL);
         return 1;
     }
     return talk_key(ks, state);
@@ -1750,6 +2418,11 @@ static void close_answer(int button, const char *text, int ticked, void *d)
 static void closing(SxWindow *w, void *d)
 {
     (void) d;
+    if (E.d && sys_dialog_changed(E.d)) {       /* Edit… with something in it: asked there first */
+        sys_dialog_raise(E.d);
+        sys_dialog_leave(E.d);
+        return;
+    }
     if (!leave(NULL)) {             /* what was typed, kept and committed; not possible: asked */
         char why[300], text[500];
         snprintf(why, sizeof why, _("The chapter could not be saved: %s"), strerror(W.save_err));
@@ -1766,13 +2439,16 @@ static void destroyed(SxWindow *w, void *d)
 {
     (void) w;
     (void) d;
+    if (E.d)
+        sys_dialog_close(E.d);
     if (W.save_timer)
         sx_after_cancel(W.app, W.save_timer);
     if (W.count_timer)
         sx_after_cancel(W.app, W.count_timer);
     if (W.sug_timer)
         sx_after_cancel(W.app, W.sug_timer);
-    free(W.smeta);
+    back_forget();
+    smeta_free();
     wr_free_all(W.pr, W.np);
     for (int i = 0; i < W.nlabels; i++)
         free(W.labels[i]);
@@ -1799,6 +2475,7 @@ static void apply_panel(void)
 {
     int on = talk_shown();
     sx_widget_show(W.rtabs, on);
+    sx_widget_show(W.rgrip, on);
     talk_widgets(on && W.rtab == 0);
     review_show(on && W.rtab == 1);
     memtab_show(on && W.rtab == 2);
@@ -1903,6 +2580,9 @@ void writing_window(SxApp *app)
     sx_widget_tip(W.cast, _("Who is in this chapter"));
     sx_widget_on_change(W.cast, cast_clicked, NULL);
     W.editor = sx_textbox_new(W.win, "", 6);
+    sx_textbox_on_copy(W.editor, copied, NULL);
+    sx_textbox_on_mark(W.editor, change_clicked, NULL);
+    sx_textbox_on_menu(W.editor, change_menu, NULL);
     sx_textbox_markdown(W.editor, 1);    /* # headings in the accent */
     sx_textbox_wrap(W.editor, 1);
     sx_widget_on_change(W.editor, typed, NULL);
@@ -1910,14 +2590,14 @@ void writing_window(SxApp *app)
     W.s_lbl = sx_label_new(W.win, "", SX_LABEL_SMALL);
     struct { SxWidget **w; const char *text; int kind; void (*cb)(SxWidget *, void *); } SB[] = {
         { &W.s_prev, "◀", SX_BUTTON_NORMAL, s_prev_clicked }, { &W.s_next, "▶", SX_BUTTON_NORMAL, s_next_clicked },
-        { &W.s_take, N_("Take"), SX_BUTTON_ACCENT, s_take_clicked }, { &W.s_no, N_("No"), SX_BUTTON_NORMAL, s_no_clicked },
-        { &W.s_edit, N_("Edit…"), SX_BUTTON_NORMAL, s_edit_clicked },
         { &W.s_take_all, N_("Take all"), SX_BUTTON_NORMAL, s_take_all_clicked },
-        { &W.s_no_all, N_("No to all"), SX_BUTTON_NORMAL, s_no_all_clicked } };
-    for (int i = 0; i < 7; i++) {
+        { &W.s_no_all, N_("Dismiss all"), SX_BUTTON_NORMAL, s_no_all_clicked } };
+    for (int i = 0; i < 4; i++) {
         *SB[i].w = sx_button_new(W.win, _(SB[i].text), SB[i].kind);
         sx_widget_on_change(*SB[i].w, SB[i].cb, NULL);
     }
+    sx_widget_tip(W.s_prev, _("The change before (Alt+←)"));
+    sx_widget_tip(W.s_next, _("The next change (Alt+→)"));
     sug_bar();
     W.sug_timer = sx_after(app, 400, sug_tick, NULL);
     static const TalkHost HOST = { host_project, host_file, host_save, show_status, NULL, chapter_text, to_file, sug_add,
@@ -1935,6 +2615,22 @@ void writing_window(SxApp *app)
     sx_widget_on_change(W.rtabs, rtabs_changed, NULL);
     W.talk_btn = sx_button_new(W.win, talk_shown() ? _("Hide talk") : _("Talk"), SX_BUTTON_NORMAL);
     sx_widget_on_change(W.talk_btn, talk_clicked, NULL);
+    W.lgrip = sx_grip_new(W.win, 1);
+    sx_grip_on_drag(W.lgrip, left_drag, NULL);
+    sx_grip_on_double(W.lgrip, left_toggle, NULL);
+    sx_widget_tip(W.lgrip, _("Drag: wider or narrower. Double click or Ctrl+B: hide or show"));
+    W.rgrip = sx_grip_new(W.win, 1);
+    sx_grip_on_drag(W.rgrip, right_drag, NULL);
+    sx_grip_on_double(W.rgrip, right_reset, NULL);
+    sx_widget_tip(W.rgrip, _("Drag: wider or narrower. Double click: as it was"));
+    char kept[3][16];
+    talk_state_get("chapters", kept[0], sizeof kept[0]);
+    talk_state_get("talk", kept[1], sizeof kept[1]);
+    talk_state_get("chapters-shut", kept[2], sizeof kept[2]);
+    W.left_w = atoi(kept[0]) > 0 && atoi(kept[0]) < 10000 ? atoi(kept[0]) : 0;
+    W.right_w = atoi(kept[1]) > 0 && atoi(kept[1]) < 10000 ? atoi(kept[1]) : 0;
+    W.left_shut = !strcmp(kept[2], "on");
+    left_show();
     fill_projects(NULL);
     apply_panel();                      /* Talk, Review or Memory, as chosen */
     sx_window_relayout(W.win);

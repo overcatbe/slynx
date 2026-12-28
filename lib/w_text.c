@@ -67,11 +67,16 @@ typedef struct {
         int pos, dn, in, cb, ca;
         char *del, *ins;
         long long at;               /* when (ms): typing in a row goes into one step */
+        struct Kept { int id, from, to; } *kept;    /* numbered marks it swallowed or cut, as they were before it */
+        int n_kept;
     } *undo, *redo;
     int n_undo, cap_undo, n_redo, cap_redo;
     int replaying, group_open, modified;
     SxCodeMark *marks;      /* sx_textbox_marks: n_marks, the one you're on cur_mark (-1 none) */
     int n_marks, cap_marks, cur_mark;
+    char *(*on_copy)(SxWidget *w, size_t from, size_t to, void *data);
+    int (*on_mark)(SxWidget *w, int mark, int click, void *data);
+    void *copy_data, *mark_data;
     char find_last[256];
 } Text;
 
@@ -254,8 +259,8 @@ static void rows_add(Rows *r, int s, int e)
     r->e[r->n++] = e;
 }
 
-/* one line [i, e) in rows of w pixels: as much as fits, broken after the last space in it */
-static void lay_line(Text *t, int i, int e, int w, Rows *out)
+/* one piece of a line [i, e) in rows of w pixels: as much as fits, broken after the last space in it */
+static void lay_piece(Text *t, int i, int e, int w, Rows *out)
 {
     if (!t->wrap || w <= 0) {
         rows_add(out, i, e);
@@ -282,6 +287,27 @@ static void lay_line(Text *t, int i, int e, int w, Rows *out)
         rows_add(out, s, brk);
         s = brk;
     }
+}
+
+/* one line [i, e): marks with rows of their own (SX_MARK_ROWS) begin and end a row */
+static void lay_line(Text *t, int i, int e, int w, Rows *out)
+{
+    int s = i;
+    while (t->wrap) {
+        int next = e;
+        for (int k = 0; k < t->n_marks; k++)
+            if (t->marks[k].kind & SX_MARK_ROWS && t->marks[k].to > t->marks[k].from)
+                for (int q = 0; q < 2; q++) {
+                    int edge = (int) (q ? t->marks[k].to : t->marks[k].from);
+                    if (edge > s && edge < next)
+                        next = edge;
+                }
+        if (next >= e)
+            break;
+        lay_piece(t, s, next, w, out);
+        s = next;
+    }
+    lay_piece(t, s, e, w, out);
 }
 
 static void rows_take(Text *t, Rows *r)     /* r becomes the rows */
@@ -458,14 +484,15 @@ static int on_bar(Text *t, int x)
 }
 
 static void hand_cursor(Text *t, int on);
+static int mark_at(Text *t, int x, int y);
 
 static int by_int(const void *x, const void *y)
 {
     return *(const int *) x - *(const int *) y;
 }
 
-/* one row [s, e): its pieces as they look: links (accent, underlined), marks (new: on a faint accent
- * ground, stronger the one you're on; old: quiet, struck through; a note: dotted under it) */
+/* one row [s, e): its pieces as they look: links (accent, underlined), marks (new: in the accent,
+ * old: in the quiet colour; a note: dotted under it) */
 static void draw_row(Text *t, SxCanvas *c, int s, int e, int x, int y, const XftColor *ink)
 {
     SxApp *a = t->base.win->app;
@@ -492,23 +519,31 @@ static void draw_row(Text *t, SxCanvas *c, int s, int e, int x, int y, const Xft
         int link = link_at(t, pa) >= 0, kind = 0, now = 0;
         for (int k = 0; k < t->n_marks; k++)
             if ((int) t->marks[k].from <= pa && (int) t->marks[k].to > pa && t->marks[k].to > t->marks[k].from)
-                kind = t->marks[k].kind, now = k == t->cur_mark;
+                kind = SX_MARK_KIND(t->marks[k].kind), now |= k == t->cur_mark;
         int px = x + sx_text_width_n(a, f, t->text + s, pa - s), pw = sx_text_width_n(a, f, t->text + pa, pb - pa);
-        if (kind == SX_MARK_NEW) {
-            XftColor ground;
-            sx_color_mix(a, t->readonly ? &th->bg : &th->surface, &th->accent, now ? 34 : 16, &ground);
-            sx_fill(c, &ground, px, y, pw, lh);
-            XftColorFree(a->dpy, a->visual, a->cmap, &ground);
-        }
-        const XftColor *col = kind == SX_MARK_OLD ? &th->dim : kind ? &th->fg : link ? &th->accent : ink;
+        const XftColor *col = kind == SX_MARK_OLD ? &th->dim : kind == SX_MARK_NEW ? &th->accent : kind ? &th->fg : link ? &th->accent : ink;
         sx_text_n(c, f, col, px, y, t->text + pa, pb - pa);
         if (link && !kind)
             sx_fill(c, &th->accent, px, y + f->ascent + sx_pt(a, 1.5), pw, one);
-        if (kind == SX_MARK_OLD)
-            sx_fill(c, now ? &th->accent : &th->dim, px, y + lh / 2, pw, one);
         if (kind == SX_MARK_NOTE)
             for (int dx = 0; dx < pw; dx += 3 * 2 * one)
                 sx_fill(c, now ? &th->accent : &th->focus, px + dx, y + lh - 2 * one - 1, 2 * 2 * one, 2 * one);
+    }
+}
+
+/* the places in row [s, e) where words are gone: a small wedge in the accent, pointing up into the gap. last: the line ends
+ * with this row */
+static void draw_gaps(Text *t, SxCanvas *c, int s, int e, int last, int x, int y)
+{
+    SxApp *a = t->base.win->app;
+    int lh = line_h(t), h = sx_pt(a, 3) > 3 ? sx_pt(a, 3) : 3;
+    for (int k = 0; k < t->n_marks; k++) {
+        int at = (int) t->marks[k].from;
+        if (SX_MARK_KIND(t->marks[k].kind) != SX_MARK_GAP || at < s || at > e || (at == e && !last))
+            continue;
+        int px = x + sx_text_width_n(a, font_of(t), t->text + s, at - s);
+        for (int i = 0; i < h; i++)
+            sx_fill(c, &a->theme.accent, px - i, y + lh - h + i, 2 * i + 1, 1);
     }
 }
 
@@ -550,6 +585,7 @@ static void paint(SxWidget *w, SxCanvas *c)
         if (t->markdown && !w->disabled && t->text[line_start(t, s)] == '#')
             row_ink = &th->accent;          /* a heading (# …): in the accent */
         draw_row(t, c, s, e, x, y, row_ink);
+        draw_gaps(t, c, s, e, r + 1 >= t->n_rows || t->rs[r + 1] != e, x, y);
         if (w->focus && !t->readonly && r == cur)
             sx_fill(c, &th->focus, x + cursor_x(t), y, sx_pt(a, 1.5) > 0 ? sx_pt(a, 1.5) : 1, sx_font_height(f));
     }
@@ -577,6 +613,8 @@ static char *selected_text(SxWidget *w)
     Text *t = (Text *) w;
     int from, to;
     sel_range(t, &from, &to);
+    if (from != to && t->on_copy)
+        return t->on_copy(w, (size_t) from, (size_t) to, t->copy_data);
     return from == to ? NULL : strndup(t->text + from, (size_t) (to - from));
 }
 
@@ -694,7 +732,6 @@ static void drag(SxWidget *w, int x, int y)
 
 static void release(SxWidget *w, int x, int y, int inside)
 {
-    (void) y;
     Text *t = (Text *) w;
     sx_drag_repeat_stop(w);
     if (t->selecting) {
@@ -708,12 +745,72 @@ static void release(SxWidget *w, int x, int y, int inside)
             free(url);
             return;
         }
+        int m = t->on_mark && inside && t->cursor == t->anchor ? mark_at(t, x, y) : -1;
+        if (m >= 0 && t->on_mark(w, m, 0, t->mark_data)) {
+            t->on_mark(w, m, 1, t->mark_data);
+            return;
+        }
     }
     if (t->bar_drag) {
         t->bar_drag = 0;
         t->bar_hot = inside && on_bar(t, x);
         sx_widget_redraw(w);
     }
+}
+
+/* the mark at x, y (in the widget), the last one there that isn't a note; -1: none */
+static int mark_at(Text *t, int x, int y)
+{
+    int lh = line_h(t), p = pad(t), row = lh > 0 && y >= p ? (y - p) / lh : -1, r = t->top + row, found = -1;
+    if (row < 0 || row >= visible_rows(t) || r >= n_rows(t) || !t->n_rows)
+        return -1;
+    SxApp *a = t->base.win->app;
+    int s = t->rs[r], e = t->re[r];
+    for (int k = 0; k < t->n_marks; k++) {
+        int mf = (int) t->marks[k].from, mt = (int) t->marks[k].to, kind = SX_MARK_KIND(t->marks[k].kind);
+        mf = mf < s ? s : mf, mt = mt > e ? e : mt;
+        if (!kind || kind == SX_MARK_NOTE || mf >= mt)
+            continue;
+        int x0 = p - t->left + sx_text_width_n(a, font_of(t), t->text + s, mf - s),
+            x1 = p - t->left + sx_text_width_n(a, font_of(t), t->text + s, mt - s);
+        if (x >= x0 && x < x1)
+            found = k;
+    }
+    return found;
+}
+
+int sx_textbox_mark_at_pointer(SxWidget *w)
+{
+    Window r, ch;
+    int rx, ry, wx, wy;
+    unsigned mask;
+    if (!XQueryPointer(w->win->app->dpy, w->win->win, &r, &ch, &rx, &ry, &wx, &wy, &mask))
+        return -1;
+    return mark_at((Text *) w, wx - w->x, wy - w->y);
+}
+
+void sx_textbox_on_copy(SxWidget *w, char *(*cb)(SxWidget *w, size_t from, size_t to, void *data), void *data)
+{
+    ((Text *) w)->on_copy = cb, ((Text *) w)->copy_data = data;
+}
+
+void sx_textbox_on_mark(SxWidget *w, int (*cb)(SxWidget *w, int mark, int click, void *data), void *data)
+{
+    ((Text *) w)->on_mark = cb, ((Text *) w)->mark_data = data;
+}
+
+int sx_textbox_top(SxWidget *w)
+{
+    return ((Text *) w)->top;
+}
+
+void sx_textbox_set_top(SxWidget *w, int row)
+{
+    Text *t = (Text *) w;
+    int most = n_rows(t) - visible_rows(t);
+    t->top = row > most ? most : row;
+    t->top = t->top < 0 ? 0 : t->top;
+    sx_widget_redraw(w);
 }
 
 static void hand_cursor(Text *t, int on)
@@ -737,8 +834,9 @@ static void motion(SxWidget *w, int x, int y)
         t->bar_hot = !t->bar_hot;
         sx_widget_redraw(w);
     }
-    if (t->n_lk)                        /* over an address: the hand */
-        hand_cursor(t, !t->bar_hot && link_at(t, at_point(t, x, y)) >= 0);
+    int k = t->on_mark ? mark_at(t, x, y) : -1, hand = k >= 0 && t->on_mark(w, k, 0, t->mark_data);
+    if (t->n_lk || t->on_mark)          /* over an address, a mark to click: the hand */
+        hand_cursor(t, !t->bar_hot && (hand || (t->n_lk && link_at(t, at_point(t, x, y)) >= 0)));
 }
 
 static int scroll(SxWidget *w, int x, int y, int dir)
@@ -778,6 +876,7 @@ static void step_free(struct Step *st)
 {
     free(st->del);
     free(st->ins);
+    free(st->kept);
 }
 
 static void redo_clear(Text *t)
@@ -808,10 +907,10 @@ static int spacey(const char *s, int n)     /* ends a word: a space, a line end 
 
 /* what an edit did, for Ctrl+Z: typing goes on in the step before (a word at a time: a space ends
  * it, so does a pause), Backspace and Delete in a row too; anything else is a step of its own */
-static void record(Text *t, int pos, const char *del, int dn, const char *ins, int in, int cb, int ca)
+static int record(Text *t, int pos, const char *del, int dn, const char *ins, int in, int cb, int ca)     /* 1: into the step before */
 {
     if (t->replaying)
-        return;
+        return 0;
     redo_clear(t);
     long long now = now_ms();
     struct Step *last = t->n_undo ? &t->undo[t->n_undo - 1] : NULL;
@@ -827,7 +926,7 @@ static void record(Text *t, int pos, const char *del, int dn, const char *ins, i
                 last->ins = n;
                 last->ca = ca;
                 last->at = now;
-                return;
+                return 1;
             }
         }
         if (backing && last->in == 0 && (pos + dn == last->pos || pos == last->pos)) {   /* Backspace, Delete */
@@ -847,14 +946,14 @@ static void record(Text *t, int pos, const char *del, int dn, const char *ins, i
                 last->del = n;
                 last->ca = ca;
                 last->at = now;
-                return;
+                return 1;
             }
         }
     }
-    struct Step st = { pos, dn, in, cb, ca, strndup(del, (size_t) dn), strndup(ins, (size_t) in), now };
+    struct Step st = { pos, dn, in, cb, ca, strndup(del, (size_t) dn), strndup(ins, (size_t) in), now, NULL, 0 };
     if (!st.del || !st.ins || !push_step(&t->undo, &t->n_undo, &t->cap_undo, &st)) {
         step_free(&st);
-        return;
+        return 0;
     }
     if (t->n_undo > 1000) {                 /* the oldest go: memory stays in bounds */
         step_free(&t->undo[0]);
@@ -862,6 +961,36 @@ static void record(Text *t, int pos, const char *del, int dn, const char *ins, i
         t->n_undo--;
     }
     t->group_open = typing || backing;
+    return 0;
+}
+
+/* the numbered marks an edit of [from, to) is about to swallow or cut, for the step it goes into. pos, dn: what that step
+ * had taken out before (dn 0: a new one), so the places are those from before all of it */
+static void keep_marks(struct Step *st, const SxCodeMark *marks, int n, int from, int to, int pos, int dn)
+{
+    for (int i = 0; i < n; i++) {
+        int id = marks[i].kind >> 8, a = (int) marks[i].from, b = (int) marks[i].to, had = 0;
+        if (!id || ((a < from || a > to) && (b < from || b > to)))
+            continue;
+        for (int k = 0; k < st->n_kept; k++)
+            had |= st->kept[k].id == id;
+        struct Kept *kv = had ? NULL : realloc(st->kept, sizeof *kv * (size_t) (st->n_kept + 1));
+        if (!kv)
+            continue;
+        st->kept = kv;
+        kv[st->n_kept++] = (struct Kept) { id, a > pos ? a + dn : a, b > pos ? b + dn : b };
+    }
+}
+
+static void marks_back(Text *t, const struct Step *st)      /* undone: they are where they were */
+{
+    for (int k = 0; k < st->n_kept; k++)
+        for (int i = 0; i < t->n_marks; i++)
+            if (t->marks[i].kind >> 8 == st->kept[k].id) {
+                t->marks[i].from = (size_t) st->kept[k].from;
+                t->marks[i].to = (size_t) st->kept[k].to;
+                t->rows_dirty = 1;
+            }
 }
 
 static size_t moved(size_t p, int from, int to, int delta)    /* a mark's edge after an edit */
@@ -885,7 +1014,11 @@ static void edit(Text *t, int from, int to, const char *s, int n)
     memcpy(t->text + from, s, (size_t) n);
     t->len += delta;
     t->cursor = from + n;
-    record(t, from, del ? del : "", dn, s, n, cb, t->cursor);
+    struct Step *last = t->n_undo ? &t->undo[t->n_undo - 1] : NULL;
+    int pos0 = last ? last->pos : 0, dn0 = last ? last->dn : 0;
+    int joined = record(t, from, del ? del : "", dn, s, n, cb, t->cursor);
+    if (dn > 0 && !t->replaying && t->n_undo)
+        keep_marks(&t->undo[t->n_undo - 1], t->marks, t->n_marks, from, to, joined ? pos0 : 0, joined ? dn0 : 0);
     free(del);
     for (int i = 0; i < t->n_marks; i++) {   /* marks move with the text */
         t->marks[i].from = moved(t->marks[i].from, from, to, delta);
@@ -923,6 +1056,8 @@ static int undo_redo(Text *t, int back)
     else
         edit(t, st.pos, st.pos + st.dn, st.ins, st.in);
     t->replaying = 0;
+    if (back)
+        marks_back(t, &st);
     t->cursor = t->anchor = back ? st.cb : st.ca;
     if (t->cursor > t->len)
         t->cursor = t->anchor = t->len;
@@ -1338,6 +1473,20 @@ int sx_textbox_find(SxWidget *w, const char *needle, int back)
     return 1;
 }
 
+int sx_textbox_undo_steps(SxWidget *w)
+{
+    return ((Text *) w)->n_undo;
+}
+
+void sx_textbox_undo_forget(SxWidget *w)
+{
+    Text *t = (Text *) w;
+    for (int i = 0; i < t->n_undo; i++)
+        step_free(&t->undo[i]);
+    t->n_undo = t->group_open = 0;
+    redo_clear(t);
+}
+
 void sx_textbox_undo(SxWidget *w)
 {
     Text *t = (Text *) w;
@@ -1425,6 +1574,83 @@ void sx_textbox_replace_bytes(SxWidget *w, size_t from, size_t to, const char *t
     sx_widget_changed(w);
 }
 
+/* the undo steps, when [from, to) becomes n bytes without one: from the last step back, with where that place was before
+ * each. How many of the first ones don't fit any more */
+static int steps_moved(Text *t, int from, int to, int n, const SxCodeMark *own, int n_own)
+{
+    int more = n - (to - from), i;
+    for (i = t->n_undo - 1; i >= 0; i--) {
+        struct Step *st = &t->undo[i];
+        int cut = 0, beside = 0;                        /* it took a piece of the place itself, at its edge */
+        for (int k = 0; k < st->n_kept; k++)
+            for (int o = 0; o < n_own; o++)
+                if (own[o].kind >> 8 == st->kept[k].id) {
+                    beside++;
+                    cut |= st->kept[k].to > st->kept[k].from && st->kept[k].to - st->kept[k].from != to - from;
+                }
+        if (cut)
+            break;
+        for (int o = 0; beside && o < n_own; o++) {     /* right beside it: all of its marks, the empty one is another now */
+            int had = 0;
+            for (int k = 0; k < st->n_kept; k++)
+                had |= st->kept[k].id == own[o].kind >> 8;
+            struct Kept *kv = had ? NULL : realloc(st->kept, sizeof *kv * (size_t) (st->n_kept + 1));
+            if (kv) {
+                st->kept = kv;
+                kv[st->n_kept++] = (struct Kept) { own[o].kind >> 8, 0, 0 };    /* (set below) */
+            }
+        }
+        if (st->pos + st->in <= from) {                 /* before it: it was elsewhere then */
+            from += st->dn - st->in, to += st->dn - st->in;
+        } else if (st->pos >= to) {                     /* behind it */
+            st->pos += more;
+        } else {
+            break;
+        }
+        if (st->pos <= from && st->pos + st->dn > from)
+            break;                                      /* (it took the place out) */
+        st->cb += st->cb >= to ? more : 0;
+        for (int k = 0; k < st->n_kept; k++) {
+            const SxCodeMark *is = NULL;
+            for (int o = 0; o < n_own; o++)
+                is = own[o].kind >> 8 == st->kept[k].id ? &own[o] : is;
+            if (is) {
+                st->kept[k].from = from + (int) is->from, st->kept[k].to = from + (int) is->to;
+                continue;
+            }
+            st->kept[k].from += st->kept[k].from >= to ? more : 0;
+            st->kept[k].to += st->kept[k].to >= to ? more : 0;
+        }
+    }
+    return i + 1;
+}
+
+void sx_textbox_swap_bytes(SxWidget *w, size_t from, size_t to, const char *text, const SxCodeMark *own, int n_own)
+{
+    Text *t = (Text *) w;
+    int a = char_edge(t, from), b = char_edge(t, to), n = (int) strlen(text);
+    if (b < a)
+        return;
+    redo_clear(t);
+    int gone = steps_moved(t, a, b, n, own, n_own);
+    for (int i = 0; i < gone; i++)
+        step_free(&t->undo[i]);
+    if (gone)
+        memmove(t->undo, t->undo + gone, sizeof *t->undo * (size_t) (t->n_undo - gone));
+    t->n_undo -= gone;
+    t->group_open = 0;
+    t->replaying = 1;
+    edit(t, a, b, text, n);
+    t->replaying = 0;
+    for (int i = 0; i < t->n_marks; i++)
+        for (int o = 0; o < n_own; o++)
+            if (own[o].kind >> 8 && own[o].kind >> 8 == t->marks[i].kind >> 8)
+                t->marks[i].from = (size_t) a + own[o].from, t->marks[i].to = (size_t) a + own[o].to;
+    t->cursor = t->anchor = a;
+    t->want_x = -1;
+    sx_widget_redraw(w);
+}
+
 void sx_textbox_marks(SxWidget *w, const SxCodeMark *marks, int n)
 {
     Text *t = (Text *) w;
@@ -1435,9 +1661,19 @@ void sx_textbox_marks(SxWidget *w, const SxCodeMark *marks, int n)
         t->marks = m;
         t->cap_marks = n;
     }
+    int rows = 0, seen = !t->rows_dirty && t->n_rows && t->top < t->n_rows ? t->rs[t->top] : -1;
+    for (int i = 0; i < t->n_marks; i++)
+        rows |= t->marks[i].kind & SX_MARK_ROWS;
     if (n > 0)
         memcpy(t->marks, marks, sizeof *marks * (size_t) n);
     t->n_marks = n > 0 ? n : 0;
+    for (int i = 0; i < t->n_marks; i++)
+        rows |= t->marks[i].kind & SX_MARK_ROWS;
+    if (rows) {                         /* rows begin elsewhere now; what's in view stays */
+        t->rows_dirty = 1;
+        if (seen >= 0)
+            t->top = row_of(t, seen);
+    }
     if (t->cur_mark >= t->n_marks)
         t->cur_mark = -1;
     sx_widget_redraw(w);

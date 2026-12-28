@@ -96,6 +96,14 @@ static int png_text(const char *png, const char *key, char *out, size_t n)
     return found;
 }
 
+int thumb_bucket(int size)
+{
+    int k = 0;
+    while (k < N_BUCKETS - 1 && BUCKETS[k].px < size)
+        k++;
+    return BUCKETS[k].px;
+}
+
 /* the file's thumbnail at least size big, valid for its modification time: 1, its path in out */
 int thumb_cached(const char *path, int size, char *out, size_t n)
 {

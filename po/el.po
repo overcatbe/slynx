@@ -3850,6 +3850,10 @@ msgstr "Ιστορίες, κεφάλαιο προς κεφάλαιο"
 msgid "Never write"
 msgstr "Μη γράφετε ποτέ"
 
+#: apps/aicovesx/never.c
+msgid "Long dashes: a short one instead"
+msgstr "Μεγάλες παύλες: μια μικρή στη θέση τους"
+
 #: apps/aicovesx/main.c:5602
 msgid "Jobs"
 msgstr "Εργασίες"
@@ -4552,8 +4556,18 @@ msgstr "κενό"
 
 #: apps/aicovesx/writewin.c:456
 #, c-format
-msgid "%d changes waiting · this one: “%s” → “%s”%s%s"
-msgstr "%d αλλαγές σε αναμονή · αυτή: “%s” → “%s”%s%s"
+msgid "%d change waiting"
+msgid_plural "%d changes waiting"
+msgstr[0] "%d αλλαγή σε αναμονή"
+msgstr[1] "%d αλλαγές σε αναμονή"
+
+#: apps/aicovesx/writewin.c
+msgid "Take the new"
+msgstr "Κράτα το νέο"
+
+#: apps/aicovesx/writewin.c
+msgid "Keep the old"
+msgstr "Κράτα το παλιό"
 
 #: apps/aicovesx/writewin.c:457
 msgid ", by "
@@ -4563,13 +4577,9 @@ msgstr ", από "
 msgid "Take it"
 msgstr "Αποδοχή"
 
-#: apps/aicovesx/writewin.c:557
-msgid "Edit, then take"
-msgstr "Επεξεργασία, μετά αποδοχή"
-
-#: apps/aicovesx/writewin.c:557
-msgid "The new text:"
-msgstr "Το νέο κείμενο:"
+#: apps/aicovesx/writewin.c
+msgid "This change is gone. Your text stays here."
+msgstr "Η αλλαγή έφυγε. Το κείμενό σου μένει εδώ."
 
 #: apps/aicovesx/writewin.c:580
 #, c-format
@@ -4590,8 +4600,16 @@ msgid "Take all"
 msgstr "Λήψη όλων"
 
 #: apps/aicovesx/writewin.c:583 apps/aicovesx/writewin.c:1916
-msgid "No to all"
-msgstr "Όχι σε όλα"
+msgid "Dismiss all"
+msgstr "Απόρριψη όλων"
+
+#: apps/aicovesx/writewin.c
+msgid "The change before (Alt+←)"
+msgstr "Η προηγούμενη αλλαγή (Alt+←)"
+
+#: apps/aicovesx/writewin.c
+msgid "The next change (Alt+→)"
+msgstr "Η επόμενη αλλαγή (Alt+→)"
 
 #: apps/aicovesx/writewin.c:681 apps/slynxsys/net.c:425
 #: apps/slynxsys/passio.c:285
@@ -6300,6 +6318,18 @@ msgstr "Χρώματα"
 msgid "Indent new lines"
 msgstr "Εσοχή στις νέες γραμμές"
 
+#: apps/slynxsys/pages/programs.c
+msgid "Colours from"
+msgstr "Χρώματα από"
+
+#: apps/slynxsys/pages/programs.c
+msgid "Theme"
+msgstr "Θέμα"
+
+#: apps/slynxsys/pages/programs.c
+msgid "Also for code in AIcoveSX and in millerSX's Compare."
+msgstr "Και για τον κώδικα στο AIcoveSX και στη Σύγκριση του millerSX."
+
 #: apps/edit/main.c:1748
 msgid "Indentation"
 msgstr "Εσοχή"
@@ -6434,6 +6464,14 @@ msgstr "Ταξινομήθηκαν %d γραμμές, ως κείμενο (το 
 #: apps/edit/main.c:2483
 msgid "No line reaches these columns."
 msgstr "Καμία γραμμή δεν φτάνει σε αυτές τις στήλες."
+
+#: apps/edit/main.c
+msgid "The copied block in front of the first column, from the first line on"
+msgstr "Το αντιγραμμένο μπλοκ μπροστά από την πρώτη στήλη, από την πρώτη γραμμή"
+
+#: apps/edit/main.c
+msgid "No block was copied: first Copy or Cut."
+msgstr "Δεν αντιγράφηκε μπλοκ: πρώτα Αντιγραφή ή Αποκοπή."
 
 #: apps/edit/main.c:2485
 #, c-format
@@ -17432,6 +17470,14 @@ msgstr "Αδράνεια"
 msgid "Screensaver after"
 msgstr "Προφύλαξη οθόνης μετά από"
 
+#: apps/slynxsys/pages/power.c
+msgid "Screensaver at once when locked by hand"
+msgstr "Άμεσα σε κλείδωμα με χέρι"
+
+#: apps/slynxsys/pages/power.c
+msgid "The screensaver covers the lock screen immediately. A key or the mouse shows the password field."
+msgstr "Καλύπτει αμέσως την οθόνη κλειδώματος. Πλήκτρο ή ποντίκι: το πεδίο του κωδικού."
+
 #: apps/slynxsys/pages/power.c:426
 msgid "Dim the screen after"
 msgstr "Χαμήλωμα οθόνης μετά από"
@@ -19633,10 +19679,6 @@ msgstr "Αδιαφάνεια"
 #: apps/slynxsys/pages/terminal.c:698
 msgid "Terminal theme"
 msgstr "Θέμα τερματικού"
-
-#: apps/slynxsys/pages/terminal.c:713
-msgid "Also in slynxedit, AIcoveSX"
-msgstr "Και στα slynxedit, AIcoveSX"
 
 #: apps/slynxsys/pages/terminal.c:716
 msgid "Red and green stay the theme's"
@@ -23214,6 +23256,126 @@ msgstr "1985-04-12, ή 04-12"
 #: apps/mail/contacts.c:2439
 msgid "Mail from this contact shows these tags (slynxmail)"
 msgstr "Τα μηνύματα από αυτή την επαφή δείχνουν αυτές τις ετικέτες (slynxmail)"
+
+#: apps/edit/main.c
+#, c-format
+msgid "%s: %d change from the AI is not decided yet. Closing drops it."
+msgid_plural "%s: %d changes from the AI are not decided yet. Closing drops them."
+msgstr[0] "%s: %d αλλαγή του AI εκκρεμεί. Με το κλείσιμο χάνεται."
+msgstr[1] "%s: %d αλλαγές του AI εκκρεμούν. Με το κλείσιμο χάνονται."
+
+#: apps/edit/main.c
+#, c-format
+msgid "%d change from the AI is not decided yet. Closing drops it."
+msgid_plural "%d changes from the AI are not decided yet. Closing drops them."
+msgstr[0] "%d αλλαγή του AI εκκρεμεί. Με το κλείσιμο χάνεται."
+msgstr[1] "%d αλλαγές του AI εκκρεμούν. Με το κλείσιμο χάνονται."
+
+#: apps/edit/main.c
+msgid "Not decided"
+msgstr "Εκκρεμεί"
+
+#: apps/edit/main.c
+msgid "No more changes. Ctrl+S saves."
+msgstr "Δεν υπάρχουν άλλες αλλαγές. Ctrl+S αποθηκεύει."
+
+#: apps/edit/main.c
+#, c-format
+msgid "Change %d of %d"
+msgstr "Αλλαγή %d από %d"
+
+#: apps/edit/main.c
+#, c-format
+msgid "Change %d of %d: you changed these lines meanwhile"
+msgstr "Αλλαγή %d από %d: άλλαξες στο μεταξύ αυτές τις γραμμές"
+
+#: apps/edit/main.c
+msgid "No more changes."
+msgstr "Δεν υπάρχουν άλλες αλλαγές."
+
+#: apps/edit/main.c
+msgid "This change can't be taken any more. Your text stays here."
+msgstr "Η αλλαγή δεν μπορεί πια να μπει. Το κείμενό σου μένει εδώ."
+
+#: apps/edit/main.c
+msgid "Take or cancel this one first."
+msgstr "Πρώτα αποδέξου ή ακύρωσε αυτήν."
+
+#: apps/edit/main.c
+msgid "Take or dismiss the AI's changes first."
+msgstr "Πρώτα αποδέξου ή απόρριψε τις αλλαγές του AI."
+
+#: apps/edit/main.c
+msgid "The proposal couldn't be read."
+msgstr "Η πρόταση δεν διαβάστηκε."
+
+#: apps/edit/main.c
+#, c-format
+msgid "%s: the AI's version changes nothing."
+msgstr "%s: η εκδοχή του AI δεν αλλάζει τίποτα."
+
+#: apps/edit/main.c
+#, c-format
+msgid "%s: %d change from the AI"
+msgid_plural "%s: %d changes from the AI"
+msgstr[0] "%s: %d αλλαγή από το AI"
+msgstr[1] "%s: %d αλλαγές από το AI"
+
+#: apps/edit/main.c
+msgid ", in place of the undecided ones"
+msgstr ", στη θέση όσων εκκρεμούσαν"
+
+#: apps/edit/keys.h
+msgid "AI mode"
+msgstr "Λειτουργία AI"
+
+#: apps/edit/main.c
+msgid "The AI's versions of your files in a second column"
+msgstr "Οι εκδοχές του AI για τα αρχεία σου σε δεύτερη στήλη"
+
+#: apps/edit/main.c
+msgid "No proposal for this file."
+msgstr "Καμία πρόταση για αυτό το αρχείο."
+
+#: apps/edit/main.c
+msgid "Into your file; with lines selected here only those (Alt+Enter)"
+msgstr "Στο αρχείο σου· με γραμμές επιλεγμένες εδώ, μόνο αυτές (Alt+Enter)"
+
+#: apps/edit/main.c
+msgid "Nothing to take in the selected lines."
+msgstr "Τίποτα για αποδοχή στις επιλεγμένες γραμμές."
+
+#: apps/edit/main.c
+msgid "Edit these lines, then take them"
+msgstr "Επεξεργασία αυτών των γραμμών, μετά αποδοχή"
+
+#: apps/edit/main.c
+msgid "Not this one (Alt+Delete)"
+msgstr "Όχι αυτήν (Alt+Delete)"
+
+#: apps/art/main.c
+msgid "Metadata"
+msgstr "Μεταδεδομένα"
+
+#: apps/art/main.c
+msgid "Prompt, settings & time inside the picture file. Everyone who gets it can read them."
+msgstr "Prompt, ρυθμίσεις & χρόνος μέσα στο αρχείο της εικόνας. Όποιος το λάβει μπορεί να τα διαβάσει."
+
+#: apps/edit/main.c
+msgid "Drag: wider or narrower"
+msgstr "Σύρε: πιο φαρδύ ή πιο στενό"
+
+#: apps/cal/edit.c
+msgid "no such day"
+msgstr "δεν υπάρχει τέτοια μέρα"
+
+#: apps/cal/edit.c
+msgid "before the first day"
+msgstr "πριν από την πρώτη μέρα"
+
+#: apps/cal/edit.c
+msgid "Pick a day (Alt+↓)"
+msgstr "Επιλογή ημέρας (Alt+↓)"
 
 #~ msgid "Long lines wrap (F10: they don't)."
 #~ msgstr "Οι μεγάλες γραμμές αναδιπλώνονται (F10: όχι)."

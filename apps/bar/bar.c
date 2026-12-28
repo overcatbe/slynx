@@ -600,6 +600,8 @@ static void status_tip(Cell *k, char *out, size_t n)
 }
 
 /* ---- a cell: an icon, maybe a name ---- */
+static int desk_target(int i);
+
 static void cell_paint(SxWidget *w, SxCanvas *c)
 {
     Cell *k = (Cell *) w;
@@ -678,12 +680,16 @@ static void cell_paint(SxWidget *w, SxCanvas *c)
                                          * bright, with the line an active program has */
         if (k->active)
             sx_rrect(c, &t->accent, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
-        else if (w->hover || w->pressed) {
+        else if (desk_target(k->index)) {   /* a window button held over it: the window goes there */
+            sx_color_mix(a, &t->surface, &t->accent, 35, &bg);
+            sx_rrect_border(c, &bg, &t->accent, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius), 1);
+        } else if (w->hover || w->pressed) {
             sx_color_mix(a, &t->surface, &t->fg, w->pressed ? t->pressed : t->hover, &bg);
             sx_rrect(c, &bg, w->x, w->y, w->w, w->h, sx_line_px(a, t->radius));
         }
         int tw = sx_text_width(a, bar_font(), k->text);
-        sx_text(c, bar_font(), k->active ? &t->accent_text : k->count ? &t->fg : &t->dim, w->x + (w->w - tw) / 2,
+        sx_text(c, bar_font(), k->active ? &t->accent_text : k->count || desk_target(k->index) ? &t->fg : &t->dim,
+                w->x + (w->w - tw) / 2,
                 w->y + (w->h - sx_font_height(bar_font())) / 2, k->text);
         if (k->count && !k->active)
             sx_fill(c, &t->accent, w->x + sx_pt(a, 3), w->y + w->h - sx_pt(a, 1.5), w->w - sx_pt(a, 6), sx_pt(a, 1.5));
@@ -1061,8 +1067,9 @@ static int plan_groups(int fit, char out[][64])
 static Window ORDER[MAX_TASKS * 2];
 static int N_ORDER, ORDER_CELL[MAX_TASKS * 2];
 /* a window button pressed with the left button: where (in the bar), whether it moved far enough
- * to be a drag; missed: the windows changed meanwhile, read again at the drop */
-static struct { int down, moved, missed, x, y; } DRAG;
+ * to be a drag; missed: the windows changed meanwhile, read again at the drop; desk: the workspace's
+ * number it is over (from 0), -1: none, or the one its windows are on */
+static struct { int down, moved, missed, x, y, desk; } DRAG = { .desk = -1 };
 
 /* a window button's text: its title, another workspace's with "W2 · " before it */
 static void task_text(Cell *k, Window w)
@@ -2857,8 +2864,34 @@ static void task_move(int from, int to)
     sx_window_relayout(B.win);
 }
 
+static int desk_target(int i)
+{
+    return DRAG.moved && DRAG.desk == i;
+}
+
+/* the workspace's number at x, y (in the bar) a button of k's could be dropped on, -1: none */
+static int desk_at(const Cell *k, int x, int y)
+{
+    for (int i = 0; i < B.n_desks; i++) {
+        const SxWidget *o = &B.desk[i]->base;
+        if (o->visible && x >= o->x && x < o->x + o->w && y >= o->y && y < o->y + o->h)
+            return i == (k->ws >= 0 ? k->ws : B.cur_desk) ? -1 : i;
+    }
+    return -1;
+}
+
+static void desk_lit(int desk)
+{
+    if (desk == DRAG.desk)
+        return;
+    DRAG.desk = desk;
+    for (int i = 0; i < B.n_desks; i++)
+        sx_widget_redraw(&B.desk[i]->base);
+}
+
 /* the mouse moves with a window button pressed: past a few px it is a drag, and the button takes
- * the place of the one it is over (only its own workspace's, with all workspaces shown) */
+ * the place of the one it is over (only its own workspace's, with all workspaces shown). Over a
+ * workspace's number, that one is lit: let go there, its windows go to that workspace */
 static void cell_drag(SxWidget *w, int x, int y)
 {
     Cell *k = (Cell *) w;
@@ -2872,6 +2905,9 @@ static void cell_drag(SxWidget *w, int x, int y)
         DRAG.moved = 1;
         k->on_x_press = 0;              /* begun on its ×: closes nothing */
     }
+    desk_lit(desk_at(k, px, py));
+    if (DRAG.desk >= 0)
+        return;
     int along = standing() ? py : px;
     for (int t = 0; t < B.task_shown && t < B.n_tasks; t++) {
         SxWidget *o = &B.task[t]->base;
@@ -2887,9 +2923,13 @@ static void cell_release(SxWidget *w, int x, int y, int inside)
 {
     Cell *k = (Cell *) w;
     if (k->kind == K_TASK && k->pressed_button == Button1 && DRAG.down) {
-        int moved = DRAG.moved, missed = DRAG.missed;
+        int moved = DRAG.moved, missed = DRAG.missed, desk = moved ? desk_at(k, w->x + x, w->y + y) : -1;
+        desk_lit(-1);
         DRAG.down = DRAG.moved = DRAG.missed = 0;
         if (moved) {                    /* dropped: nothing else happens */
+            for (int i = 0; desk >= 0 && i < N_ORDER; i++)     /* on a workspace's number: there (a group: all of it) */
+                if (ORDER_CELL[i] == k->index)
+                    send_wm(ORDER[i], atom("_NET_WM_DESKTOP"), desk);
             if (missed)
                 read_tasks();           /* what changed meanwhile (w goes with it) */
             else

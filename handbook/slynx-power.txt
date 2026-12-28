@@ -32,6 +32,7 @@ set: Charge up to | 60 to 100 %, if the hardware supports it | as it is
 set: Brightness | of the screen | -
 set: At login | 5 to 100 % | as it is
 set: Screensaver after | 1 minute to 3 hours | never
+set: Screensaver at once when locked by hand | on, off; requires a time under Screensaver after | on
 set: Dim the screen after | 1 minute to 3 hours | plugged in: never, battery: 3 minutes
 set: Screen off after | 1 minute to 3 hours | plugged in: 1 hour, battery: 5 minutes
 set: Lock after | 1 minute to 3 hours | plugged in: 1 hour, battery: 5 minutes

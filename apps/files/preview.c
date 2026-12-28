@@ -15,7 +15,8 @@
  *   anything else  its type's icon, big (the type from `file`, in the background)
  *   a folder       a gallery of its files, a moment after it was picked: thumbnails of what has a
  *                  picture (from the shared cache, made in the background when missing), the
- *                  type's icon for the rest, the name under each. The wheel scrolls it, a click
+ *                  type's icon for the rest, the name under each. The wheel scrolls it, Ctrl+wheel
+ *                  makes the pictures larger or smaller (kept for all folders), a click
  *                  marks one, a double click opens it as in its column. A folder whose view is
  *                  Details (Show "…" → View) lists its files instead, one row each: name, size,
  *                  type, modified, permissions, owner; a click on a header sorts the folder.
@@ -41,11 +42,14 @@
 #include <sys/time.h>
 #include <unistd.h>
 #include <ftw.h>
+#include <math.h>
 #include <pthread.h>
 
 #define DETAILS 10
 #define ARCHIVE_LINES 1000          /* an archive's list shows that many names */
 #define TILE SET.tile               /* a gallery tile's wish size (pt, slynxsys); 3 across at least */
+#define ZOOM_MOST 256               /* px: Ctrl+wheel makes pictures this large at most, the size the thumbnails are kept in */
+#define ZOOM_LEAST 48               /* pt: and this small (slynxsys' Tiny) */
 #define GALLERY_DELAY 150           /* ms: stepping through folders with the keys loads nothing */
 #define MEDIA_TIMEOUT 8000
 
@@ -58,7 +62,9 @@ typedef struct {
     int state;                      /* T_* */
     char *thumb;                    /* its thumbnail's file */
     int temp;                       /* thumb is a temporary file (not the cache's) */
+    int made;                       /* the size it was asked for */
     SxImage *img;
+    int img_box;                    /* the size it was read for */
     SxImage *icon;                  /* the type's (owned by the icon cache) */
     /* for the Details list (read only for a folder shown that way) */
     long long size;
@@ -100,6 +106,9 @@ typedef struct {
     int gallery_timer, restart_timer;
     int next;                       /* the tile the gallery job does next */
     int cols, tw, rows_h;           /* as last painted: columns, tile width, a row's height */
+    int pw;                         /* a picture's box: the tile's width, less when Ctrl+wheel's limit is */
+    int job_size;                   /* the thumbnails being made: this large */
+    int zoom_timer, zoom_i, zoom_x, zoom_y;     /* Ctrl+wheel: the tile that stays under the mouse, and where that is */
     int details;                    /* the folder's view is Details: a list, not tiles */
     FolderSort fsort;               /* the folder's order, as it was read */
     int bar[3][4];                  /* a folder's bar on top: Gallery, Details, ✕ (x, y, w, h; w 0: none) */
@@ -121,6 +130,7 @@ typedef struct {
     int count_btn[4];               /* it, as last painted (x, y, w, h; w 0: not shown) */
     char **count_paths;             /* what it counts */
     int count_n;
+    char keep[NAME_MAX + 1];        /* the gallery is being read again: this one was selected */
     int many;                       /* several items picked: their count and size, nothing else */
     int sizing;                     /* its left edge is being dragged: the preview's width */
     struct timeval edge_click;
@@ -414,7 +424,7 @@ static void on_job(SxApp *a, void *d)
         if (was == JOB_GALLERY)     /* what never came has no picture */
             for (int i = 0; i < p->n_tile; i++)
                 if (p->tile[i].state == T_WAIT)
-                    p->tile[i].state = T_NONE;
+                    p->tile[i].state = p->tile[i].thumb ? T_READY : T_NONE;
         sx_widget_redraw(&p->base);
         return;
     }
@@ -435,6 +445,8 @@ static void on_job(SxApp *a, void *d)
 }
 
 /* starts a child that runs work(p, out): it may not touch X (it only reads files and runs programs) */
+static int tile_size(Prev *p);
+
 static void job_start(Prev *p, int kind, void (*work)(Prev *p, FILE *out))
 {
     job_stop(p);
@@ -465,6 +477,7 @@ static void job_start(Prev *p, int kind, void (*work)(Prev *p, FILE *out))
     p->pid = pid;
     p->fd = fds[0];
     p->job = kind;
+    p->job_size = kind == JOB_GALLERY ? tile_size(p) : 0;
     p->got = 0;
     sx_watch(p->base.win->app, p->fd, on_job, p);
 }
@@ -561,7 +574,7 @@ static void work_type(Prev *p, FILE *out)
 static int tile_size(Prev *p)
 {
     int s = p->tw > 0 ? p->tw : sx_pt(p->base.win->app, TILE);
-    return s;
+    return SET.tile_zoomed && s > ZOOM_MOST ? ZOOM_MOST : s;
 }
 
 /* the gallery's thumbnails, from p->next on, round to the start; what's done is left */
@@ -645,9 +658,15 @@ static void job_line(Prev *p, char *l)
             break;
         temp = atoi(tab + 1);
         Tile *t = &p->tile[i];
+        if (t->temp && t->thumb && strcmp(t->thumb, tab2 + 1))
+            unlink(t->thumb);
         free(t->thumb);
+        if (t->img)                 /* the smaller one it had until now */
+            sx_image_free(t->img);
+        t->img = NULL;
         t->thumb = strdup(tab2 + 1);
         t->temp = temp;
+        t->made = p->job_size;
         t->state = T_READY;
         p->next = i + 1;
         break;
@@ -655,7 +674,7 @@ static void job_line(Prev *p, char *l)
     case 'F': {
         int i = atoi(l + 1);
         if (i >= 0 && i < p->n_tile) {
-            p->tile[i].state = T_NONE;
+            p->tile[i].state = p->tile[i].thumb ? T_READY : T_NONE;
             p->next = i + 1;
         }
         break;
@@ -681,6 +700,7 @@ static void gallery_clear(Prev *p)
     p->tile = NULL;
     p->n_tile = 0;
     p->sel = -1;
+    *p->keep = 0;
     p->top = 0;
     p->next = 0;
 }
@@ -740,6 +760,20 @@ static int thumbs_allowed(const char *path)
     if (SET.thumbs == 2)
         return 0;
     return !on_network(path);
+}
+
+/* choosing for a program: the folder is read again (a download running there), the selected file stays selected */
+static void keep_note(Prev *p, char *out, size_t n)
+{
+    snprintf(out, n, "%s", !files_choosing() ? "" : p->sel >= 0 && p->sel < p->n_tile ? p->tile[p->sel].name : p->keep);
+}
+
+static void keep_select(Prev *p)
+{
+    for (int i = 0; *p->keep && i < p->n_tile; i++)
+        if (!strcmp(p->tile[i].name, p->keep))
+            p->sel = i;
+    *p->keep = 0;
 }
 
 static void gallery_start(SxApp *a, void *d)
@@ -828,6 +862,7 @@ static void gallery_start(SxApp *a, void *d)
         LIST_SORT = order;              /* all of them: only what's in view is drawn and kept */
         qsort(p->tile, (size_t) p->n_tile, sizeof *p->tile, list_cmp);
     }
+    keep_select(p);
     int any = 0;
     for (int i = 0; i < p->n_tile; i++) {
         Tile *t = &p->tile[i];
@@ -895,20 +930,37 @@ static void draw_sel_frame(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
     }
 }
 
+/* how many across in a width of bw, with pictures of this size (pt) */
+static int gallery_cols(SxApp *a, int bw, int pt)
+{
+    int gap = sx_pt(a, 4.5), want = sx_pt(a, pt);
+    if (SET.tile_zoomed && want > ZOOM_MOST)
+        want = ZOOM_MOST;
+    int cols = (bw + gap) / (want + gap), least = SET.tile_zoomed ? 1 : 3;
+    return cols < least ? least : cols;
+}
+
+/* a tile's width, its picture's box and a row's height, then */
+static void gallery_measure(SxApp *a, int bw, int cols, int *tw, int *pw, int *rh)
+{
+    int gap = sx_pt(a, 4.5);
+    XftFont *f = a->font_small ? a->font_small : a->font;
+    *tw = (bw - (cols - 1) * gap) / cols;
+    *pw = SET.tile_zoomed && *tw > ZOOM_MOST ? ZOOM_MOST : *tw;
+    *rh = *pw + (SET.names ? sx_font_height(f) + sx_pt(a, 3) : 0) + gap;
+}
+
 static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
 {
     SxApp *a = p->base.win->app;
     SxTheme *t = &a->theme;
-    int gap = sx_pt(a, 4.5), want = sx_pt(a, TILE);
-    int cols = (bw + gap) / (want + gap);
-    if (cols < 3)
-        cols = 3;
-    int tw = (bw - (cols - 1) * gap) / cols;
+    int gap = sx_pt(a, 4.5), cols = gallery_cols(a, bw, TILE), tw, pw, rh;
+    gallery_measure(a, bw, cols, &tw, &pw, &rh);
     if (tw < sx_pt(a, 12))
         return;
     XftFont *f = a->font_small ? a->font_small : a->font;
-    int nh = SET.names ? sx_font_height(f) + sx_pt(a, 3) : 0, rh = tw + nh + gap;
-    p->cols = cols, p->tw = tw, p->rows_h = rh;
+    int nh = rh - pw - gap;
+    p->cols = cols, p->tw = tw, p->pw = pw, p->rows_h = rh;
     p->gx = x, p->gy = y, p->gw = bw, p->gh = bh;
     int rows = (p->n_tile + cols - 1) / cols, content = rows * rh - gap;
     if (p->top > content - bh)
@@ -939,31 +991,34 @@ static void gallery_paint(Prev *p, SxCanvas *c, int x, int y, int bw, int bh)
         if (i == p->sel || marked) {    /* marked: stronger, as in the columns */
             XftColor m;
             sx_color_mix(a, &t->bg, &t->accent, marked ? 60 : 35, &m);
-            sx_fill(c, &m, tx - sx_pt(a, 1.5), ty - sx_pt(a, 1.5), tw + sx_pt(a, 3), tw + nh + sx_pt(a, 1.5));
+            sx_fill(c, &m, tx - sx_pt(a, 1.5), ty - sx_pt(a, 1.5), tw + sx_pt(a, 3), pw + nh + sx_pt(a, 1.5));
         }
-        if (tl->state == T_READY && !tl->img && tl->thumb)
-            tl->img = sx_pic_load(a, tl->thumb, tw);
+        if (!tl->img && tl->thumb) {    /* (waiting for a larger one: this one so long) */
+            tl->img = sx_pic_load(a, tl->thumb, pw);
+            tl->img_box = pw;
+        }
         SxImage *im = tl->img;
         if (im) {
-            int iw = im->w, ih = im->h;     /* fitted into the tile, never blown up */
-            if (iw > tw)
-                ih = ih * tw / iw, iw = tw;
-            if (ih > tw)
-                iw = iw * tw / ih, ih = tw;
-            sx_image_draw(c, im, tx + (tw - iw) / 2, ty + (tw - ih) / 2, iw, ih);
+            /* fitted into the tile, never blown up; but read for a smaller tile (Ctrl+wheel still turning) it was
+             * made smaller for that: then up to this one's size, until it's read again (zoom_done) */
+            int iw = im->w, ih = im->h, side = iw > ih ? iw : ih;
+            if (side > pw || (tl->img_box < pw && side >= tl->img_box))
+                iw = iw * pw / side, ih = ih * pw / side;
+            iw = iw < 1 ? 1 : iw, ih = ih < 1 ? 1 : ih;
+            sx_image_draw(c, im, tx + (tw - iw) / 2, ty + (pw - ih) / 2, iw, ih);
         } else {
             if (!tl->icon)              /* the type's icon, filling most of the tile (millerX 0.8.4) */
-                tl->icon = icon_for(a, NULL, icon_by_name(tl->name), tw * 3 / 4);
+                tl->icon = icon_for(a, NULL, icon_by_name(tl->name), pw * 3 / 4);
             if (tl->icon) {
-                int is = tw * 3 / 4;
-                sx_image_draw(c, tl->icon, tx + (tw - is) / 2, ty + (tw - is) / 2, is, is);
+                int is = pw * 3 / 4;
+                sx_image_draw(c, tl->icon, tx + (tw - is) / 2, ty + (pw - is) / 2, is, is);
             }
         }
         if (SET.names) {
             char fit[NAME_MAX + 8];
             sx_text_fit_middle(a, f, tl->name, tw, fit, sizeof fit);   /* the ending stays */
             int lw = sx_text_width(a, f, fit);
-            sx_text(c, f, i == p->sel || marked ? &t->fg : &t->dim, tx + (tw - lw) / 2, ty + tw + sx_pt(a, 1.5), fit);
+            sx_text(c, f, i == p->sel || marked ? &t->fg : &t->dim, tx + (tw - lw) / 2, ty + pw + sx_pt(a, 1.5), fit);
         }
     }
     for (int k = 0; k < n_marked; k++)
@@ -1246,10 +1301,14 @@ void preview_show(SxWidget *w, const char *path)
     if (path && p->has && !strcmp(path, p->path) && stat(path, &now) == 0 && now.st_ino == p->ino &&
         now.st_mtime == p->mtime && now.st_size == p->size)
         return;                     /* the same, unchanged (the columns were read again): as it is */
+    char keep[NAME_MAX + 1] = "";
+    if (path && p->has && p->is_dir && !strcmp(path, p->path))
+        keep_note(p, keep, sizeof keep);
     clear(p);
     sx_widget_redraw(w);
     if (!path)
         return;
+    snprintf(p->keep, sizeof p->keep, "%s", keep);
     snprintf(p->path, sizeof p->path, "%s", path);
     struct stat ls, st;
     if (lstat(path, &ls) != 0)
@@ -1662,12 +1721,105 @@ static void paint_pane(Prev *p, SxCanvas *c)
     }
 }
 
+static int gallery_at_clamped(Prev *p, int wx, int wy);
+
+/* the wheel has stopped: what's in sight read again for its size (a stored thumbnail too small for that is
+ * made once in the next size) */
+static void zoom_read(SxApp *a, void *d)
+{
+    Prev *p = d;
+    if (!p->is_dir || p->details || !p->cols)
+        return;
+    int size = tile_size(p), wait = 0;
+    for (int i = 0; i < p->n_tile; i++) {
+        Tile *t = &p->tile[i];
+        t->icon = NULL;                 /* the icon cache's: asked for in the new size */
+        if (t->img && t->img_box != p->pw) {
+            sx_image_free(t->img);
+            t->img = NULL;
+        }
+        if (t->state == T_READY && size > thumb_bucket(t->made)) {
+            t->state = T_WAIT;
+            wait = 1;
+        }
+    }
+    if (wait || p->job == JOB_GALLERY) {
+        job_stop(p);                    /* it makes them for the size before */
+        gallery_restart(a, p);
+    }
+    sx_widget_redraw(&p->base);
+}
+
+static void zoom_done(SxApp *a, void *d)
+{
+    ((Prev *) d)->zoom_timer = 0;
+    files_tile_save();
+    zoom_read(a, d);
+}
+
+void preview_zoomed(SxWidget *w)
+{
+    Prev *p = (Prev *) w;
+    if (p->is_dir && !p->details && p->cols) {
+        p->cols = gallery_cols(w->win->app, p->gw, TILE);
+        gallery_measure(w->win->app, p->gw, p->cols, &p->tw, &p->pw, &p->rows_h);
+        zoom_read(w->win->app, p);
+    }
+    sx_widget_redraw(w);
+}
+
+/* Ctrl+wheel over the gallery: one more or one fewer across, with the pictures as they are */
+static void zoom(Prev *p, int wx, int wy, int dir)
+{
+    SxApp *a = p->base.win->app;
+    int was = SET.tile, was_zoomed = SET.tile_zoomed, cols = p->cols;
+    int most = (int) ceil(sx_to_pt(a, ZOOM_MOST)), to, tw, pw, rh;
+    if (dir < 0 && p->tw >= ZOOM_MOST)
+        return;
+    SET.tile_zoomed = 1;                /* the limits are Ctrl+wheel's from here */
+    int want = cols + (dir < 0 ? -1 : 1);
+    if (want < 1)
+        want = 1;
+    gallery_measure(a, p->gw, want, &tw, &pw, &rh);
+    to = (int) sx_to_pt(a, tw);
+    while (dir < 0 && to < most && gallery_cols(a, p->gw, to) >= cols)
+        to++;
+    while (dir > 0 && to > ZOOM_LEAST && gallery_cols(a, p->gw, to) <= cols)
+        to--;
+    to = to > most ? most : to < ZOOM_LEAST ? ZOOM_LEAST : to;
+    int now = gallery_cols(a, p->gw, to);
+    if (dir < 0 ? now >= cols : now <= cols) {  /* as far as it goes */
+        SET.tile = was, SET.tile_zoomed = was_zoomed;
+        return;
+    }
+    SET.tile = to;
+    if (!p->zoom_timer || abs(wx - p->zoom_x) > 4 || abs(wy - p->zoom_y) > 4) {     /* the same one while it turns */
+        p->zoom_i = gallery_at_clamped(p, wx, wy);
+        p->zoom_x = wx, p->zoom_y = wy;
+    }
+    int row = p->zoom_i / cols, in = wy - p->gy + p->top - row * p->rows_h;
+    in = in < 0 ? 0 : in > p->rows_h ? p->rows_h : in;
+    gallery_measure(a, p->gw, now, &tw, &pw, &rh);
+    p->top = p->zoom_i / now * rh + (int) ((long) in * rh / p->rows_h) - (wy - p->gy);
+    p->cols = now, p->tw = tw, p->pw = pw, p->rows_h = rh;     /* the next notch may come before it's painted */
+    if (p->top < 0)
+        p->top = 0;
+    if (p->zoom_timer)
+        sx_after_cancel(a, p->zoom_timer);
+    p->zoom_timer = sx_after(a, 300, zoom_done, p);
+    sx_widget_redraw(&p->base);
+}
+
 static int scroll(SxWidget *w, int x, int y, int dir)
 {
-    (void) x; (void) y;
     Prev *p = (Prev *) w;
     if (!p->is_dir || !p->n_tile || !p->rows_h)
         return 0;
+    if (!p->details && sx_pointer_mods(w->win) & ControlMask) {
+        if (!p->sel_mode)               /* (not while a frame is drawn) */
+            zoom(p, w->x + x, w->y + y, dir);
+        return 1;
+    }
     int was = p->top;
     p->top += p->details ? dir * p->rows_h * 3 : dir * p->rows_h / 2;   /* the list: three rows a notch */
     if (p->top < 0)
@@ -1819,6 +1971,15 @@ static void press(SxWidget *w, int x, int y, int button)
         Window r, ch;
         int rx, ry, wx, wy;
         XQueryPointer(w->win->app->dpy, w->win->win, &r, &ch, &rx, &ry, &wx, &wy, &mods);
+    }
+    if (files_choosing()) {         /* one is chosen there: no marks, no frame */
+        mods = 0;
+        if (i < 0) {
+            p->sel = -1;
+            files_gallery_pick(p->path, "");
+            sx_widget_redraw(w);
+            return;
+        }
     }
     if (i < 0) {                    /* empty space inside gallery/Details: click clears, drag draws frame */
         int ax2 = w->x + x, ay2 = w->y + y;
@@ -2077,7 +2238,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
     }
     if (to >= 0 || ks == XK_Left || ks == XK_Up) {
         to = to < 0 ? 0 : to >= p->n_tile ? p->n_tile - 1 : to;
-        if (state & ShiftMask) {        /* a range, from where it was */
+        if ((state & ShiftMask) && !files_choosing()) {     /* a range, from where it was */
             int a = i < to ? i : to, b = i < to ? to : i;
             for (int k = a; k <= b; k++)
                 files_mark_name(p->path, p->tile[k].name, 1);
@@ -2091,7 +2252,7 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
         return 1;
     }
     if ((state & ControlMask) && (ks == XK_a || ks == XK_A)) {
-        for (int k = 0; k < p->n_tile; k++)
+        for (int k = 0; k < p->n_tile && !files_choosing(); k++)
             files_mark_name(p->path, p->tile[k].name, 1);
         sx_widget_redraw(w);
         return 1;
@@ -2127,7 +2288,10 @@ int preview_resort(SxWidget *w)
     p->sel_mode = p->sel_active = 0;
     p->press_tile = -1;
     sx_drag_repeat_stop(&p->base);
+    char keep[NAME_MAX + 1];
+    keep_note(p, keep, sizeof keep);
     gallery_clear(p);
+    snprintf(p->keep, sizeof p->keep, "%s", keep);
     p->top = 0;
     gallery_start(a, p);
     return 1;
@@ -2146,6 +2310,8 @@ void preview_redo(SxWidget *w)
 
 static void destroy(SxWidget *w)
 {
+    if (((Prev *) w)->zoom_timer)       /* closed right after Ctrl+wheel: kept all the same */
+        files_tile_save();
     clear((Prev *) w);
     sx_pic_tmp_done();
 }
@@ -2221,6 +2387,26 @@ int preview_is_folder(SxWidget *w, const char *path)
 {
     Prev *p = (Prev *) w;
     return p->has && p->is_dir && !p->many && !strcmp(p->path, path);
+}
+
+/* the one selected in the gallery or list, for the program that asked (--choose) */
+int preview_tile(SxWidget *w, char *out, size_t n)
+{
+    Prev *p = (Prev *) w;
+    struct stat st;
+    const char *name = p->sel >= 0 && p->sel < p->n_tile ? p->tile[p->sel].name : p->keep;
+    if (!p->has || !p->is_dir || p->many || !*name)
+        return 0;
+    return sx_fitsn(out, n, "%s%s%s", p->path, strcmp(p->path, "/") ? "/" : "", name) &&
+           lstat(out, &st) == 0;
+}
+
+void preview_tile_clear(SxWidget *w)
+{
+    Prev *p = (Prev *) w;
+    p->sel = -1;
+    *p->keep = 0;
+    sx_widget_redraw(w);
 }
 
 int preview_how_many(SxWidget *w)

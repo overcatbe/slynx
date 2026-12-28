@@ -4151,7 +4151,7 @@ static void paint_wallpaper(Picture pic, int sw, int sh)
             }
         if (of[i] != i)
             continue;
-        for (int j = i; j < n; j++)
+        for (int j = i; j < n && j < MAX_MONS; j++)
             if (!strcmp(path[j], path[i]) && tint[j] == tint[i]) {
                 if (mon[j].width > bw[i])
                     bw[i] = mon[j].width;

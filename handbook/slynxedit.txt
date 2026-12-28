@@ -11,6 +11,7 @@ cmd: slynxedit folder | the folder as a tree on the left
 cmd: slynxedit file … | open files; if slynxedit is open already, as tabs there
 cmd: slynxedit --new-window | a window of its own
 cmd: slynxedit --compare file file | compare two files
+cmd: slynxedit --suggest file new base | hand over a proposal, see AI mode
 
 == Keys
 
@@ -86,10 +87,15 @@ Text, Columns… (Ctrl+Shift+B): a rectangle of the text, from one column to ano
 
 Selected before from the top left corner to the bottom right one, the numbers are filled in. A selection within one line gives its columns, for all lines. While the bar is open, the mouse selects the rectangle: within one line only the columns change, over several lines the lines too. Three clicks on a line choose that line, the columns stay. The column of the cursor is in the line below.
 
-- Copy, Cut: the rectangle as text, a row for each line
+- Copy, Cut: the rectangle, also with Ctrl+C, Ctrl+X while the bar is open
+- Paste: the copied block before the first column, from the first line on; the second numbers are ignored
 - Delete: what is after it moves to the left
 - Sort ↑, Sort ↓: the whole lines in the order of what stands in the rectangle, A to Z and 1 to 9, or the other way round
 - Insert before: puts the text in front of the first column, in each line
+
+Ctrl+V inserts a copied block at the cursor: the first row in the current line, the next rows in the lines below, at the same column. Existing text moves right by the width of the block. Short lines are filled with spaces, missing lines are added. A second Ctrl+V inserts the block beside the first. The block is available in every slynxedit window, also after the bar was closed. Other programs receive the rows as lines.
+
+Tabs inside a block become spaces, also a tab crossed by the column. Tabs behind the block absorb part of the shift: tables aligned with tabs may lose their alignment.
 
 Sorting: as numbers if everything there is a number (12.50, 1,234.50, 1.234,50), else as text, A like a. Equal entries keep their order: sorted by price, then by city, each city has its prices in order. Empty entries come last. Dates are sorted right as 2026-12-27, not as 27.12.2026. Without a heading in line 1: All lines off, Lines from 2.
 
@@ -120,9 +126,53 @@ Ctrl+Z undoes it, nothing is written before saving. Text, Differences as a .diff
 
 For a .new file on Slackware: select both files in millerSX, right click, Compare. The installed file is on the left. For /etc open the folder as root first.
 
+== AI mode
+
+Sessions of Claude, agy or Codex, one or several, propose changes to the open files. The user takes, edits or dismisses each change.
+
+- open a folder or a file, AI mode
+- Invite…: a running session, or Start Claude, Start agy, Start Codex
+- describe the task in the chat. The session answers with a plan
+- pencil on that answer: the session writes the proposal into the second column. The file stays unchanged
+- F8: first change. Take, Edit… or Dismiss; with lines selected in the second column, Take applies to these lines only
+- eye on a message of another session: that session checks the proposal & answers in the chat
+- Ctrl+Z reverts a Take, Ctrl+S saves the file
+
+Shown when claude, agy, codex or llama-server is installed: the button AI mode, or View, AI mode. Column view is off while AI mode is on & restored afterwards.
+
+Three columns: the user's file, the proposed version (read only), the chat. The tabs of the first two are linked, both scroll together. Changed lines are marked on both sides, a wedge marks lines present on the other side only. A dot in the folder tree marks files with open changes.
+
+key: F7, F8 | previous, next change
+key: Alt+Enter, Alt+← | Take
+key: Alt+Delete | Dismiss
+
+- Take: copies the change into the user's file. With lines selected in the second column: these lines only, the rest of the change stays open. If the number of old & new lines is equal, each selected line replaces the old one at the same position; otherwise the old lines are kept & the selected ones inserted after them. Ctrl+Z reverts, the change is open again
+- Edit…: opens the proposed lines in an editor window. Take it or Ctrl+Enter inserts the edited lines
+- Dismiss: removes the change from the proposed version. Not reverted by Ctrl+Z
+
+The user's file can be edited at any time. Lines added after the AI read the file are not treated as deletions, as long as the proposal is based on one of the last five versions read by that session. Changes to lines edited meanwhile are dimmed & can't be taken. A new proposal for the same file replaces all open changes.
+
+Proposed versions are kept in memory only. Closing a file or the window with open changes asks first.
+
+== AI mode: the chat
+
+[AIchatSX > doc:aichatsx] with a single room for this window: local only, no linked machines, no phone, discarded when slynxedit closes. Dragging the border sets the width; View, Chat hides the column, the chat continues.
+
+- Invite…: a running session in slynxterm; Start Claude, agy or Codex in a new terminal, in the project folder; a persona from AIcoveSX. A new session may ask in its terminal for permission to run aichatsx
+- pencil on a message: gives that session the pen & requests a proposal as described in the message. Only the session with the pen can propose. A single session has the pen by default
+- eye on a message: requests a check of the open changes from that session
+- both post a line in the user's name, "@name - write it" or "@name - check it"; Esc within 2 seconds cancels. While a request is active, its icon is lit & all others are disabled. The pencil ends with the proposal, the eye with the answer, both with another click. The magnifier scrolls to the message
+- sessions can read: the list of open files, the selected lines, the editor's text including unsaved changes, all files in the project folder, the proposed version
+- Claude, agy & Codex send what they read to their provider: the files & the chat. Personas run on the user's own model
+- personas can chat only, without access to files. With a single persona in the chat no @name is needed
+
+A session in a terminal keeps the rights of the user who started the terminal. slynxedit can't prevent direct writes to files.
+
+Without the chat: slynxedit --suggest file new base. new: the proposed text, base: the text of the file the proposal is based on. Both are copied; the file is not changed. If AI mode is off, the status line reports the proposal.
+
 == Languages
 
-C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON, conf & ini, Diff, Perl, YAML, SQL, Rust, Go, BBCode. The language is recognised by the file name; a right click on the tab, Colours selects another one. The colours come from the theme, or from the terminal theme if set in [slynxterm > doc:slynxterm].
+C, Shell, Python, PHP, JavaScript, CSS, HTML, Lua, Markdown, JSON, conf & ini, Diff, Perl, YAML, SQL, Rust, Go, BBCode. The language is recognised by the file name; a right click on the tab, Colours selects another one. The colours come from the theme, or from the terminal theme of [slynxterm > doc:slynxterm] (Colours from).
 
 == Suggestions
 
@@ -142,6 +192,7 @@ set: Opens with | A new document, Last session | A new document
 set: Width | 1 to 16 spaces for a tab | 4
 set: Tab types spaces | on, off | on
 set: Indent new lines | on, off | on
+set: Colours from | Theme, slynxterm; also for code in AIcoveSX and in millerSX's Compare | Theme
 set: Show spaces and tabs | on, off | off
 set: Trim line ends on save | not in Markdown files | on
 set: Wrap long lines | on, off | on

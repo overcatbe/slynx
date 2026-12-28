@@ -14,6 +14,9 @@ void paint_stop(void);
 /* "picture: …" at the start of a line, out of text into what. called: also after "@name", which goes with it */
 int paint_order(char *text, char *what, size_t n, int called);
 int paint_ask(const ChatPersona *p, int room, const char *what, int ordered);    /* ordered: by the user, not by an agent */
+int paint_takes(const char *path);
 int paint_attach(const char *src, char *full, size_t fn, char *rel, size_t rn, char *err, size_t en);
 void paint_fetch(const char *pc, const char *rel, const char *who, int room);
+/* before paint_start: pictures of the --code window with this key in a folder of its own */
+void paint_code(int key);
 #endif

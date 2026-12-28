@@ -23,6 +23,7 @@
 
 #define FOLDER "aichatsx-pictures"
 #define WAITING 4
+#define FETCHES 12                  /* others' pictures on top of those: a message of the user brings up to 8 */
 
 typedef struct {
     ChatPersona who;
@@ -32,7 +33,7 @@ typedef struct {
 
 static SxApp *APP;
 static void (*DONE)(int room, const char *who, const char *file, const char *rel, const char *why, int ordered);
-static Job Q[WAITING + 1];
+static Job Q[WAITING + FETCHES];
 static int NQ, BUSY, PAINTING;
 static pid_t PID;
 static char DIR_[220], FETCH_FILE[400];
@@ -548,6 +549,20 @@ static const char *pic_ext(const unsigned char *h, size_t n)
     return NULL;
 }
 
+/* a picture paint_attach takes: by its first bytes, 25 MB at most */
+int paint_takes(const char *path)
+{
+    struct stat st;
+    unsigned char hdr[16];
+    if (*path != '/' || stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_size > 25 * 1024 * 1024)
+        return 0;
+    int in = open(path, O_RDONLY | O_CLOEXEC);
+    ssize_t n = in < 0 ? -1 : read(in, hdr, sizeof hdr);
+    if (in >= 0)
+        close(in);
+    return n > 0 && pic_ext(hdr, (size_t) n) != NULL;
+}
+
 int paint_attach(const char *src, char *full, size_t fn, char *rel, size_t rn, char *err, size_t en)
 {
     if (!*DIR_) {
@@ -645,7 +660,7 @@ static int safe_rel(const char *rel)
 
 void paint_fetch(const char *pc, const char *rel, const char *who, int room)
 {
-    if (NQ > WAITING || !*DIR_ || !safe_rel(rel) || !pc || !*pc || *pc == '-' ||
+    if (NQ >= WAITING + FETCHES || !*DIR_ || !safe_rel(rel) || !pc || !*pc || *pc == '-' ||
         pc[strspn(pc, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")])
         return;
     Q[NQ] = (Job) { .room = room };
@@ -672,6 +687,12 @@ static void sweep(void)
     rmdir(pdir);
 }
 
+static int CODE_KEY;
+void paint_code(int key)
+{
+    CODE_KEY = key;
+}
+
 void paint_start(SxApp *app, void (*done)(int room, const char *who, const char *file, const char *rel, const char *why, int ordered))
 {
     const char *run = getenv("XDG_RUNTIME_DIR");
@@ -681,6 +702,9 @@ void paint_start(SxApp *app, void (*done)(int room, const char *who, const char 
         *DIR_ = 0;
         return;
     }
+    size_t k = strlen(DIR_);
+    if (CODE_KEY)
+        snprintf(DIR_ + k, sizeof DIR_ - k, "-%d", CODE_KEY);
     mkdir(DIR_, 0700);
     sweep();
 }

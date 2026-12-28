@@ -39,7 +39,10 @@
  *                 the screensaver goes on in a window over the lock (sx_saver_start, as slynxsys →
  *                 slynxsaver sets it) until a key or the mouse; that key only ends it, the password
  *                 line is there after it. The lock never waits for it: locked first, then it starts.
- *                 Locked by hand: slynx-power says when it is due (_SLYNX_LOCK_SAVER on the root
+ *                 Without --saver or --no-saver it was locked by hand: the screensaver comes at once, if
+ *                 it has a time for mains or battery, whichever it runs on, and the tick is set (slynxsys →
+ *                 Power, saver-lock). The keys that locked, still held, and the mouse's first 2 seconds
+ *                 don't end it. Otherwise slynx-power says when it is due (_SLYNX_LOCK_SAVER on the root
  *                 window, 1 or 0). Any program can send that: it only shows or ends the screensaver
  *
  *   sleep, off    both off as they come (slynxsys → slynxlock → Security; SCerovec): Sleep, and Restart and
@@ -54,6 +57,7 @@
 #include "slynx.h"
 #include "../kbd/board.h"
 #include "../slynxsys/xkb.h"
+#include "../power/power.h"
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
 #include <xkbcommon/xkbcommon.h>
@@ -770,6 +774,9 @@ static int take(void)
     return k == GrabSuccess && p == GrabSuccess;
 }
 
+static int WITH_SAVER, BY_HAND;         /* starts with the screensaver over it; locked by hand */
+static void saver_on(void);
+
 /* another program may hold them for a moment (a menu): tried again for 2 seconds. Still not ours:
  * no lock picture over a screen whose keys go elsewhere: slynxlock says so and ends (slynx-power
  * tries again). Locked: _SLYNX_LOCKED (our pid) on the root window, which slynx-power waits for
@@ -792,6 +799,8 @@ static void grab(SxApp *app, void *data)
                     (unsigned char *) &pid, 1);
     XFlush(A->dpy);
     sx_window_focus(W, FIELD);
+    if (WITH_SAVER)                     /* locked first; the screensaver over it */
+        saver_on();
 }
 
 /* held, every quarter second: the toolkit takes the pointer again when the window maps (without
@@ -801,6 +810,31 @@ static void grab(SxApp *app, void *data)
 static Window SAVER_W;
 static pid_t SAVER_P;
 static int SAVER_X, SAVER_Y;            /* the pointer when it began: a little shake isn't a move */
+static struct timespec SAVER_T;         /* locked by hand: when it began (0: the mouse ends it from the start) */
+static char HELD[32];                   /* …and the keys down then (Super+L): their repeats don't end it */
+
+/* the hand that locked by a click is still moving: 2 seconds long the mouse ends nothing */
+static int mouse_settles(void)
+{
+    if (!SAVER_T.tv_sec)
+        return 0;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if ((now.tv_sec - SAVER_T.tv_sec) * 1000 + (now.tv_nsec - SAVER_T.tv_nsec) / 1000000 >= 2000)
+        SAVER_T.tv_sec = 0;
+    return SAVER_T.tv_sec != 0;
+}
+
+/* are keys from the beginning still down? One let go counts as new the next time */
+static int keys_held(void)
+{
+    char now[32];
+    int any = 0;
+    XQueryKeymap(A->dpy, now);
+    for (int i = 0; i < 32; i++)
+        any |= HELD[i] &= now[i];
+    return any;
+}
 
 static void saver_off(void)
 {
@@ -869,6 +903,11 @@ static void saver_on(void)
     int wx, wy;
     unsigned mask;
     XQueryPointer(d, A->root, &r, &c, &SAVER_X, &SAVER_Y, &wx, &wy, &mask);
+    if (BY_HAND) {                      /* only this first time */
+        BY_HAND = 0;
+        clock_gettime(CLOCK_MONOTONIC, &SAVER_T);
+        XQueryKeymap(d, HELD);
+    }
     SAVER_P = sx_saver_start(A, SAVER_W);
     XFlush(d);
 }
@@ -882,7 +921,10 @@ static void keep(SxApp *app, void *data)
         Window r, c;
         int x, y, wx, wy;
         unsigned mask;
-        if (XQueryPointer(app->dpy, app->root, &r, &c, &x, &y, &wx, &wy, &mask) &&
+        keys_held();
+        if (mouse_settles())
+            XQueryPointer(app->dpy, app->root, &r, &c, &SAVER_X, &SAVER_Y, &wx, &wy, &mask);
+        else if (XQueryPointer(app->dpy, app->root, &r, &c, &x, &y, &wx, &wy, &mask) &&
             (abs(x - SAVER_X) > 4 || abs(y - SAVER_Y) > 4) && !(mask & (Button1Mask | Button2Mask | Button3Mask)))
             saver_off();                /* (a button held: when it's let go, on_other) */
     }
@@ -902,7 +944,8 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *data)
 {
     (void) w; (void) state; (void) data;
     if (SAVER_W) {                      /* the screensaver showing: this key only ends it */
-        saver_off();
+        if (!keys_held())
+            saver_off();
         return 1;
     }
     if (ks == XK_Escape) {
@@ -949,6 +992,8 @@ static void on_other(SxApp *app, XEvent *ev, void *data)
         return;
     }
     if (SAVER_W && ev->xany.window == SAVER_W) {    /* a click or a movement only ends the screensaver */
+        if (mouse_settles())
+            return;
         if (ev->type == ButtonRelease ||
             (ev->type == MotionNotify && (abs(ev->xmotion.x_root - SAVER_X) > 4 || abs(ev->xmotion.y_root - SAVER_Y) > 4)))
             saver_off();
@@ -1375,9 +1420,37 @@ static void fortune_ask(void)
         sx_fortune_ask(A, lock_take, NULL);
 }
 
+/* one per screen: Super+L held down starts us again with every repeat, and several of us take the keyboard and the
+ * mouse from each other until nobody locks. A selection says who's first; the server drops it when that one ends */
+static int first_one(void)
+{
+    Display *d = A->dpy;
+    Atom sel = XInternAtom(d, "_SLYNX_LOCK_ONE", False);
+    Window w = XCreateSimpleWindow(d, A->root, -1, -1, 1, 1, 0, 0, 0);
+    XGrabServer(d);
+    int first = XGetSelectionOwner(d, sel) == None;
+    if (first)
+        XSetSelectionOwner(d, sel, w, CurrentTime);
+    XUngrabServer(d);
+    XSync(d, False);
+    return first;
+}
+
+/* locked by hand: the screensaver at once? Its time says that there is one, for mains or battery apart */
+static int saver_at_once(void)
+{
+    PowerConf c;
+    Battery b;
+    power_conf_load(&c);
+    int where = battery_read(&b) && !b.plugged && !b.unsure ? PW_BAT : PW_AC;
+    return c.saver[where] && c.saver_lock[where];
+}
+
 int main(int argc, char **argv)
 {
-    int with_saver = argc > 1 && !strcmp(argv[1], "--saver");
+    WITH_SAVER = argc > 1 && !strcmp(argv[1], "--saver");
+    BY_HAND = argc < 2 && saver_at_once();
+    WITH_SAVER |= BY_HAND;
     srand((unsigned) time(NULL) ^ (unsigned) getpid());    /* each lock its own pick of the fortunes found */
     struct passwd *pw = getpwuid(getuid());
     if (!pw) {
@@ -1390,6 +1463,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "slynxlock: no X display\n");
         return 1;
     }
+    if (!first_one())
+        return 0;
     desk_picture();
     mon_read();
     int sw = DisplayWidth(A->dpy, DefaultScreen(A->dpy)), sh = DisplayHeight(A->dpy, DefaultScreen(A->dpy));
@@ -1427,8 +1502,6 @@ int main(int argc, char **argv)
     XMapRaised(A->dpy, W->win);
     XSync(A->dpy, False);
     grab(A, NULL);
-    if (with_saver)                     /* locked first; the screensaver over it */
-        saver_on();
     sx_after(A, 250, keep, NULL);
     caps_check(A, NULL);
     signal(SIGPIPE, SIG_IGN);           /* a helper that ended never takes the lock screen with it */

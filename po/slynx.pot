@@ -3786,6 +3786,10 @@ msgstr ""
 msgid "Never write"
 msgstr ""
 
+#: apps/aicovesx/never.c
+msgid "Long dashes: a short one instead"
+msgstr ""
+
 #: apps/aicovesx/main.c:5602
 msgid "Jobs"
 msgstr ""
@@ -4457,7 +4461,17 @@ msgstr ""
 
 #: apps/aicovesx/writewin.c:456
 #, c-format
-msgid "%d changes waiting · this one: “%s” → “%s”%s%s"
+msgid "%d change waiting"
+msgid_plural "%d changes waiting"
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/aicovesx/writewin.c
+msgid "Take the new"
+msgstr ""
+
+#: apps/aicovesx/writewin.c
+msgid "Keep the old"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:457
@@ -4468,12 +4482,8 @@ msgstr ""
 msgid "Take it"
 msgstr ""
 
-#: apps/aicovesx/writewin.c:557
-msgid "Edit, then take"
-msgstr ""
-
-#: apps/aicovesx/writewin.c:557
-msgid "The new text:"
+#: apps/aicovesx/writewin.c
+msgid "This change is gone. Your text stays here."
 msgstr ""
 
 #: apps/aicovesx/writewin.c:580
@@ -4495,7 +4505,15 @@ msgid "Take all"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:583 apps/aicovesx/writewin.c:1916
-msgid "No to all"
+msgid "Dismiss all"
+msgstr ""
+
+#: apps/aicovesx/writewin.c
+msgid "The change before (Alt+←)"
+msgstr ""
+
+#: apps/aicovesx/writewin.c
+msgid "The next change (Alt+→)"
 msgstr ""
 
 #: apps/aicovesx/writewin.c:681 apps/slynxsys/net.c:425
@@ -6146,6 +6164,18 @@ msgstr ""
 msgid "Indent new lines"
 msgstr ""
 
+#: apps/slynxsys/pages/programs.c
+msgid "Colours from"
+msgstr ""
+
+#: apps/slynxsys/pages/programs.c
+msgid "Theme"
+msgstr ""
+
+#: apps/slynxsys/pages/programs.c
+msgid "Also for code in AIcoveSX and in millerSX's Compare."
+msgstr ""
+
 #: apps/edit/main.c:1748
 msgid "Indentation"
 msgstr ""
@@ -6276,6 +6306,14 @@ msgstr ""
 
 #: apps/edit/main.c:2483
 msgid "No line reaches these columns."
+msgstr ""
+
+#: apps/edit/main.c
+msgid "The copied block in front of the first column, from the first line on"
+msgstr ""
+
+#: apps/edit/main.c
+msgid "No block was copied: first Copy or Cut."
 msgstr ""
 
 #: apps/edit/main.c:2485
@@ -16848,6 +16886,14 @@ msgstr ""
 msgid "Screensaver after"
 msgstr ""
 
+#: apps/slynxsys/pages/power.c
+msgid "Screensaver at once when locked by hand"
+msgstr ""
+
+#: apps/slynxsys/pages/power.c
+msgid "The screensaver covers the lock screen immediately. A key or the mouse shows the password field."
+msgstr ""
+
 #: apps/slynxsys/pages/power.c:426
 msgid "Dim the screen after"
 msgstr ""
@@ -18992,10 +19038,6 @@ msgstr ""
 
 #: apps/slynxsys/pages/terminal.c:698
 msgid "Terminal theme"
-msgstr ""
-
-#: apps/slynxsys/pages/terminal.c:713
-msgid "Also in slynxedit, AIcoveSX"
 msgstr ""
 
 #: apps/slynxsys/pages/terminal.c:716
@@ -22384,4 +22426,124 @@ msgstr ""
 
 #: apps/mail/contacts.c:2439
 msgid "Mail from this contact shows these tags (slynxmail)"
+msgstr ""
+
+#: apps/edit/main.c
+#, c-format
+msgid "%s: %d change from the AI is not decided yet. Closing drops it."
+msgid_plural "%s: %d changes from the AI are not decided yet. Closing drops them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/edit/main.c
+#, c-format
+msgid "%d change from the AI is not decided yet. Closing drops it."
+msgid_plural "%d changes from the AI are not decided yet. Closing drops them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/edit/main.c
+msgid "Not decided"
+msgstr ""
+
+#: apps/edit/main.c
+msgid "No more changes. Ctrl+S saves."
+msgstr ""
+
+#: apps/edit/main.c
+#, c-format
+msgid "Change %d of %d"
+msgstr ""
+
+#: apps/edit/main.c
+#, c-format
+msgid "Change %d of %d: you changed these lines meanwhile"
+msgstr ""
+
+#: apps/edit/main.c
+msgid "No more changes."
+msgstr ""
+
+#: apps/edit/main.c
+msgid "This change can't be taken any more. Your text stays here."
+msgstr ""
+
+#: apps/edit/main.c
+msgid "Take or cancel this one first."
+msgstr ""
+
+#: apps/edit/main.c
+msgid "Take or dismiss the AI's changes first."
+msgstr ""
+
+#: apps/edit/main.c
+msgid "The proposal couldn't be read."
+msgstr ""
+
+#: apps/edit/main.c
+#, c-format
+msgid "%s: the AI's version changes nothing."
+msgstr ""
+
+#: apps/edit/main.c
+#, c-format
+msgid "%s: %d change from the AI"
+msgid_plural "%s: %d changes from the AI"
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/edit/main.c
+msgid ", in place of the undecided ones"
+msgstr ""
+
+#: apps/edit/keys.h
+msgid "AI mode"
+msgstr ""
+
+#: apps/edit/main.c
+msgid "The AI's versions of your files in a second column"
+msgstr ""
+
+#: apps/edit/main.c
+msgid "No proposal for this file."
+msgstr ""
+
+#: apps/edit/main.c
+msgid "Into your file; with lines selected here only those (Alt+Enter)"
+msgstr ""
+
+#: apps/edit/main.c
+msgid "Nothing to take in the selected lines."
+msgstr ""
+
+#: apps/edit/main.c
+msgid "Edit these lines, then take them"
+msgstr ""
+
+#: apps/edit/main.c
+msgid "Not this one (Alt+Delete)"
+msgstr ""
+
+#: apps/art/main.c
+msgid "Metadata"
+msgstr ""
+
+#: apps/art/main.c
+msgid "Prompt, settings & time inside the picture file. Everyone who gets it can read them."
+msgstr ""
+
+#: apps/edit/main.c
+msgid "Drag: wider or narrower"
+msgstr ""
+
+#: apps/cal/edit.c
+msgid "no such day"
+msgstr ""
+
+#: apps/cal/edit.c
+msgid "before the first day"
+msgstr ""
+
+#: apps/cal/edit.c
+msgid "Pick a day (Alt+↓)"
 msgstr ""

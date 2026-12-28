@@ -377,16 +377,12 @@ static void grid_paint(SxWidget *w, SxCanvas *c)
         int bx = w->x + ((m - 1) % 4) * g.mw, by = w->y + ((m - 1) / 4) * g.mh;
         struct tm tm = { .tm_year = Y.year - 1900, .tm_mon = m - 1, .tm_mday = 1 };
         char name[64];
-        strftime(name, sizeof name, "%B", &tm);
+        strftime(name, sizeof name, "%OB", &tm);        /* the name alone: Απρίλιος, not Απριλίου */
         sx_text(c, bold, &t->fg, bx + g.gx0, by + (g.head - sx_font_height(bold)) / 2, name);
         for (int col = 0; col < 7; col++) {    /* the weekdays: two letters, the weekend in the accent */
             int wd = (col + (sun ? 0 : 1)) % 7;
-            struct tm d = { .tm_year = 97, .tm_mon = 10, .tm_mday = 30 + wd };    /* 1997-11-30: a Sunday */
-            mktime(&d);
-            char ab[16];
-            strftime(ab, sizeof ab, "%a", &d);
-            if ((unsigned char) ab[0] < 0x80)
-                ab[2] = 0;
+            char ab[32];
+            cal_weekday_name(wd, ab, sizeof ab);
             int weekend = wd == 0 || wd == 6;
             if (weekend)
                 sx_rrect(c, &wk, bx + g.gx0 + col * g.cell + 1, by + g.gy0, g.cell - 2, 6 * g.cell, rad);

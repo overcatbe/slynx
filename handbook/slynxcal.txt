@@ -32,11 +32,13 @@ key: Esc | close
 
 == Entries
 
-Title, list, day, time or All day, last day, Repeats (day, week, month, year), Show age for birthdays, a note. Ctrl+Enter saves. Deleting a repeating entry asks: this day or all of it. Closing a changed entry, also with Esc, or the main window asks: Cancel, Close without saving, Save.
+Title, list, day, time or All day, last day, Repeats (day, week, month, year), Show age for birthdays, a note. Date formats: 2027-03-14, 14.3.2027, 14/3/2027 (3/14/2027 if the locale puts the month first). The button beside the field or Alt+↓ opens a month to select the day. Invalid dates are marked in red. Ctrl+Enter saves. Deleting a repeating entry asks: this day or the whole series. Closing a changed entry, also with Esc, or the main window asks: Cancel, Close without saving, Save.
 
 A series deleted or moved to another list takes its changed dates along.
 
 == Import, export
+
+Import .ics… creates a new list with the name given in the file, existing lists are not changed. Importing the same file again creates a second list. Right click on a list: Export…, Delete…
 
 Details slynxcal doesn't use, such as alarms or time zones, are kept in the file. Repeat rules it can't show, such as the last weekday of the month, are shown once, the rule is kept.
 

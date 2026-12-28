@@ -53,7 +53,13 @@ const char *chat_mode(SxWidget *w);
 /* the icons under a message: yours copy, edit, delete; an answer copy, edit, again, 👍, 👎, ★, delete */
 /* … and ▶ (its sound, there only when it has one: plays it, never makes one) before 🔊 */
 enum { CHAT_A_COPY, CHAT_A_EDIT, CHAT_A_DELETE, CHAT_A_AGAIN, CHAT_A_UP, CHAT_A_DOWN, CHAT_A_STAR, CHAT_A_LISTEN,
-       CHAT_A_PLAY, CHAT_N_ACTIONS };
+       CHAT_A_PLAY, CHAT_A_WRITE, CHAT_A_CHECK, CHAT_N_ACTIONS };
+/* a participant's message i gets two icons beside its name (AIchatSX beside slynxedit): write it, check it. For all of them: can they be
+ * clicked, and the one at work, lit (its message's chat_id, 0 none): the others are disabled then */
+void chat_work(SxWidget *w, int i);
+void chat_work_state(SxWidget *w, int can_check, long busy, int action);
+void chat_show(SxWidget *w, int i);                      /* message i in view, at the top */
+void chat_stay(SxWidget *w);                            /* right after adding one: not down to it (who reads further up stays there) */
 /* right-click an answer: Say it again (a new take), Voice text… (what the voice gets, to change); with a
  * sound: Show its sound (millerSX at it), Copy its sound's path */
 /* under an answer, when it has others ("answer again" keeps them): ◀ 2/3 ▶ before its icons */

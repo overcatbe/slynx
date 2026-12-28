@@ -12,8 +12,7 @@
  *   Colours in detail  every colour, a warning where one is hard to read on the background;
  *                      ↺: back to the terminal theme (or the wheel's) as it came
  *   Save as… Import… Export… Delete   terminal themes as files, to share
- *   Also in slynxedit, AIcoveSX   their code, millerSX's Compare too: off, the
- *                      desktop theme's colours (terminal: code = on / off)
+ *                      (code in slynxedit in these colours: Programs → slynxedit, Colours from)
  *   Preview            a terminal saying hello, live
  *
  * Apply writes the one in use (~/.config/slynx/terminal: every slynxterm changes at once), the
@@ -708,9 +707,6 @@ static void build(SysForm *f)
         P.del = b[3];
         form_line(f, NULL, b, 4);
     }
-    /* code (slynxedit, AIcoveSX's editors, millerSX's compare) in the terminal's colours too, instead
-     * of the desktop theme's (lib/w_code.c): keywords blue, types cyan, strings green, comments quiet */
-    form_setting_check(f, N_("Also in slynxedit, AIcoveSX"), "terminal", "code", 0);
 
     form_heading(f, N_("Your own"));
     form_text(f, N_("Red and green stay the theme's"));

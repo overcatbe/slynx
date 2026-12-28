@@ -30,6 +30,7 @@
  *   (ops.c: copy, cut, paste, trash, delete, rename, new folder) */
 #define _GNU_SOURCE
 #include "files.h"
+#include "tiles.h"
 #include "ops.h"
 #include "trust.h"
 #include "actions.h"
@@ -140,6 +141,17 @@ static void fold(int on);
 MillerSettings SET = { .column_width = 172, .thumbs = 0, .sizes = 1, .tile = 150, .names = 1, .ffmpeg = 1, .pdftoppm = 1,
                        .folder_details = 0, .trash_button = 1, .trash_bookmark = 1, .trash_cat = 1 };
 
+static int TILE_SAVED;                  /* we hear that ourselves too: nothing to do then (settings_saved) */
+
+void files_tile_save(void)
+{
+    char v[16];
+    snprintf(v, sizeof v, "%d", SET.tile);
+    sx_setting_put("miller", "thumbnail-size-pt", v);
+    sx_setting_put("miller", "thumbnail-size", TILES[tile_nearest(SET.tile)].name);
+    TILE_SAVED = sx_settings_save(M.app, "miller");
+}
+
 static void read_settings(void)
 {
     M.hidden = sx_setting_bool("miller", "hidden", 0);
@@ -149,7 +161,10 @@ static void read_settings(void)
     SET.thumbs = th && !strcmp(th, "never") ? 2 : th && !strcmp(th, "always") ? 0 : 1;   /* millerX: local */
     const char *fz = sx_setting_get("miller", "folder-sizes");
     SET.sizes = fz && !strcmp(fz, "never") ? 2 : fz && !strcmp(fz, "always") ? 0 : 1;   /* not on network disks */
-    SET.tile = sz && !strcmp(sz, "tiny") ? 48 : sz && !strcmp(sz, "small") ? 75 : sz && !strcmp(sz, "large") ? 300 : 150;
+    int size = tile_named(sz);
+    int zoom = sx_setting_int("miller", "thumbnail-size-pt", 0, 1, 1000);  /* Ctrl+wheel; another size chosen since: that one */
+    SET.tile_zoomed = zoom && tile_nearest(zoom) == size;
+    SET.tile = SET.tile_zoomed ? zoom : TILES[size].pt;
     SET.names = sx_setting_bool("miller", "thumbnail-names", 1);
     SET.folder_details = sx_setting_bool("miller", "folder-details", 0);
     SET.trash_button = sx_setting_bool("miller", "trash-button", 1);
@@ -243,9 +258,21 @@ static void settings_saved(SxApp *a, const char *prog, void *d)
     (void) a; (void) d;
     if (strcmp(prog, "miller"))
         return;
+    if (TILE_SAVED) {
+        TILE_SAVED = 0;
+        return;
+    }
     int hidden = M.hidden;              /* hidden files: as they are now (Ctrl+H), not as they start */
+    int first = M.folders_first;
+    MillerSettings was = SET;
     read_settings();
     M.hidden = hidden;
+    MillerSettings now = SET;
+    now.tile = was.tile, now.tile_zoomed = was.tile_zoomed;
+    if ((SET.tile != was.tile || SET.tile_zoomed != was.tile_zoomed) && first == M.folders_first && !memcmp(&now, &was, sizeof now)) {
+        preview_zoomed(M.preview);      /* only the pictures' size (Ctrl+wheel in another window) */
+        return;
+    }
     files_reload_all();                 /* the order, the column widths */
     char p[PATH_MAX];
     files_selected_path(p, sizeof p);
@@ -387,11 +414,20 @@ void files_preview(const char *path)
     preview_show(M.preview, path);
 }
 
-/* the preview's double click on a picture: as a double click on the file in its column */
+int files_choosing(void)
+{
+    return CHOOSE != 0;
+}
+
+/* the preview's double click on a file: as a double click on it in its column */
 static void open_path(const char *p);
+static void choose_path(const char *p);
 void files_open_path(const char *path)
 {
-    open_path(path);
+    if (CHOOSE && CHOOSE != CH_FOLDER)
+        choose_path(path);              /* choosing: that's the choice */
+    else
+        open_path(path);
 }
 
 void files_current_folder(char *out, size_t n)
@@ -1884,12 +1920,21 @@ int files_gallery_key(const char *folder, const char *name, KeySym ks, unsigned 
     return done;
 }
 
-/* a tile clicked: picked in its column too, quietly (the gallery stays), as millerX lights it up */
+/* a tile clicked: picked in its column too, quietly (the gallery stays), as millerX lights it up. "": none */
 void files_gallery_pick(const char *folder, const char *name)
 {
+    char p[PATH_MAX];
+    struct stat st;
+    join(p, sizeof p, folder, name);
+    if (CHOOSE == CH_SAVE && *name && *p && !(stat(p, &st) == 0 && S_ISDIR(st.st_mode)))
+        sx_entry_set(CH_NAME, name);    /* saving over this one, as in the columns */
     for (int k = 0; k < M.n; k++)
         if (!strcmp(M.col[k]->path, folder)) {
             Col *c = M.col[k];
+            if (!*name) {
+                c->sel = -1;
+                sx_widget_redraw(&c->base);
+            }
             for (int i = 0; i < c->n; i++)
                 if (!strcmp(c->e[i].name, name)) {
                     c->sel = i;
@@ -2463,6 +2508,12 @@ static void pick(int ci, int row)
     Col *c = M.col[ci];
     if (row < 0 || row >= c->n)
         return;
+    char tile[PATH_MAX];
+    if (CHOOSE && preview_tile(M.preview, tile, sizeof tile)) {    /* the choice is here now, no longer in the gallery */
+        preview_tile_clear(M.preview);
+        if (ci + 2 == M.n)
+            M.col[ci + 1]->sel = -1;
+    }
     if (ci != M.ac && KEEP)             /* into another column, whatever the way: Space's marks are only ever in one */
         clear_marks();
     if (c->e[row].disk && c->e[row].disk->kind == DISK_SERVER) {   /* a server: only selected here (↑↓, a
@@ -2549,14 +2600,10 @@ static void choose_replace(int button, const char *text, void *d)
         choose_done(CH_TAKEN);
 }
 
-/* Open: what's picked, if it's the kind asked for (a file picked while a folder is asked for: its folder) */
-static void on_choose_ok(SxWidget *w, void *d)
+/* p, if it's the kind asked for (a file while a folder is asked for: its folder); has 0: nothing is
+ * picked, p is the folder itself */
+static void choose(const char *p, const char *folder, int has, int dir)
 {
-    (void) w; (void) d;
-    Col *c = M.col[M.ac];
-    int has = c->sel >= 0 && c->sel < c->n, dir = has && c->e[c->sel].dir;
-    char p[PATH_MAX];
-    files_selected_path(p, sizeof p);
     if (CHOOSE == CH_SAVE) {            /* into the picked folder, else the column's; under the typed name */
         const char *name = sx_entry_get(CH_NAME);
         if (!*name || strchr(name, '/')) {
@@ -2564,7 +2611,7 @@ static void on_choose_ok(SxWidget *w, void *d)
             return;
         }
         char to[PATH_MAX];
-        join(to, sizeof to, has && dir ? p : c->path, name);
+        join(to, sizeof to, has && dir ? p : folder, name);
         struct stat st;
         if (stat(to, &st) == 0 && S_ISDIR(st.st_mode)) {
             char m[NAME_MAX + 80];
@@ -2582,12 +2629,48 @@ static void on_choose_ok(SxWidget *w, void *d)
         }
         choose_done(to);
     } else if (CHOOSE == CH_FOLDER) {
-        choose_done(has && !dir ? c->path : p);
+        choose_done(has && !dir ? folder : p);
     } else if (CHOOSE == CH_FILE && (!has || dir)) {
         files_message(_("Choose a file (a folder opens with a click)."));
     } else {
         choose_done(p);
     }
+}
+
+/* the folder a path is in */
+static void folder_of(char *out, size_t n, const char *p)
+{
+    snprintf(out, n, "%s", p);
+    char *sl = strrchr(out, '/');
+    if (sl)
+        *(sl == out ? sl + 1 : sl) = 0;
+}
+
+/* a file from the preview: double clicked there, or Enter */
+static void choose_path(const char *p)
+{
+    char folder[PATH_MAX];
+    folder_of(folder, sizeof folder, p);
+    if (CHOOSE == CH_SAVE)
+        sx_entry_set(CH_NAME, strrchr(p, '/') + 1);
+    choose(p, folder, 1, 0);
+}
+
+/* Open: the one selected in the preview's gallery, else in the columns */
+static void on_choose_ok(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    char p[PATH_MAX], folder[PATH_MAX];
+    if (preview_tile(M.preview, p, sizeof p)) {
+        struct stat st;
+        folder_of(folder, sizeof folder, p);
+        choose(p, folder, 1, stat(p, &st) == 0 && S_ISDIR(st.st_mode));
+        return;
+    }
+    Col *c = M.col[M.ac];
+    int has = c->sel >= 0 && c->sel < c->n;
+    files_selected_path(p, sizeof p);
+    choose(p, c->path, has, has && c->e[c->sel].dir);
 }
 
 static void on_choose_cancel(SxWidget *w, void *d)

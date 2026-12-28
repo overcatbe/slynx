@@ -13,6 +13,7 @@ enum { BTN_ASK, BTN_SLEEP, BTN_OFF };
 typedef struct {
     int dim[2], off[2], lock[2], sleep[2];  /* [PW_AC] plugged in, [PW_BAT] on battery */
     int saver[2];                           /* the screensaver (slynxsys → slynxsaver: what it shows); 0 = off */
+    int saver_lock[2];                      /* locked by hand: the screensaver at once (slynxlock; only with a time in saver) */
     int dim_to;                             /* dimmed: this % of the brightness it had */
     int lid[2];                             /* LID_* */
     int button;                             /* BTN_* */

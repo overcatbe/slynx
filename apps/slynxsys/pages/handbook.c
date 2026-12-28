@@ -47,8 +47,7 @@ static const char *book_dir(void)
 static FILE *page_open(const char *id)
 {
     char path[1200];
-    snprintf(path, sizeof path, "%s/%s.txt", book_dir(), id);
-    return fopen(path, "re");
+    return sx_fits(path, "%s/%s.txt", book_dir(), id) ? fopen(path, "re") : NULL;
 }
 
 static int by_name(const void *a, const void *b)

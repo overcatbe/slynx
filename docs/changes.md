@@ -3,6 +3,45 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.6.0
+
+### New
+
+- slynxedit, AI mode (button & View menu, shown when claude, agy, codex or llama-server is installed): Claude, agy or Codex propose changes to the open files in a second column, also with slynxedit --suggest FILE NEW BASE. Each change: Take, the whole change or only the lines selected, Edit…, Dismiss. The file itself changes only by Take, lines typed meanwhile stay.
+- slynxedit, AI mode: a chat at the right, AIchatSX with one room for this window, on this machine only. Invite… calls in running sessions, starts Claude, agy or Codex in the project folder, or adds a persona. On each message of a session: a pencil to request a proposal, an eye to request a check. The sessions read files as they stand in the editor. View, Chat hides the column.
+- AIcoveSX, Writing: changes by whole sentences. The chapter shows the new one, its changed words in the accent colour, a click shows the old one, another the new one. Right click: Take the new, Keep the old, Edit…. Without a mouse: Alt with the arrows, Enter, Delete. Before, words were struck through & hard to read.
+- AIcoveSX, Writing: Edit… on a change opens the version shown, the whole sentence, in a window with several lines. Before, a field of one line.
+- AIcoveSX, Writing: the chapters & the right panel are as wide as you drag them, the widths are kept. Ctrl+B or a double click hides or shows the chapters.
+- AIcoveSX, AIchatSX: long dashes in what an AI persona writes become short ones. Never write: Long dashes, a short one instead, on at first.
+- AIchatSX: files dragged onto the window go with the next line, up to 8. Pictures appear in the chat, also on linked machines; the sessions get the paths.
+- slynxedit, Columns: Ctrl+C and Ctrl+X take the rectangle, Ctrl+V inserts the block, each row at the same column, or Paste at the column and line given (SCerovec).
+- slynxsys → Programs → slynxedit: Colours from, the theme or slynxterm. Before, this was a setting of slynxterm.
+- slynxart: the time elapsed, beside the steps while painting, beside the seed for each finished picture.
+- slynxart, Metadata: prompt, settings & time inside the picture file, for programs that read them. Off by default.
+- slynxcal, a new date: a button beside Day & Last day opens a month to pick from. 14.3.2027 & 14/3/2027 are understood too, a day that doesn't exist is red while typing. Before, a wrong day was only refused by Save.
+- millerSX, Gallery: Ctrl+wheel makes the pictures larger or smaller, up to 256 pixels. The size is kept for all folders.
+- slynxbar: a window button dragged onto a workspace's number moves the window there, a grouped one all its windows (SCerovec).
+- slynxlock: locked by hand (Super+L), the screensaver covers the lock screen at once, if one is set. slynxsys → System → Power: Screensaver at once when locked by hand, on by default (SCerovec).
+- slynxsys, slynxbar, slynxnav & slynxcontrol: an open section in the list of programs shows all its rows & scrolls with a normal scroll bar. Before, a small window had room for one row.
+
+### Fixed
+
+- slynxart, AIcoveSX, AIchatSX: the text sd-server writes into a picture is taken out before saving. Before, pictures with Z-Image & Qwen-Image contained its script, with the folder paths of the models & LoRAs, the user's name in them. Pictures painted earlier keep that text.
+- slynxlock covers the whole screen. Before, 4 pixels at the left & top showed the desktop.
+- slynxlock: Super+L held down for longer locks too. Before, several slynxlocks started & blocked each other.
+- millerSX, choosing a file for a program: a file selected in the preview is sent too, with Open, Enter or a double click.
+- slynxedit, Columns: after a button Ctrl+Z works at once. Before, a click into the text was needed.
+- slynxedit, Compare started with the button dims the lines of the other half, in place of the line through them.
+- AIcoveSX, Writing: empty lines between paragraphs that a model leaves out are no change any more.
+- AIcoveSX, Writing: Ctrl+Z after Take the new or Keep the old brings the change back. Before, the old words came back beside the new ones.
+- AIcoveSX, Writing: copying gives the chapter's text. Before, old & new words of a waiting change together.
+- slynxcal in Greek: the months stand as Απρίλιος, before as Απριλίου. In Spanish Saturday is sá, before only s.
+- Building: no warnings with -O3.
+
+### Tested with
+
+- The AI servers' versions are those of 0.5.1.
+
 ## 0.5.9
 
 ### New

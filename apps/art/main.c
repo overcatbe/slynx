@@ -53,7 +53,7 @@ static struct {
     Entry e[MAXL];
     int n;
     SxWidget *l_look, *look, *l_prompt, *prompt, *l_model, *model, *l_shape, *shape, *l_seed, *seed, *l_steps, *steps,
-        *l_cfg, *cfg, *l_style, *style, *l_person, *person, *l_faces, *facefix, *faces_note, *l_loras, *add;
+        *l_cfg, *cfg, *l_style, *style, *l_person, *person, *l_faces, *facefix, *meta, *faces_note, *l_loras, *add;
     Row row[PAINT_LORAS];
     int n_rows;
     char model_val[MAXM][160], model_name[MAXM][200];
@@ -243,8 +243,10 @@ static void looks_of(const char *home, const char *who)
     static char names[LOOKS_MAX][LOOK_NAME];
     int n = looks_names(home, names, LOOKS_MAX);
     for (int i = 0; i < n && W.n < MAXL; i++) {
-        Entry *e = &W.e[W.n++];
-        snprintf(e->home, sizeof e->home, "%s", home);
+        Entry *e = &W.e[W.n];
+        if (!sx_fits(e->home, "%s", home))
+            return;
+        W.n++;
         memcpy(e->name, names[i], sizeof e->name);
         snprintf(e->label, sizeof e->label, "%.150s%s%.95s", who ? who : "", who ? " · " : "", names[i]);
         e->own = !who;
@@ -697,12 +699,18 @@ static void show_picture(const char *path)
     buttons();
 }
 
-static void say_seed(void)
+static void say_seed(void)          /* and how long it took */
 {
     PaintAsk a;
-    char t[64] = "";
-    if (*W.shown && paint_note_read(W.shown, &a) && a.seed > 0)
+    char t[128] = "", time[32];
+    int known = *W.shown && paint_note_read(W.shown, &a);
+    if (known && a.seed > 0)
         snprintf(t, sizeof t, _("Seed %ld"), a.seed);
+    if (known && a.seconds > 0) {
+        paint_time(a.seconds, time, sizeof time);
+        size_t k = strlen(t);
+        snprintf(t + k, sizeof t - k, "%s%s", k ? " · " : "", time);
+    }
     say(t);
 }
 
@@ -746,7 +754,7 @@ static void start(const PaintAsk *a)
         return;
     }
     save_state();
-    if (!job_start(W.app, a, W.dir, say, painted, msg, sizeof msg))
+    if (!job_start(W.app, a, W.dir, sx_check_get(W.meta), say, painted, msg, sizeof msg))
         say(msg);
     buttons();
 }
@@ -903,6 +911,8 @@ static void save_state(void)
     if (*W.lora_dir)
         fprintf(f, "lora-dir: %s\n", W.lora_dir);
     paint_write(f, &a);
+    if (sx_check_get(W.meta))
+        fprintf(f, "metadata: on\n");
     fprintf(f, "seed: %ld\n\n%s", a.seed, a.desc);
     fclose(f);
 }
@@ -926,6 +936,8 @@ static void load_state(void)
             snprintf(W.lora_dir, sizeof W.lora_dir, "%.1299s", line + 10);
         else if (!strncmp(line, "seed: ", 6))
             a.seed = atol(line + 6);
+        else if (!strcmp(line, "metadata: on"))
+            sx_check_set(W.meta, 1);
         else
             paint_read_line(&a, line);
     }
@@ -1004,6 +1016,7 @@ static void layout(SxWindow *w, void *data)
     }
     sx_scroll_place(W.sc, W.l_faces, left, cy, label - pad, ch);
     sx_scroll_place(W.sc, W.facefix, fx, cy, half, ch);
+    sx_scroll_place(W.sc, W.meta, fx + half + pad, cy, fr - fx - half - pad, ch);
     if (W.faces_note->visible) {
         cy += ch + pad;
         sx_scroll_place(W.sc, W.faces_note, fx, cy, fw, ch);
@@ -1094,6 +1107,8 @@ static void build(void)
     const char *faces[] = { _("Off"), _("Gentle"), _("Normal"), _("Strong") };     /* PAINT_FACES_* */
     W.l_faces = label(_("Faces"));
     W.facefix = sx_dropdown_new(W.win, faces, 4, PAINT_FACES_NORMAL);
+    W.meta = sx_check_new(W.win, _("Metadata"), 0);
+    sx_widget_tip(W.meta, _("Prompt, settings & time inside the picture file. Everyone who gets it can read them."));
     W.faces_note = sx_label_new(W.win, _("No faces: the face detector is missing"), SX_LABEL_SMALL);
     sx_label_color(W.faces_note, &W.win->app->theme.danger);
     sx_widget_show(W.faces_note, 0);

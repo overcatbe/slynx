@@ -9,6 +9,7 @@
 #define _GNU_SOURCE
 #include "buf.h"
 #include "files.h"
+#include "dash.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -474,7 +475,7 @@ static char *readable_places(const Rules *r)
         buf_puts(&b, ")");
     }
     if (!b.len)
-        buf_puts(&b, "nothing — the user has not allowed any folder yet (" WHERE_SET ")");
+        buf_puts(&b, "nothing: the user has not allowed any folder yet (" WHERE_SET ")");
     return buf_take(&b);
 }
 
@@ -516,7 +517,7 @@ static char *why_not_write(const char *path, const Rules *r)
         for (int i = 0; i < r->write.n; i++)
             buf_putf(&b, "%s%s", i ? "; " : "", r->write.v[i]);
         if (!b.len)
-            buf_puts(&b, "nowhere — the user has not allowed a folder for writing (" WHERE_SET ")");
+            buf_puts(&b, "nowhere: the user has not allowed a folder for writing (" WHERE_SET ")");
         char *places = buf_take(&b), *t = fmt("Not allowed: you may only write inside: %s. %s", places, NO_COMMANDS);
         free(places);
         return t;
@@ -595,7 +596,7 @@ static char *read_text(const char *path, int end, char **note)
         return NULL;
     }
     if (S_ISDIR(st.st_mode)) {
-        *note = fmt("%s is a folder — use list_folder.", path);
+        *note = fmt("%s is a folder: use list_folder.", path);
         return NULL;
     }
     if (!S_ISREG(st.st_mode)) {
@@ -1210,7 +1211,7 @@ struct FilesWrite {
     char *old, *new;                /* old NULL: a new file */
 };
 
-static FilesWrite *prepare_change(const Persona *p, const char *given, const char *new, const char *what, char **answer,
+static FilesWrite *prepare_change(const Persona *p, const char *given, const char *text, const char *what, char **answer,
                                   char **title, char **message)
 {
     Rules r;
@@ -1237,15 +1238,24 @@ static FilesWrite *prepare_change(const Persona *p, const char *given, const cha
         }
         free(note);
     }
+    char *new = dashes_file(path, old, text);       /* no long dashes in what it writes */
+    if (!new) {
+        rules_free(&r);
+        free(old);
+        *answer = strdup("Out of memory.");
+        return NULL;
+    }
     if (old && !strcmp(old, new)) {
         rules_free(&r);
         free(old);
+        free(new);
         *answer = fmt("%s already has exactly this text; nothing to do.", path);
         return NULL;
     }
     if (strlen(new) > MAX_BYTES) {
         rules_free(&r);
         free(old);
+        free(new);
         *answer = fmt("Too big: a file written this way can have at most %d MB.", MAX_BYTES / 1000000);
         return NULL;
     }
@@ -1253,6 +1263,7 @@ static FilesWrite *prepare_change(const Persona *p, const char *given, const cha
     if (!w) {
         rules_free(&r);
         free(old);
+        free(new);
         *answer = strdup("Out of memory.");
         return NULL;
     }
@@ -1261,7 +1272,7 @@ static FilesWrite *prepare_change(const Persona *p, const char *given, const cha
     snprintf(w->path, sizeof w->path, "%s", path);
     snprintf(w->what, sizeof w->what, "%s", what);
     w->old = old;
-    w->new = strdup(new);
+    w->new = new;
     *title = fmt("%s wants to write a file", p->name);
     *message = change_summary(path, old, new, &r);
     rules_free(&r);

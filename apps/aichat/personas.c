@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
 #define _GNU_SOURCE
+#include "dash.h"
 #include "personas.h"
 #include "llama.h"
 #include <ctype.h>
@@ -345,7 +346,7 @@ static void answered(SxApp *a, int code, const char *out, void *d)
     SxJson *one = sx_json_at(sx_json_get(j, "choices"), 0);
     const char *t = sx_json_str(sx_json_get(sx_json_get(one, "message"), "content"));
     const char *after = t ? strstr(t, "</think>") : NULL;
-    char *say = t ? strdup(after ? after + 8 : t) : NULL;
+    char *say = dashes_all(after ? after + 8 : t);     /* no long dashes */
     if (say && !strcmp(sx_json_str_or(sx_json_get(one, "finish_reason"), ""), "length"))
         to_full_sentence(say);
     if (say)

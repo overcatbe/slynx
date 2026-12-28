@@ -16,6 +16,7 @@ typedef struct {
     int thumbs;                     /* 0 always, 1 local disks only, 2 never */
     int sizes;                      /* a folder's size counted by itself: the same three (else a Count button) */
     int tile;                       /* a gallery tile's wish size, pt */
+    int tile_zoomed;                /* set with Ctrl+wheel in the gallery: up to ZOOM_MOST px, one across at least */
     int names;                      /* names under thumbnails */
     int ffmpeg, pdftoppm;           /* may use them */
     int folder_details;             /* folders show their files as a list with details, not a gallery (the
@@ -24,11 +25,13 @@ typedef struct {
     int trash_cat;                  /* the trash's icon: a cat (asleep: empty, being sick: full) or the bin */
 } MillerSettings;
 extern MillerSettings SET;
+void files_tile_save(void);         /* SET.tile as Ctrl+wheel left it: kept (main.c) */
 
 /* pictures: libslynx (lib/pic.c, sx_pic_*) */
 
 /* thumb.c: the shared thumbnail cache (~/.cache/thumbnails) */
 int thumb_uri(const char *path, char *out, size_t n);
+int thumb_bucket(int size);          /* the size it is kept in: 128, 256 … */
 int thumb_cached(const char *path, int size, char *out, size_t n);
 int thumb_make(const char *path, int size, char *out, size_t n, int *temp);   /* workers only */
 
@@ -40,7 +43,11 @@ void preview_show(SxWidget *w, const char *path);  /* NULL: empty */
 void preview_many(SxWidget *w, char *const *paths, int n);   /* several picked: how many, how big */
 void files_preview_width(int real_px);       /* main.c: the preview this wide (0: as it was) */
 int files_window_width(void);
+int files_choosing(void);                   /* main.c: a file or folder for another program (--choose): one, no marks */
 int preview_is_folder(SxWidget *w, const char *path);   /* it shows this folder's gallery or list */
+int preview_tile(SxWidget *w, char *out, size_t n);     /* the gallery's selected one, its path; 0: none */
+void preview_zoomed(SxWidget *w);                      /* SET.tile is another now: the gallery follows */
+void preview_tile_clear(SxWidget *w);                  /* none selected in the gallery */
 int preview_how_many(SxWidget *w);                     /* it says "n items selected": n, else 0 */
 void preview_detail(SxWidget *w, const char *label, const char *value);   /* one more row */
 int preview_cancel_drag(SxWidget *w);                                     /* Escape mid-drag: restore marks */

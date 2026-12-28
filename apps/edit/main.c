@@ -60,6 +60,8 @@
  * What was open is kept in ~/.local/state/slynx/edit. */
 #define _GNU_SOURCE
 #include "slynx.h"
+#include "blocks.h"
+#include "serve.h"
 #include "keys.h"
 #include <dirent.h>
 #include <errno.h>
@@ -85,6 +87,20 @@
 
 typedef struct RootSave RootSave;
 
+/* AI mode: an AI's version of an open file, in memory only, never saved; it goes with the file */
+typedef struct {
+    SxWidget *code;                 /* its text, in the second column: read only */
+    Blocks *b;                      /* its proposals (blocks.h) */
+    int at;                         /* the one lit, -1 none */
+    struct AiBack {                 /* before a part of a change was taken: Ctrl+Z to that text brings it back */
+        Blocks *b;
+        char *yours;
+    } *back;
+    int n_back;
+    int selected;                   /* something is, in its column */
+    int id;                         /* another version of it: another number */
+} AiCopy;
+
 typedef struct {
     char path[PATH_MAX];
     SxWidget *code;
@@ -103,6 +119,9 @@ typedef struct {
     int counted, words, words_sel;  /* its words (the selection's: words_sel), once counted */
     size_t sel_from, sel_to;        /* the selection when they were counted */
     unsigned edit_gen;              /* bumped on every edit or format change (for async root save) */
+    int uid;                        /* its number in this window: "new:3" for the chat while it has no name */
+    AiCopy *ai;                     /* the AI's version of it; NULL: none */
+    int pane_was;                   /* AI mode: its column in Column view, for when AI mode goes off */
     RootSave *rs;                   /* private root-save pipe for this tab's file (up to 5 min idle) */
 } Doc;
 enum { ENC_UTF8, ENC_LATIN1 };
@@ -146,7 +165,7 @@ static struct {
     SxWidget *b_to_rep;                 /* Replace… in the find bar: it opens up to find and replace */
     SxWidget *col[4], *ins;             /* the Columns bar: from, to, line from, to; the text for Insert before */
     SxWidget *col_text[5], *col_all;    /* its words; All lines */
-    SxWidget *b_col[6];                 /* Copy, Cut, Delete, Insert, Sort up, down */
+    SxWidget *b_col[7];                 /* Copy, Cut, Delete, Insert, Sort up, down, Paste */
     char save_armed[PATH_MAX];      /* save as onto a file that's there: asked once */
     SxWidget *folder, *b_open, *b_reload;   /* folder: its name, over the tree; Reload: at the right, usable when needed */
     SxWidget *menubar;              /* File, Text */
@@ -188,13 +207,20 @@ static struct {
     Window term_holder;             /* F4: slynxterm runs inside this, under the file */
     int term_on;
     pid_t term_pid;
+    int ai_on, split_was;           /* AI mode; Column view was on before it */
+    int ai_x;                       /* where the line before the AI's column is */
+    SxWidget *b_ai, *ai_tabs, *ai_none;     /* its button, the AI's tabs, "no proposal" */
+    SxWidget *b_prop[5];            /* under its column: ↑ ↓ Take Edit… Dismiss */
+    Window chat_holder;             /* AI mode: AIchatSX runs inside this, at the right */
+    pid_t chat_pid;
+    int chat_shut, chat_w, chat_from;   /* hidden by View; its width (1 = SX_STORED pt); when a drag began (px) */
+    SxWidget *chat_grip;
+    int ai_timer;                   /* typed in the user's file: the proposals looked at again soon */
     SxWidget *b_compare;            /* side by side: Compare, left of Reload */
     SxWidget *cmp[2];               /* the two compared (their marks on), else NULL */
     int *pair[2], n_pair;           /* their lines in common: pair[0][k] on the left is pair[1][k] on the right (from 0) */
     SxWidget *b_cmp[4];             /* while compared: ↑ ↓ the change before, the next; ← → taken over */
-    struct Change {                 /* the changes: from which line (from 0), how many, on the left and the right */
-        int at[2], n[2];
-    } *change;
+    CmpChange *change;              /* the changes */
     int n_change, change_at;        /* the one lit, -1 none */
     int cmp_new;                    /* the side marked as new (the other as old); 2: both alike, neither is old */
     int cmp_rough;                  /* too much to go line by line: nothing to take over */
@@ -312,7 +338,7 @@ static void setup_code(const Doc *d)
     sx_code_suggest_keys(code, E.take_keys);
     sx_code_on_pick(code, on_pick, NULL);
     sx_code_commands(code, 0);              /* on the keys set for them: keys_read */
-    sx_code_folding(code, code != E.cmp[0] && code != E.cmp[1]);    /* compared: the lines go level, all shown */
+    sx_code_folding(code, code != E.cmp[0] && code != E.cmp[1] && !(E.ai_on && d->ai));    /* compared: the lines go level, all shown */
     sx_code_numbers(code, E.numbers);
     sx_code_autoindent(code, doc_indent(d));
     sx_code_guides(code, E.guides);
@@ -321,6 +347,19 @@ static void setup_code(const Doc *d)
     sx_code_wrap(code, E.wrap);
     if (E.zoom)
         sx_code_zoom(code, E.zoom);
+}
+
+/* the AI's version: as the user's own, but to read */
+static void setup_ai(const Doc *d)
+{
+    SxWidget *code = d->ai->code;
+    sx_code_folding(code, 0);               /* its lines go level with the user's */
+    sx_code_numbers(code, E.numbers);
+    sx_code_guides(code, E.guides);
+    sx_code_tabs(code, E.tab_w, E.spaces);
+    sx_code_show_space(code, E.show_ws);
+    sx_code_wrap(code, E.wrap);
+    sx_code_zoom(code, E.zoom);
 }
 
 /* its settings were saved (slynxsys Apply): every open file takes the new tabs */
@@ -374,6 +413,7 @@ static void save_side_only(const char *p)
         fprintf(f, "side %d\n", E.side_w);
         if (E.side_shut)
             fprintf(f, "side-shut\n");
+        fprintf(f, "side-chat %d\n", E.chat_w);
         if (old)
             fputs(old, f);
         fclose(f);
@@ -409,6 +449,9 @@ static void rfiles_note(void)
 }
 
 /* the left side as it was last time (also when files were named on the command line) */
+#define CHAT_MIN 200
+#define CHAT_W 300
+
 static void load_side(void)
 {
     char p[PATH_MAX], l[PATH_MAX + 16];
@@ -421,6 +464,10 @@ static void load_side(void)
             int v = atoi(l + 5);
             if (v >= SIDE_MIN && v <= 2000)
                 E.side_w = v;
+        } else if (!strncmp(l, "side-chat ", 10)) {
+            int v = atoi(l + 10);
+            if (v >= CHAT_MIN && v <= 2000)
+                E.chat_w = v;
         } else if (!strncmp(l, "side-shut", 9)) {
             E.side_shut = 1;
         } else if (!strncmp(l, "rfile ", 6) && E.n_rfile < 10) {   /* the recent files, with every start */
@@ -462,6 +509,7 @@ static void save_state(void)
     fprintf(f, "side %d\n", E.side_w);
     if (E.side_shut)
         fprintf(f, "side-shut\n");
+    fprintf(f, "side-chat %d\n", E.chat_w);
     if (E.chosen)
         fprintf(f, "folder %s\n", E.root);
     if (E.zoom)
@@ -528,6 +576,8 @@ static void list_dir(const char *dir, int depth)
     free(here);
 }
 
+static int ai_waiting(const Doc *d);
+
 static void fill_tree(void)
 {
     E.n_tree = 0;
@@ -544,10 +594,13 @@ static void fill_tree(void)
         int k = x->depth * 2 < 60 ? x->depth * 2 : 60;
         memset(ind, ' ', (size_t) k);
         ind[k] = 0;
-        snprintf(E.tree_text[i], sizeof E.tree_text[0], "%s%s%s%s", ind,
+        int waits = 0;                      /* changes from the AI wait in it */
+        for (int k = 0; k < E.n_doc && !x->dir; k++)
+            waits |= E.doc[k].ai && !strcmp(E.doc[k].path, x->path) && ai_waiting(&E.doc[k]);
+        snprintf(E.tree_text[i], sizeof E.tree_text[0], "%s%s%s%s%s", ind,
                  x->dir ? (dir_open(x->path) >= 0 ? "▾ " : "▸ ") : x->dead ? "     " : "  ", name,
                  /* TRANSLATORS: after a link's name in slynxedit's folder side: its target is gone */
-                 x->dead ? _("  (points to nothing)") : "");
+                 x->dead ? _("  (points to nothing)") : "", waits ? "  ●" : "");
         E.tree_rows[i] = E.tree_text[i];
         if (E.n_doc && !strcmp(x->path, E.doc[E.cur].path))
             sel = i;
@@ -659,15 +712,24 @@ static int doc_dirty(int i)
 
 static char *read_file(const char *path, size_t *len)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f)
+    struct stat st;
+    int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);     /* a named pipe with nobody at its other end: no waiting */
+    if (fd < 0)
         return NULL;
-    fseek(f, 0, SEEK_END);
-    long n = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (n < 0 || n > 64L * 1024 * 1024) {
-        fclose(f);
+    if (fstat(fd, &st) != 0 || !(S_ISREG(st.st_mode) || S_ISCHR(st.st_mode))) {
+        errno = S_ISDIR(st.st_mode) ? EISDIR : EINVAL;
+        close(fd);
+        return NULL;
+    }
+    long n = S_ISREG(st.st_mode) ? (long) st.st_size : 0;       /* /dev/null: empty */
+    if (n > 64L * 1024 * 1024) {
+        close(fd);
         errno = EFBIG;
+        return NULL;
+    }
+    FILE *f = fdopen(fd, "rb");
+    if (!f) {
+        close(fd);
         return NULL;
     }
     char *b = malloc((size_t) n + 1);
@@ -682,6 +744,9 @@ static void status(const char *msg);
 static void status_at(int k, const char *msg);
 static void count_in(int ms);
 static void show_doc(int i);
+static void compare_off(void);
+static void activate(Display *d, Window root, Window w);
+static void ai_mode(int on);
 static void fill_tabs(void);
 static int doc_with(const SxWidget *code);
 static void scope_drop(void);
@@ -704,6 +769,8 @@ static void set_title(void)
 
 static void compare_soon(void);
 static void cols_show(void);
+static void ai_free(Doc *d);
+static void ai_soon(void);
 
 static void on_code(SxWidget *w, void *d)
 {
@@ -717,6 +784,8 @@ static void on_code(SxWidget *w, void *d)
         cols_show();                    /* All lines: there may be more now */
     if (E.cmp[0] && (w == E.cmp[0] || w == E.cmp[1]))
         compare_soon();
+    if (E.ai_on && idx == E.cur && E.doc[idx].ai)
+        ai_soon();
     E.count_typed = 1;                  /* the words: counted once the typing stops (shown as they were till then) */
     count_in(2000);
     if (E.tabs)
@@ -1770,7 +1839,7 @@ static void tab_menu(SxWidget *w, int i, void *data)
      * left, nothing on the right, and back to tabs when the left had only this one) */
     if (!E.split) {
         sx_menu_add(m, _("Column view"), tab_act, (void *) (((intptr_t) i << 8) | 1));
-        if (E.n_doc < 2)
+        if (E.n_doc < 2 || E.ai_on)
             sx_menu_disable(m, sx_menu_count(m) - 1);
     } else {
         int ix[MAX_OPEN], left = E.doc[i].pane == 0;
@@ -1866,6 +1935,213 @@ static void make_bar(SxWidget **bar, char *had, size_t hn, const int *ix, int n,
         sx_tabs_mark(*bar, i, doc_dirty(ix[i]));
 }
 
+/* ---- AI mode: the user's files in one column, the AI's versions of them in the second ---- */
+static void ai_now(void);
+static void ai_buttons(void);
+
+static int ai_docs(int *out)                /* the files it has a version of, in the row's order */
+{
+    int n = 0;
+    for (int k = 0; k < E.n_doc; k++)
+        if (E.doc[k].ai)
+            out[n++] = k;
+    return n;
+}
+
+static void on_ai_tab(SxWidget *w, void *d)     /* the tabs go in pairs: the user's file comes with it */
+{
+    (void) d;
+    int ix[MAX_OPEN], n = ai_docs(ix), i = sx_tabs_get(w);
+    if (i >= 0 && i < n)
+        show_doc(ix[i]);
+}
+
+static void ai_tabs_fill(void)
+{
+    static char had[MAX_OPEN * 128];
+    static char text[MAX_OPEN][120];
+    const char *names[MAX_OPEN];
+    char now[MAX_OPEN * 128] = "";
+    int ix[MAX_OPEN], n = E.ai_on ? ai_docs(ix) : 0, sel = -1;
+    size_t k = 0;
+    for (int i = 0; i < n; i++) {
+        snprintf(text[i], sizeof text[0], "%s", doc_name(ix[i]));
+        names[i] = text[i];
+        k += (size_t) snprintf(now + k, sizeof now - k, "%s/", names[i]);
+        if (ix[i] == E.cur)
+            sel = i;
+    }
+    if (E.ai_tabs && n && !strcmp(now, had)) {
+        sx_tabs_set(E.ai_tabs, sel);
+    } else {
+        strcpy(had, now);
+        if (E.ai_tabs)
+            sx_widget_destroy(E.ai_tabs);
+        E.ai_tabs = n ? sx_tabs_new(E.win, names, n, sel) : NULL;
+        if (E.ai_tabs)
+            sx_widget_on_change(E.ai_tabs, on_ai_tab, NULL);
+    }
+    int none = E.ai_on && !(E.n_doc && E.doc[E.cur].ai);
+    if (none != E.ai_none->visible)
+        sx_widget_show(E.ai_none, none);
+    ai_buttons();
+}
+
+static char *chat_asked(const SxJson *ask, int *ok);
+
+static void ai_back_drop(AiCopy *a)
+{
+    struct AiBack *l = &a->back[--a->n_back];
+    blocks_free(l->b);
+    free(l->yours);
+}
+
+static void ai_free(Doc *d)
+{
+    if (!d->ai)
+        return;
+    sx_widget_destroy(d->ai->code);
+    sx_code_marks(d->code, NULL, 0);
+    sx_code_on_scroll(d->code, NULL, NULL);
+    blocks_free(d->ai->b);
+    while (d->ai->n_back)
+        ai_back_drop(d->ai);
+    free(d->ai->back);
+    free(d->ai);
+    d->ai = NULL;
+}
+
+static int chat_on(void)
+{
+    return E.ai_on && !E.chat_shut && E.chat_holder;
+}
+
+static int chat_alive(void)
+{
+    if (E.chat_pid > 0 && waitpid(E.chat_pid, NULL, WNOHANG) == E.chat_pid)
+        E.chat_pid = 0;
+    return E.chat_pid > 0;
+}
+
+/* the chat's column shown or not; the chat itself runs from the first time on, until slynxedit closes */
+static void chat_show(void)
+{
+    SxApp *a = E.app;
+    int on = E.ai_on && !E.chat_shut && sx_in_path("aichatsx");
+    if (on && !E.chat_holder)
+        E.chat_holder = XCreateSimpleWindow(a->dpy, E.win->win, 0, 0, 1, 1, 0, 0, a->theme.bg.pixel);
+    if (on && !chat_alive() && serve_start(a, chat_asked)) {
+        char id[32], key[16];
+        const char *home = getenv("HOME");
+        char dir[PATH_MAX];                 /* no folder open: the one of the file shown */
+        snprintf(dir, sizeof dir, "%s", E.chosen ? E.root : E.n_doc && *E.doc[E.cur].path ? E.doc[E.cur].path : home ? home : "/");
+        char *sl = !E.chosen && E.n_doc && *E.doc[E.cur].path ? strrchr(dir, '/') : NULL;
+        if (sl)
+            sl[sl == dir] = 0;
+        snprintf(id, sizeof id, "0x%lx", (unsigned long) E.chat_holder);
+        snprintf(key, sizeof key, "%d", (int) getpid());
+        XSync(a->dpy, False);
+        pid_t p = fork();
+        if (p == 0) {
+            setsid();
+            sx_close_from(3);
+            execlp("aichatsx", "aichatsx", "--code", key, "--into", id, "--dir", dir, (char *) NULL);
+            _exit(127);
+        }
+        E.chat_pid = p > 0 ? p : 0;
+    }
+    if (E.chat_holder && on) {
+        XMapWindow(a->dpy, E.chat_holder);
+    } else if (E.chat_holder) {
+        XUnmapWindow(a->dpy, E.chat_holder);
+        XSetInputFocus(a->dpy, E.win->win, RevertToParent, CurrentTime);    /* the keys back to the file */
+    }
+    sx_widget_show(E.chat_grip, chat_on());
+    sx_window_relayout(E.win);
+}
+
+static void chat_stop(void)
+{
+    if (E.chat_pid > 0) {
+        kill(E.chat_pid, SIGTERM);          /* before its window goes: it clears away what it kept */
+        for (int i = 0; i < 40 && chat_alive(); i++)
+            usleep(25000);
+    }
+    serve_stop();
+}
+
+static void chat_drag(SxWidget *w, int moved, int phase, void *d)
+{
+    (void) w; (void) d;
+    SxApp *a = E.app;
+    if (phase == SX_GRIP_START) {
+        E.chat_from = sx_pt(a, E.chat_w * SX_STORED);
+        return;
+    }
+    int px = E.chat_from - moved, least = sx_pt(a, CHAT_MIN * SX_STORED), most = E.win->w - E.side_x - sx_pt(a, 225);
+    px = px > most ? most : px;
+    px = px < least ? least : px;
+    E.chat_w = (int) (sx_to_pt(a, px) / SX_STORED + 0.5);
+    sx_window_relayout(E.win);
+    if (phase == SX_GRIP_DONE)
+        save_state();
+}
+
+/* on: all files into the first column; off: Column view as it was */
+static void ai_mode(int on)
+{
+    if (on == E.ai_on)
+        return;
+    compare_off();
+    if (on) {
+        E.split_was = E.split;
+        for (int k = 0; k < E.n_doc; k++)
+            E.doc[k].pane_was = E.doc[k].pane;
+        E.split = 0;
+    } else {
+        for (int k = 0; k < E.n_doc; k++)
+            E.doc[k].pane = E.doc[k].pane_was;
+        E.split = E.split_was;
+    }
+    E.ai_on = on;
+    for (int k = 0; k < E.n_doc; k++)
+        if (E.doc[k].ai) {
+            setup_code(&E.doc[k]);      /* its blocks can be closed again, or not */
+            if (!on) {
+                sx_code_marks(E.doc[k].code, NULL, 0);
+                sx_code_on_scroll(E.doc[k].code, NULL, NULL);
+            }
+        }
+    if (E.ai_timer)
+        sx_after_cancel(E.app, E.ai_timer);
+    E.ai_timer = 0;
+    normalize();
+    if (E.n_doc) {
+        show_doc(E.cur);
+    } else {
+        fill_tabs();
+        sx_window_relayout(E.win);
+    }
+    chat_show();
+}
+
+static void on_ai(SxWidget *w, void *d)
+{
+    (void) w; (void) d;
+    ai_mode(!E.ai_on);
+}
+
+/* is there an AI at all? a program for one, or a model of the user's own */
+static int ai_there(void)
+{
+    static const char *const PROG[] = { "claude", "agy", "codex", "llama-server" };
+    for (size_t i = 0; i < sizeof PROG / sizeof PROG[0]; i++)
+        if (sx_in_path(PROG[i]))
+            return 1;
+    const char *v = sx_setting_get("ai", "llama-server");
+    return v && *v;
+}
+
 static void fill_tabs(void)
 {
     static char had0[MAX_OPEN * 64], had1[MAX_OPEN * 64];
@@ -1885,6 +2161,7 @@ static void fill_tabs(void)
         if (ix[i] == E.right)
             sel = i;
     make_bar(&E.tabs2, had1, sizeof had1, ix, n, sel);
+    ai_tabs_fill();
     sx_widget_show(E.b_reload, E.n_doc > 0);
     reload_state();
     if (!E.chosen)                      /* nothing chosen: said where the folder's name goes (File opens one) */
@@ -2063,6 +2340,11 @@ static void show_doc(int i)
     E.cur = i;
     for (int k = 0; k < E.n_doc; k++)
         sx_widget_show(E.doc[k].code, E.split ? (k == E.left || k == E.right) : k == i);
+    for (int k = 0; k < E.n_doc; k++)
+        if (E.doc[k].ai)
+            sx_widget_show(E.doc[k].ai->code, E.ai_on && k == i);
+    if (E.ai_on)
+        ai_now();
     sx_window_focus(E.win, E.doc[i].code);
     sx_window_relayout(E.win);
     fill_tabs();
@@ -2092,6 +2374,8 @@ static void on_focus(SxWindow *w, SxWidget *wd, void *d)
 /* Ctrl+\: two files side by side (the one before beside this one), or one again */
 static void toggle_split(void)
 {
+    if (E.ai_on)                        /* the second column is the AI's */
+        return;
     if (!E.split && E.n_doc < 2)        /* one file: nothing to put beside it */
         return;
     if (E.split) {                      /* one column again: all the files in it */
@@ -2290,6 +2574,17 @@ static void close_answer(int button, void *data)
 }
 
 /* a tab's ×, Ctrl+W, a middle click: closed, or asked first when it isn't saved */
+static int ai_waiting(const Doc *d);
+
+static void drop_answer(int button, void *data)
+{
+    (void) data;
+    E.closing_armed = 0;
+    int i = doc_with(ASKING);
+    if (i >= 0 && button == 1)
+        close_now(i);
+}
+
 static void close_doc(int i)
 {
     if (i < 0 || i >= E.n_doc)
@@ -2305,12 +2600,27 @@ static void close_doc(int i)
         sx_ask(E.app, E.win, _("Not saved"), text, B, 3, close_answer, NULL);
         return;
     }
+    int waits = ai_waiting(&E.doc[i]);
+    if (waits) {                            /* the AI's changes go with the file */
+        if (E.closing_armed)
+            return;
+        E.closing_armed = 1;
+        ASKING = E.doc[i].code;
+        char text[NAME_MAX + 120];
+        snprintf(text, sizeof text, ngettext("%s: %d change from the AI is not decided yet. Closing drops it.",
+                                             "%s: %d changes from the AI are not decided yet. Closing drops them.",
+                                             (unsigned long) waits), doc_name(i), waits);
+        const char *const B[] = { _("Cancel"), _("Close") };
+        sx_ask(E.app, E.win, _("Not decided"), text, B, 2, drop_answer, NULL);
+        return;
+    }
     close_now(i);
 }
 
 static void close_now(int i)
 {
     root_save_stop(&E.doc[i]);
+    ai_free(&E.doc[i]);
     if (E.scope_code == E.doc[i].code)
         scope_drop();
     for (int k = 0; k < E.n_hits; k++)      /* Find all's lines in it: opened again by its path, a new file's lead nowhere */
@@ -2443,13 +2753,42 @@ static void cols_fill(void)
     on_cols(NULL, NULL);
 }
 
-/* 0 Copy, 1 Cut, 2 Delete, 3 Insert, 4 Sort ↑, 5 Sort ↓ */
+/* Paste in the bar: the copied block before the first column, from the first line on; the second numbers don't matter */
+static void cols_paste(const char *text, const char *block, void *data)
+{
+    (void) text;
+    int all = sx_check_get(E.col_all), col = num(E.col[0]), line = all ? 1 : num(E.col[2]), n = 0;
+    char m[160];
+    if (!E.n_doc || E.doc[E.cur].code != data)
+        return;                         /* another file meanwhile */
+    if (col < 1 || line < 1 || line > sx_code_lines(data)) {
+        status(_("These numbers don't fit: from 1 on, the smaller one first."));
+        return;
+    }
+    if (block)
+        n = sx_code_block_put(data, block, line - 1, col - 1);
+    if (n)
+        snprintf(m, sizeof m, ngettext("%d line changed (Ctrl+Z takes it back).",
+                                       "%d lines changed (Ctrl+Z takes them back).", (unsigned long) n), n);
+    else
+        snprintf(m, sizeof m, "%s", block ? _("These numbers don't fit: from 1 on, the smaller one first.")
+                                         : _("No block was copied: first Copy or Cut."));
+    status(m);
+    sx_window_focus(E.win, data);       /* the keys go to the text again: Ctrl+Z */
+}
+
+/* 0 Copy, 1 Cut, 2 Delete, 3 Insert, 4 Sort ↑, 5 Sort ↓, 6 Paste */
 static void on_cols_do(SxWidget *w, void *data)
 {
     (void) w;
     int what = (int) (intptr_t) data, n = 0;
     SxCodeBlock b;
     char m[160];
+    if (what == 6) {
+        if (E.n_doc)
+            sx_clip_get_block(E.app, cols_paste, E.doc[E.cur].code);
+        return;
+    }
     if (!cols_block(&b)) {
         status(_("These numbers don't fit: from 1 on, the smaller one first."));
         return;
@@ -2469,14 +2808,11 @@ static void on_cols_do(SxWidget *w, void *data)
             snprintf(m, sizeof m, numbers ? _("%d lines sorted, as numbers (Ctrl+Z takes it back).")
                                           : _("%d lines sorted, as text (Ctrl+Z takes it back)."), n);
         status(m);
+        sx_window_focus(E.win, code);
         return;
     }
-    if (what < 2) {
-        char *t = sx_code_block_text(code, &b, &n);
-        if (n && t)
-            sx_clip_set(E.app, t, 0);
-        free(t);
-    }
+    if (what < 2)
+        n = sx_code_block_copy(code, &b);
     if (n || what >= 2)
         n = what == 1 || what == 2 ? sx_code_block_delete(code, &b) : what == 3 ? sx_code_block_insert(code, &b, sx_entry_get(E.ins)) : n;
     if (!n)
@@ -2487,6 +2823,7 @@ static void on_cols_do(SxWidget *w, void *data)
         snprintf(m, sizeof m, ngettext("%d line changed (Ctrl+Z takes it back).",
                                        "%d lines changed (Ctrl+Z takes them back).", (unsigned long) n), n);
     status(m);
+    sx_window_focus(E.win, code);       /* the keys go to the text again: Ctrl+Z */
 }
 
 static void bar_show(int what)
@@ -2495,7 +2832,7 @@ static void bar_show(int what)
     int cols = what == 6;
     for (int i = 0; i < 4; i++)
         sx_widget_show(E.col[i], cols);
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < 7; i++)
         sx_widget_show(E.b_col[i], cols);
     for (int i = 0; i < 5; i++)
         sx_widget_show(E.col_text[i], cols);
@@ -3177,6 +3514,12 @@ static void change_take(int to);
 
 static void command(const char *what);
 
+static AiCopy *ai_cur(void);
+static void ai_step(int down);
+static int ai_take(const char *words);
+static void ai_dismiss(void);
+static int ai_waiting(const Doc *d);
+
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
 {
     (void) w; (void) d;
@@ -3224,6 +3567,21 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
             return 1;
         }
     }
+    if (ai_cur() && !ctrl && !shift) {      /* AI mode: from change to change, taken, dismissed */
+        int alt = (state & Mod1Mask) != 0;
+        if (!alt && (ks == XK_F7 || ks == XK_F8)) {
+            ai_step(ks == XK_F8);
+            return 1;
+        }
+        if (alt && (ks == XK_Return || ks == XK_KP_Enter || ks == XK_Left)) {
+            ai_take(NULL);
+            return 1;
+        }
+        if (alt && (ks == XK_Delete || ks == XK_KP_Delete)) {
+            ai_dismiss();
+            return 1;
+        }
+    }
     if (!ctrl)
         return 0;
     switch (ks) {
@@ -3241,6 +3599,9 @@ static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)
             E.zoom = 24;
         for (int i = 0; i < E.n_doc; i++)
             sx_code_zoom(E.doc[i].code, E.zoom);
+        for (int i = 0; i < E.n_doc; i++)
+            if (E.doc[i].ai)
+                sx_code_zoom(E.doc[i].ai->code, E.zoom);
         save_state();
         sx_window_relayout(E.win);
         return 1;
@@ -3297,50 +3658,28 @@ static void on_close(SxWindow *w, void *d)
         sx_ask(E.app, E.win, _("Not saved"), text, B, 3, quit_answer, NULL);
         return;
     }
+    int waits = 0;
+    for (int i = 0; i < E.n_doc; i++)
+        waits += ai_waiting(&E.doc[i]);
+    if (waits) {
+        if (E.closing_armed)
+            return;
+        E.closing_armed = 1;
+        char text[200];
+        snprintf(text, sizeof text, ngettext("%d change from the AI is not decided yet. Closing drops it.",
+                                             "%d changes from the AI are not decided yet. Closing drops them.",
+                                             (unsigned long) waits), waits);
+        const char *const B[] = { _("Cancel"), _("Close") };
+        sx_ask(E.app, E.win, _("Not decided"), text, B, 2, quit_answer, NULL);
+        return;
+    }
     save_state();
     sx_window_close(w);
 }
 
 /* ---- the window ---- */
-/* ---- Compare: the two side by side, line by line (the longest run of lines both have in common;
- * what's not in it differs), marked in the editors: the current file's (yours, where you are) as
+/* ---- Compare: the two side by side, line by line (blocks.c), marked in the editors: the current file's (yours, where you are) as
  * new, the other's as old (the one it's compared against) ---- */
-typedef struct {
-    const char *s;
-    int len;
-    unsigned h;
-    size_t at;                          /* its first byte in the text */
-} CmpLine;
-
-#define CMP_MAX_CELLS (16u << 20)       /* lines × lines worked out (a byte each); more: all of it marked */
-
-static int cmp_lines(const char *t, CmpLine **out)
-{
-    int n = 1;
-    for (const char *p = t; *p; p++)
-        n += *p == '\n';
-    CmpLine *v = calloc((size_t) n, sizeof *v);
-    if (!v)
-        return -1;
-    const char *p = t;
-    for (int i = 0; i < n; i++) {
-        const char *e = strchr(p, '\n');
-        int len = e ? (int) (e - p) : (int) strlen(p);
-        unsigned h = 2166136261u;
-        for (int k = 0; k < len; k++)
-            h = (h ^ (unsigned char) p[k]) * 16777619u;
-        v[i] = (CmpLine) { p, len, h, (size_t) (p - t) };
-        p = e ? e + 1 : p + len;
-    }
-    *out = v;
-    return n;
-}
-
-static int cmp_same(const CmpLine *a, const CmpLine *b)
-{
-    return a->h == b->h && a->len == b->len && !memcmp(a->s, b->s, (size_t) a->len);
-}
-
 /* the marks off both (as long as they're still open), and they scroll each on its own again */
 static void compare_off(void)
 {
@@ -3367,10 +3706,10 @@ static void compare_off(void)
 
 /* scrolled together while compared: line t (from 0) on side s is which line on the other? The lines
  * both have stay level; where one side has lines the other hasn't, the other waits */
-static int cmp_other_line(int s, int t)
+static int level_line(const int *x, const int *y, int n, int t)
 {
-    const int *x = E.pair[s], *y = E.pair[!s];
-    int n = E.n_pair;
+    if (t <= 0)                             /* the top: the other's too, whatever it has there */
+        return 0;
     if (!n)
         return t;
     int lo = 0, hi = n - 1, k = -1;         /* the last pair at or above t */
@@ -3394,7 +3733,7 @@ static void cmp_scrolled(SxWidget *w, void *data)
     int s = (int) (intptr_t) data;
     if (!E.cmp[0] || !E.cmp[1] || w != E.cmp[s])
         return;
-    sx_code_set_top(E.cmp[!s], cmp_other_line(s, sx_code_top(w) - 1) + 1);
+    sx_code_set_top(E.cmp[!s], level_line(E.pair[s], E.pair[!s], E.n_pair, sx_code_top(w) - 1) + 1);
 }
 
 /* many lines from i on marked (of n): from the end of the line before (an empty line is markable that
@@ -3412,115 +3751,575 @@ static SxCodeMark cmp_mark(const CmpLine *v, int n, int i, int many, int kind)
 /* the two in the halves compared (again): the marks, the lines in common, the changes; 0: no memory */
 static int compare_now(void)
 {
-    int done = 0;
     char *ta = sx_code_get(E.doc[E.left].code), *tb = sx_code_get(E.doc[E.right].code);
     CmpLine *a = NULL, *b = NULL;
     int na = cmp_lines(ta, &a), nb = cmp_lines(tb, &b);
-    char *da = na > 0 ? calloc((size_t) na, 1) : NULL, *db = nb > 0 ? calloc((size_t) nb, 1) : NULL;
-    if (!da || !db)
-        goto done;
-    int p = 0, q = 0;                   /* the same at the start and at the end: not worked out */
-    while (p < na && p < nb && cmp_same(&a[p], &b[p]))
-        p++;
-    while (q < na - p && q < nb - p && cmp_same(&a[na - 1 - q], &b[nb - 1 - q]))
-        q++;
-    int n = na - p - q, m = nb - p - q, rough = 0;
-    unsigned char *dir = n && m && (size_t) n * (size_t) m <= CMP_MAX_CELLS ? malloc((size_t) n * (size_t) m) : NULL;
-    int *row = dir ? calloc((size_t) (m + 1) * 2, sizeof *row) : NULL;
-    if (n && m && (!dir || !row)) {     /* too many lines between to work out: all of them differ */
-        memset(da + p, 1, (size_t) n);
-        memset(db + p, 1, (size_t) m);
-        rough = 1;
-    } else if (n && m) {
-        int *now = row, *below = row + m + 1;   /* the row worked out last is the one under this */
-        for (int i = n - 1; i >= 0; i--) {
-            now[m] = 0;
-            for (int j = m - 1; j >= 0; j--) {
-                unsigned char d;
-                int v;
-                if (cmp_same(&a[p + i], &b[p + j]))
-                    d = 0, v = below[j + 1] + 1;
-                else if (below[j] >= now[j + 1])
-                    d = 1, v = below[j];        /* the left's line differs */
-                else
-                    d = 2, v = now[j + 1];      /* the right's line differs */
-                dir[(size_t) i * (size_t) m + (size_t) j] = d;
-                now[j] = v;
-            }
-            int *t = now;
-            now = below, below = t;
-        }
-        int i = 0, j = 0;
-        while (i < n && j < m) {
-            unsigned char d = dir[(size_t) i * (size_t) m + (size_t) j];
-            if (d == 0)
-                i++, j++;
-            else if (d == 1)
-                da[p + i++] = 1;
-            else
-                db[p + j++] = 1;
-        }
-        while (i < n)
-            da[p + i++] = 1;
-        while (j < m)
-            db[p + j++] = 1;
-    } else {                            /* only lines added on one side */
-        memset(da + p, 1, (size_t) n);
-        memset(db + p, 1, (size_t) m);
-    }
-    free(dir);
-    free(row);
-    /* the changes: lines only one side has, between lines both have; each a mark on its side */
-    struct Change *ch = calloc((size_t) (na + nb) + 1, sizeof *ch);
-    SxCodeMark *ma = calloc((size_t) na + 1, sizeof *ma), *mb = calloc((size_t) nb + 1, sizeof *mb);
-    int *pa = malloc(sizeof(int) * (size_t) ((na < nb ? na : nb) + 1)), *pb = malloc(sizeof(int) * (size_t) ((na < nb ? na : nb) + 1));
-    if (!ch || !ma || !mb || !pa || !pb) {
-        free(ch), free(ma), free(mb), free(pa), free(pb);
+    Cmp c = { 0 };
+    int done = na > 0 && nb > 0 && cmp_lines_compared(a, na, b, nb, &c);
+    SxCodeMark *ma = calloc((size_t) c.n_change + 1, sizeof *ma), *mb = calloc((size_t) c.n_change + 1, sizeof *mb);
+    if (!done || !ma || !mb) {
+        cmp_free(&c);
+        done = 0;
         goto done;
     }
-    int nc = 0, ka = 0, kb = 0, np = 0;
-    for (int i = 0, j = 0; i < na || j < nb;) {
-        struct Change c = { { i, j }, { 0, 0 } };
-        while (i < na && da[i])
-            i++, c.n[0]++;
-        while (j < nb && db[j])
-            j++, c.n[1]++;
-        if (c.n[0] || c.n[1]) {
-            if (c.n[0])
-                ma[ka++] = cmp_mark(a, na, c.at[0], c.n[0], E.cmp_new != 1 ? SX_MARK_LINE : SX_MARK_OLD);
-            if (c.n[1])
-                mb[kb++] = cmp_mark(b, nb, c.at[1], c.n[1], E.cmp_new != 0 ? SX_MARK_LINE : SX_MARK_OLD);
-            ch[nc++] = c;
-        } else if (i < na && j < nb) {
-            pa[np] = i++, pb[np++] = j++;
-        } else {
-            break;
-        }
+    int ka = 0, kb = 0;                 /* each change a mark on its side */
+    for (int k = 0; k < c.n_change; k++) {
+        const CmpChange *h = &c.change[k];
+        if (h->n[0])
+            ma[ka++] = cmp_mark(a, na, h->at[0], h->n[0], E.cmp_new != 1 ? SX_MARK_LINE : SX_MARK_OLD);
+        if (h->n[1])
+            mb[kb++] = cmp_mark(b, nb, h->at[1], h->n[1], E.cmp_new != 0 ? SX_MARK_LINE : SX_MARK_OLD);
     }
     sx_code_marks(E.doc[E.left].code, ma, ka);
     sx_code_marks(E.doc[E.right].code, mb, kb);
-    free(ma);
-    free(mb);
     free(E.change);
     free(E.pair[0]);
     free(E.pair[1]);
-    E.change = ch, E.n_change = nc, E.change_at = -1;
-    E.pair[0] = pa, E.pair[1] = pb, E.n_pair = np;  /* in order: scrolled together by them */
-    E.cmp_rough = rough;
+    E.change = c.change, E.n_change = c.n_change, E.change_at = -1;
+    E.pair[0] = c.pair[0], E.pair[1] = c.pair[1], E.n_pair = c.n_pair;  /* in order: scrolled together by them */
+    E.cmp_rough = c.rough;
     E.cmp[0] = E.doc[E.left].code, E.cmp[1] = E.doc[E.right].code;
     sx_code_on_scroll(E.cmp[0], cmp_scrolled, (void *) (intptr_t) 0);
     sx_code_on_scroll(E.cmp[1], cmp_scrolled, (void *) (intptr_t) 1);
     for (int i = 0; i < 4; i++)
-        sx_widget_disable(E.b_cmp[i], !nc || (i > 1 && rough));
-    done = 1;
+        sx_widget_disable(E.b_cmp[i], !c.n_change || (i > 1 && c.rough));
 done:
+    free(ma);
+    free(mb);
     free(a);
     free(b);
-    free(da);
-    free(db);
     free(ta);
     free(tb);
     return done;
+}
+
+/* ---- AI mode's proposals: what the AI changed in its version of the current file, block by block (blocks.h). Where
+ * they are is followed while the user types; Take brings one into the user's file, one undo step ---- */
+static AiCopy *ai_cur(void)
+{
+    return E.ai_on && E.n_doc && E.cur >= 0 && E.cur < E.n_doc ? E.doc[E.cur].ai : NULL;
+}
+
+static int ai_waits(const Block *b)
+{
+    return b->state == BLOCK_FITS || b->state == BLOCK_CHANGED;
+}
+
+static int ai_waiting(const Doc *d)         /* how many are not decided yet */
+{
+    int n = 0, sum = 0;
+    const Block *b = d->ai ? blocks_all(d->ai->b, &n) : NULL;
+    for (int k = 0; k < n; k++)
+        sum += ai_waits(&b[k]);
+    return sum;
+}
+
+static void ai_buttons(void)
+{
+    AiCopy *a = ai_cur();
+    int n = 0, on = a != NULL, waits = on ? ai_waiting(&E.doc[E.cur]) : 0;
+    const Block *b = on ? blocks_all(a->b, &n) : NULL, *at = on && a->at >= 0 && a->at < n ? &b[a->at] : NULL;
+    int fits = at && at->state == BLOCK_FITS && !blocks_rough(a->b);
+    const int can[] = { waits > 0, waits > 0, at ? fits : waits > 0, at ? fits && at->n[BLOCK_AI] > 0 : waits > 0, waits > 0 };
+    for (int i = 0; i < 5; i++) {
+        if (E.b_prop[i]->visible != on)
+            sx_widget_show(E.b_prop[i], on);
+        sx_widget_disable(E.b_prop[i], !can[i]);
+    }
+}
+
+static void ai_marks(void)
+{
+    AiCopy *a = ai_cur();
+    char *text[2] = { sx_code_get(E.doc[E.cur].code), strdup(blocks_ai(a->b)) };
+    SxWidget *const code[] = { E.doc[E.cur].code, a->code };
+    static const int SIDE[] = { BLOCK_YOURS, BLOCK_AI };
+    int n;
+    const Block *b = blocks_all(a->b, &n);
+    if (a->at >= n || (a->at >= 0 && !ai_waits(&b[a->at])))
+        a->at = -1;
+    size_t sf, st;                          /* lines selected in the AI's column: seen on the quiet mark, not on the lit one */
+    a->selected = sx_code_selection(a->code, &sf, &st) && st > sf;
+    for (int s2 = 0; s2 < 2; s2++) {
+        CmpLine *l = NULL;
+        int nl = text[s2] ? cmp_lines(text[s2], &l) : 0, m = 0, lit = -1;
+        SxCodeMark *v = calloc((size_t) n + 1, sizeof *v);
+        for (int k = 0; k < n && v && nl > 0; k++) {
+            int at = b[k].at[SIDE[s2]], many = b[k].n[SIDE[s2]];
+            if (!ai_waits(&b[k]) || at + many > nl)
+                continue;
+            if (k == a->at)
+                lit = m;
+            if (!many) {                    /* only the other side has lines: where they would be */
+                size_t p = at < nl ? l[at].at : strlen(text[s2]);
+                v[m++] = (SxCodeMark) { p, p, SX_MARK_GAP };
+                continue;
+            }
+            v[m++] = cmp_mark(l, nl, at, many, b[k].state == BLOCK_FITS ? SX_MARK_LINE : SX_MARK_OLD);
+        }
+        sx_code_marks(code[s2], v, m);
+        sx_code_mark_current(code[s2], s2 && a->selected ? -1 : lit);
+        free(v);
+        free(l);
+        free(text[s2]);
+    }
+}
+
+static void ai_said(void);
+
+static void ai_scrolled(SxWidget *w, void *data)
+{
+    AiCopy *a = ai_cur();
+    int s = (int) (intptr_t) data;
+    if (!a || w != (s ? a->code : E.doc[E.cur].code))
+        return;
+    const Cmp *c = blocks_level(a->b);
+    sx_code_set_top(s ? E.doc[E.cur].code : a->code, level_line(c->pair[s], c->pair[!s], c->n_pair, sx_code_top(w) - 1) + 1);
+}
+
+/* the current file as it is now: which proposals fit */
+static void ai_now(void)
+{
+    AiCopy *a = ai_cur();
+    if (E.ai_timer)
+        sx_after_cancel(E.app, E.ai_timer);
+    E.ai_timer = 0;
+    if (!a)
+        return;
+    char *t = sx_code_get(E.doc[E.cur].code);
+    for (int i = a->n_back - 1; i >= 0; i--)
+        if (!strcmp(a->back[i].yours, t)) {     /* Ctrl+Z: the change is whole again */
+            while (a->n_back > i + 1)
+                ai_back_drop(a);
+            blocks_free(a->b);
+            a->b = a->back[i].b;
+            a->back[i].b = NULL;
+            ai_back_drop(a);
+            a->at = -1;
+            sx_code_reload(a->code, blocks_ai(a->b));
+            break;
+        }
+    int n, back = 0;
+    const Block *b = blocks_all(a->b, &n);
+    char *was = calloc((size_t) n + 1, 1);
+    for (int k = 0; k < n && was; k++)
+        was[k] = b[k].state == BLOCK_TAKEN;
+    if (!blocks_yours(a->b, t))
+        status(_("Couldn't compare: not enough memory."));
+    b = blocks_all(a->b, &n);
+    for (int k = n - 1; k >= 0 && was; k--)     /* taken back (Ctrl+Z): the lit one again */
+        if (was[k] && ai_waits(&b[k]))
+            a->at = k, back = 1;
+    free(was);
+    free(t);
+    ai_marks();
+    sx_code_on_scroll(E.doc[E.cur].code, ai_scrolled, (void *) (intptr_t) 0);
+    sx_code_on_scroll(a->code, ai_scrolled, (void *) (intptr_t) 1);
+    ai_buttons();
+    if (back)
+        ai_said();
+}
+
+static void ai_again(SxApp *app, void *data)
+{
+    (void) app; (void) data;
+    E.ai_timer = 0;
+    ai_now();
+}
+
+static void ai_soon(void)
+{
+    if (E.ai_timer)
+        sx_after_cancel(E.app, E.ai_timer);
+    E.ai_timer = sx_after(E.app, 400, ai_again, NULL);
+}
+
+static void ai_said(void)                   /* which one it is, in the bottom line */
+{
+    AiCopy *a = ai_cur();
+    int n, no = 0, all = 0;
+    const Block *b = blocks_all(a->b, &n);
+    char msg[300];
+    for (int k = 0; k < n; k++)
+        if (ai_waits(&b[k]))
+            all++, no += k <= a->at;
+    if (a->at < 0)
+        snprintf(msg, sizeof msg, "%s", all ? "" : _("No more changes. Ctrl+S saves."));
+    else if (blocks_rough(a->b))
+        snprintf(msg, sizeof msg, "%s", _("Too much differs to go line by line: everything between the same start and end is marked."));
+    else
+        snprintf(msg, sizeof msg, b[a->at].state == BLOCK_FITS ? _("Change %d of %d") : _("Change %d of %d: you changed these lines meanwhile"), no, all);
+    status(msg);
+}
+
+static void ai_go(int k)                    /* that one lit, on both sides in view */
+{
+    AiCopy *a = ai_cur();
+    int n;
+    const Block *b = blocks_all(a->b, &n);
+    a->at = k >= 0 && k < n ? k : -1;
+    if (a->at >= 0) {
+        int side = b[k].n[BLOCK_AI] > 0;    /* the side that has the lines is the one brought into view */
+        sx_code_goto(a->code, b[k].at[BLOCK_AI] + 1);
+        sx_code_goto(E.doc[E.cur].code, b[k].at[BLOCK_YOURS] + 1);
+        ai_scrolled(side ? a->code : E.doc[E.cur].code, (void *) (intptr_t) side);
+    }
+    ai_marks();                             /* after going there: nothing is selected any more */
+    ai_buttons();
+    ai_said();
+    sx_window_focus(E.win, E.doc[E.cur].code);
+}
+
+static int ai_next(int from, int step)      /* the first one waiting from there on; -1 none */
+{
+    int n;
+    const Block *b = blocks_all(ai_cur()->b, &n);
+    for (int k = from; k >= 0 && k < n; k += step)
+        if (ai_waits(&b[k]))
+            return k;
+    return -1;
+}
+
+static int ai_near(void)                    /* the first one at the user's cursor or below it, else the last above */
+{
+    int n, line, col, best = -1;
+    const Block *b = blocks_all(ai_cur()->b, &n);
+    sx_code_cursor(E.doc[E.cur].code, &line, &col);
+    for (int k = 0; k < n; k++)
+        if (ai_waits(&b[k])) {
+            best = k;
+            if (b[k].at[BLOCK_YOURS] + (b[k].n[BLOCK_YOURS] ? b[k].n[BLOCK_YOURS] : 1) >= line)
+                break;
+        }
+    return best;
+}
+
+static int ai_lit(void)                     /* none lit yet: there first (0), so nothing is decided unseen */
+{
+    AiCopy *a = ai_cur();
+    if (E.ai_timer)
+        ai_now();
+    if (a->at >= 0)
+        return 1;
+    int k = ai_near();
+    if (k >= 0)
+        ai_go(k);
+    return 0;
+}
+
+static void ai_step(int down)
+{
+    AiCopy *a = ai_cur();
+    if (!a)
+        return;
+    if (E.ai_timer)
+        ai_now();
+    int k = a->at < 0 ? ai_near() : ai_next(a->at + (down ? 1 : -1), down ? 1 : -1);
+    if (k >= 0)
+        ai_go(k);
+    else
+        status(a->at < 0 ? _("No more changes.") : down ? _("No more changes below.") : _("No more changes above."));
+}
+
+static void ai_after(int k)                 /* one is decided: the next, else one before it */
+{
+    int to = ai_next(k, 1);
+    ai_go(to >= 0 ? to : ai_next(k - 1, -1));
+    if (E.chosen && !ai_waiting(&E.doc[E.cur]))
+        fill_tree();                        /* its dot goes */
+}
+
+static int ai_take_whole(const char *words, int go);
+
+/* lines [first, first + n) of the AI's, a part of change k, into the user's file; the rest of it goes on waiting */
+static int ai_take_part(int k, int first, int n)
+{
+    AiCopy *a = ai_cur();
+    size_t from, to;
+    char *put = NULL, *yours = sx_code_get(E.doc[E.cur].code);
+    struct AiBack *more = realloc(a->back, sizeof *more * (size_t) (a->n_back + 1));
+    if (more)
+        a->back = more;
+    Blocks *rest = more && yours ? blocks_take_part(a->b, k, first, n, &from, &to, &put) : NULL;
+    if (!rest) {
+        free(yours);
+        return 0;
+    }
+    a->back[a->n_back++] = (struct AiBack) { a->b, yours };
+    a->b = rest;
+    a->at = -1;
+    sx_code_replace_bytes(E.doc[E.cur].code, from, to, put);
+    free(put);
+    ai_now();
+    return 1;
+}
+
+/* lines selected in the AI's column: only those. -1: none are, else how many changes they were in */
+static int ai_take_selected(void)
+{
+    AiCopy *a = ai_cur();
+    size_t from, to, at = 0;
+    if (!sx_code_selection(a->code, &from, &to) || to <= from)
+        return -1;
+    const char *t = blocks_ai(a->b);
+    int first = 0, last = 0, done = 0, next = 0, n;
+    for (; t[at] && at < to - 1; at++)
+        if (t[at] == '\n')
+            first += at < from, last++;
+    if (E.ai_timer)
+        ai_now();
+    for (int go = 1; go;) {                 /* from change to change: the list is another one after each */
+        const Block *b = blocks_all(a->b, &n);
+        go = 0;
+        for (int k = 0; k < n && !go; k++) {
+            int s2 = b[k].at[BLOCK_AI], e = s2 + b[k].n[BLOCK_AI];
+            s2 = s2 > first ? s2 : first, e = e < last + 1 ? e : last + 1;
+            if (b[k].state != BLOCK_FITS || s2 >= e || s2 < next)
+                continue;
+            next = e;
+            if (e - s2 < b[k].n[BLOCK_AI])
+                go = ai_take_part(k, s2, e - s2);
+            else {
+                a->at = k;
+                go = ai_take_whole(NULL, 0);
+            }
+            done += go;
+        }
+    }
+    int near = done ? ai_next(0, 1) : -1;
+    if (done)
+        ai_go(near);
+    else
+        status(_("Nothing to take in the selected lines."));
+    return done;
+}
+
+static int ai_take(const char *words)
+{
+    AiCopy *a = ai_cur();
+    int part = a && !words ? ai_take_selected() : -1;
+    return part >= 0 ? part > 0 : ai_take_whole(words, 1);
+}
+
+/* the lit one into the user's file; words: these instead of the AI's lines (Edit…); go: on to
+ * the next one after it. 0: it doesn't fit any more */
+static int ai_take_whole(const char *words, int go)
+{
+    AiCopy *a = ai_cur();
+    if (!a || (go && !ai_lit()))
+        return 0;
+    int n, k = a->at;
+    const Block *b = blocks_all(a->b, &n);
+    size_t from, to;
+    char *put = NULL, *own = NULL;
+    if (k < 0 || k >= n || b[k].state != BLOCK_FITS)
+        return 0;
+    if (words) {                            /* what stands around the AI's lines (a line's end) stays */
+        CmpLine *l = NULL;
+        int nl = cmp_lines(blocks_ai(a->b), &l), last = b[k].at[BLOCK_AI] + b[k].n[BLOCK_AI] - 1;
+        if (nl > last && b[k].n[BLOCK_AI] && blocks_take(a->b, k, &from, &to, &put)) {
+            const char *s2 = l[b[k].at[BLOCK_AI]].s;
+            size_t len = (size_t) (l[last].s + l[last].len - s2), all = strlen(put);
+            size_t before = all > len && strncmp(put, s2, len) ? 1 : 0;
+            if (asprintf(&own, "%.*s%s%s", (int) before, put, words, put + before + len) < 0)
+                own = NULL;
+        }
+        free(l);
+    } else if (!blocks_take(a->b, k, &from, &to, &put)) {
+        put = NULL;
+    }
+    if (put && (own || !words))
+        sx_code_replace_bytes(E.doc[E.cur].code, from, to, own ? own : put);
+    int done = put != NULL && (own || !words);
+    free(put);
+    free(own);
+    ai_now();
+    if (done && go)
+        ai_after(k);
+    return done;
+}
+
+static void ai_dismiss(void)
+{
+    AiCopy *a = ai_cur();
+    if (!a || !ai_lit())
+        return;
+    int k = a->at;
+    if (!blocks_dismiss(a->b, k))
+        return;
+    a->at = -1;
+    sx_code_reload(a->code, blocks_ai(a->b));
+    ai_now();
+    ai_after(k);
+}
+
+/* a click in the AI's column: the change there is the lit one */
+static void ai_clicked(SxWidget *w, void *data)
+{
+    (void) data;
+    AiCopy *a = ai_cur();
+    int line, col, n;
+    size_t from, to;
+    if (!a || w != a->code)
+        return;
+    if ((sx_code_selection(w, &from, &to) && to > from) != a->selected)
+        ai_marks();
+    sx_code_cursor(w, &line, &col);
+    const Block *b = blocks_all(a->b, &n);
+    for (int k = 0; k < n; k++)
+        if (ai_waits(&b[k]) && line - 1 >= b[k].at[BLOCK_AI] && line - 1 < b[k].at[BLOCK_AI] + b[k].n[BLOCK_AI]) {
+            if (k == a->at)
+                return;
+            a->at = k;
+            ai_marks();
+            ai_buttons();
+            ai_said();
+            return;
+        }
+}
+
+/* ---- Edit…: the AI's lines in a window of their own; Take it: as they stand there then. The window may stay open
+ * meanwhile: the change is known by its place in the text the AI had read ---- */
+static struct {
+    SxWindow *win;
+    SxWidget *text, *cancel, *take, *said;
+    int id, base;                       /* which version, and its place */
+} W;
+
+static void edit_layout(SxWindow *w, void *data)
+{
+    (void) data;
+    int pad = sx_pt(w->app, 9), ch = sx_control_height(w->app), bw, bh, x = w->w - pad, sw, sh;
+    sx_widget_size(W.take, &bw, &bh);
+    x -= bw;
+    sx_widget_place(W.take, x, w->h - pad - ch, bw, ch);
+    sx_widget_size(W.cancel, &bw, &bh);
+    x -= bw + pad / 2;
+    sx_widget_place(W.cancel, x, w->h - pad - ch, bw, ch);
+    sx_widget_size(W.said, &sw, &sh);
+    sx_widget_place(W.said, pad, w->h - pad - ch + (ch - sh) / 2, x - 2 * pad, sh);
+    sx_widget_place(W.text, 0, 0, w->w, w->h - 2 * pad - ch);
+}
+
+static void edit_take(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    for (int i = 0; i < E.n_doc; i++) {
+        AiCopy *a = E.doc[i].ai;
+        int n;
+        const Block *b = a && a->id == W.id ? blocks_all(a->b, &n) : NULL;
+        for (int k = 0; b && k < n; k++) {
+            if (b[k].at[BLOCK_BASE] != W.base)
+                continue;
+            if (!E.ai_on)
+                ai_mode(1);
+            if (i != E.cur)
+                show_doc(i);
+            ai_now();                       /* (b is the same array, looked at again) */
+            if (b[k].state != BLOCK_FITS)
+                break;
+            a->at = k;
+            char *t = sx_code_get(W.text);
+            int ok = ai_take(t);
+            free(t);
+            if (ok) {
+                sx_window_close(W.win);
+                return;
+            }
+        }
+    }
+    sx_label_set(W.said, _("This change can't be taken any more. Your text stays here."));
+    sx_window_relayout(W.win);
+}
+
+static void edit_cancel(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    sx_window_close(W.win);
+}
+
+static int edit_key(SxWindow *w, KeySym ks, unsigned state, void *data)
+{
+    (void) data;
+    if ((ks == XK_Return || ks == XK_KP_Enter) && state & ControlMask) {
+        edit_take(NULL, NULL);
+        return 1;
+    }
+    if (ks == XK_Escape) {
+        sx_window_close(w);
+        return 1;
+    }
+    return 0;
+}
+
+static void edit_gone(SxWindow *w, void *data)
+{
+    (void) w; (void) data;
+    memset(&W, 0, sizeof W);
+}
+
+static void ai_edit(void)
+{
+    AiCopy *a = ai_cur();
+    int n;
+    if (!a || !ai_lit())
+        return;
+    const Block *b = blocks_all(a->b, &n);
+    if (b[a->at].state != BLOCK_FITS || !b[a->at].n[BLOCK_AI])
+        return;
+    if (W.win) {                            /* one is open: that one first */
+        XRaiseWindow(E.app->dpy, W.win->win);
+        activate(E.app->dpy, E.app->root, W.win->win);
+        sx_label_set(W.said, _("Take or cancel this one first."));
+        sx_window_relayout(W.win);
+        return;
+    }
+    CmpLine *l = NULL;
+    const Block at = b[a->at];
+    int nl = cmp_lines(blocks_ai(a->b), &l), last = at.at[BLOCK_AI] + at.n[BLOCK_AI] - 1;
+    char *t = nl > last ? strndup(l[at.at[BLOCK_AI]].s, (size_t) (l[last].s + l[last].len - l[at.at[BLOCK_AI]].s)) : NULL;
+    free(l);
+    if (!t || !(W.win = sx_window_new(E.app, _("Edit"), 510, 270, 300, 150, NULL, NULL, NULL))) {
+        free(t);
+        return;
+    }
+    XSetTransientForHint(E.app->dpy, W.win->win, E.win->win);
+    W.id = a->id;
+    W.base = at.at[BLOCK_BASE];
+    W.text = sx_code_new(W.win);
+    sx_code_set(W.text, t);
+    free(t);
+    sx_code_set_lang(W.text, sx_code_get_lang(a->code));
+    sx_code_numbers(W.text, 0);
+    sx_code_tabs(W.text, E.tab_w, E.spaces);
+    sx_code_autoindent(W.text, doc_indent(&E.doc[E.cur]));
+    sx_code_wrap(W.text, E.wrap);
+    sx_code_zoom(W.text, E.zoom);
+    W.said = sx_label_new(W.win, "", SX_LABEL_DIM);
+    W.cancel = sx_button_new(W.win, _("Cancel"), SX_BUTTON_NORMAL);
+    W.take = sx_button_new(W.win, _("Take it"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(W.cancel, edit_cancel, NULL);
+    sx_widget_on_change(W.take, edit_take, NULL);
+    sx_widget_tip(W.take, "Ctrl+Enter");
+    W.win->on_key = edit_key;
+    W.win->on_destroy = edit_gone;
+    W.win->layout = edit_layout;
+    sx_window_relayout(W.win);
+    sx_window_focus(W.win, W.text);
+}
+
+static void on_prop(SxWidget *w, void *data)
+{
+    (void) w;
+    int what = (int) (intptr_t) data;
+    if (what < 2)
+        ai_step(what);
+    else if (what == 2)
+        ai_take(NULL);
+    else if (what == 3)
+        ai_edit();
+    else
+        ai_dismiss();
 }
 
 static int cmp_side(void)                   /* the half you're in: 0 left, 1 right */
@@ -3591,7 +4390,7 @@ static int change_here(void)
     sx_code_cursor(E.cmp[s], &line, &col);
     line--;
     for (int i = 0; i < E.n_change; i++) {
-        const struct Change *c = &E.change[i];
+        const CmpChange *c = &E.change[i];
         int from = c->at[s] < last ? c->at[s] : last;
         if (line >= from && line < (c->n[s] ? c->at[s] + c->n[s] : from + 1))
             return i;
@@ -3664,7 +4463,7 @@ static void change_take(int to)
             change_step(1);
         return;
     }
-    struct Change c = E.change[k];
+    CmpChange c = E.change[k];
     char *tt = sx_code_get(E.cmp[to]), *tf = sx_code_get(E.cmp[from]);
     CmpLine *lt = NULL, *lf = NULL;
     int nt = cmp_lines(tt, &lt), nf = cmp_lines(tf, &lf);
@@ -3811,6 +4610,19 @@ static void patch_make(void)
     }
 }
 
+/* the program inside holder: as big as its place */
+static void embedded_fill(Window holder, int w, int h)
+{
+    Window r, par, *kids;
+    unsigned nk;
+    if (!XQueryTree(E.app->dpy, holder, &r, &par, &kids, &nk))
+        return;
+    for (unsigned k = 0; k < nk; k++)
+        XMoveResizeWindow(E.app->dpy, kids[k], 0, 0, (unsigned) w, (unsigned) h);
+    if (kids)
+        XFree(kids);
+}
+
 static void layout(SxWindow *w, void *d)
 {
     (void) d;
@@ -3830,6 +4642,15 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(E.grip, edge, top, gw, w->h - top);
     E.side_x = edge + gw;
     int x = E.side_x + 1, right = w->w;
+    if (chat_on()) {                    /* AI mode: the chat at the right, from top to bottom */
+        int cw = sx_pt(a, E.chat_w * SX_STORED), room = w->w - x - sx_pt(a, 225);
+        cw = cw > room ? room : cw;
+        cw = cw < sx_pt(a, 100) ? sx_pt(a, 100) : cw;
+        right = w->w - cw - gw;
+        sx_widget_place(E.chat_grip, right, top, gw, w->h - top);
+        XMoveResizeWindow(a->dpy, E.chat_holder, w->w - cw, top, (unsigned) cw, (unsigned) (w->h - top));
+        embedded_fill(E.chat_holder, cw, w->h - top);
+    }
     int ow, oh, lw, lh;
     sx_widget_size(E.b_open, &ow, &oh);
     sx_widget_place(E.b_open, lx + side - pad - ow, top + pad, ow, ch);
@@ -3839,6 +4660,12 @@ static void layout(SxWindow *w, void *d)
     int y = top;
     /* Reload at the right end of the tabs' line (Save, Side by side: in the menus) */
     int bx = right - pad, bw;
+    if (E.b_ai->visible) {
+        sx_widget_size(E.b_ai, &bw, &sh);
+        bx -= bw;
+        sx_widget_place(E.b_ai, bx, top + pad / 2, bw, ch);
+        bx -= pad / 2;
+    }
     if (E.n_doc) {
         sx_widget_size(E.b_reload, &bw, &sh);
         bx -= bw;
@@ -3873,12 +4700,16 @@ static void layout(SxWindow *w, void *d)
             sx_widget_place(E.tabs, x + pad, top + pad / 2, mid - x - 2 * pad, sh);
             sx_widget_place(E.tabs2, mid + pad, top + pad / 2, bx - mid - 2 * pad, sh);
         } else {
-            sx_widget_place(E.tabs, x + pad, top + pad / 2, bx - x - 2 * pad, sh);
+            sx_widget_place(E.tabs, x + pad, top + pad / 2, (E.ai_on ? mid : bx) - x - 2 * pad, sh);
         }
+        if (E.ai_tabs)
+            sx_widget_place(E.ai_tabs, mid + pad, top + pad / 2, bx - mid - 2 * pad, sh);
         y = top + (sh > ch ? sh : ch) + pad;
     }
     sx_widget_size(E.status, &sw, &sh);
-    int bottom = w->h - sh - pad;
+    int bottom = w->h - sh - pad, line_h = sh + pad;
+    if (E.ai_on)                        /* the proposals' buttons stand there too */
+        line_h = ch + pad, bottom = w->h - line_h;
     int halves = E.split && E.n_doc >= 2 && E.left < E.n_doc && E.right < E.n_doc && E.left != E.right;
     if (halves != E.status2->visible)
         sx_widget_show(E.status2, halves);
@@ -3887,16 +4718,23 @@ static void layout(SxWindow *w, void *d)
         sx_widget_place(E.status, x + pad, bottom + pad / 2, half - 2 * pad, sh);
         sx_widget_place(E.status2, x + half + 1 + pad, bottom + pad / 2, right - x - half - 1 - 2 * pad, sh);
     } else {
-        sx_widget_place(E.status, x + pad, bottom + pad / 2, right - x - 2 * pad, sh);
+        int px = right - pad, half = (right - x) / 2, pw, ph;
+        for (int i = 4; i >= 0 && E.ai_on; i--) {
+            sx_widget_size(E.b_prop[i], &pw, &ph);
+            px -= pw;
+            sx_widget_place(E.b_prop[i], px, bottom + pad / 2, pw, ch);
+            px -= i == 2 ? pad : pad / 3;
+        }
+        sx_widget_place(E.status, x + pad, bottom + (line_h - sh) / 2, (E.ai_on ? half : right - x) - 2 * pad, sh);
     }
     if (E.bar == 6) {                       /* Columns 11 to 15, lines 1 to 50; what to do with them below */
         SxWidget *const first[] = { E.col_text[0], E.col[0], E.col_text[1], E.col[1], E.col_text[2], E.col[2], E.col_text[3], E.col[3], E.col_all },
-                 *const second[] = { E.b_col[0], E.b_col[1], E.b_col[2], E.b_col[4], E.b_col[5], E.col_text[4], E.ins, E.b_col[3] };
-        int end = right - 2 * pad - ch, step = ch + pad / 2, wide[17], high[17], xs[17], ys[17], cx = x + pad, cy = 0;
-        for (int i = 0; i < 17; i++) {      /* as many rows as they need */
+                 *const second[] = { E.b_col[0], E.b_col[1], E.b_col[6], E.b_col[2], E.b_col[4], E.b_col[5], E.col_text[4], E.ins, E.b_col[3] };
+        int end = right - 2 * pad - ch, step = ch + pad / 2, wide[18], high[18], xs[18], ys[18], cx = x + pad, cy = 0;
+        for (int i = 0; i < 18; i++) {      /* as many rows as they need */
             SxWidget *it = i < 9 ? first[i] : second[i - 9];
             sx_widget_size(it, &wide[i], &high[i]);
-            int before = i == 4 || i == 8 || i == 14 ? 2 * pad : 0, with = i == 0 || i == 2 || i == 4 || i == 6 || i == 14;
+            int before = i == 4 || i == 8 || i == 15 ? 2 * pad : 0, with = i == 0 || i == 2 || i == 4 || i == 6 || i == 15;
             int need = wide[i];
             if (with) {                     /* a word stays with its field */
                 int w2, h2;
@@ -3910,7 +4748,7 @@ static void layout(SxWindow *w, void *d)
         }
         bottom -= cy + step - pad / 2 + pad;
         sx_widget_place(E.b_bar_x, right - pad - ch, bottom, ch, ch);
-        for (int i = 0; i < 17; i++) {
+        for (int i = 0; i < 18; i++) {
             SxWidget *it = i < 9 ? first[i] : second[i - 9];
             int text = it == E.col_all || it == E.col_text[0] || it == E.col_text[1] || it == E.col_text[2] || it == E.col_text[3] || it == E.col_text[4];
             sx_widget_place(it, xs[i], bottom + ys[i] + (text ? (ch - high[i]) / 2 : 0), wide[i], text ? high[i] : ch);
@@ -3975,14 +4813,7 @@ static void layout(SxWindow *w, void *d)
         int th = (bottom - y) / 3;
         bottom -= th;
         XMoveResizeWindow(a->dpy, E.term_holder, x, bottom, (unsigned) (right - x), (unsigned) th);
-        Window r, par, *kids;           /* slynxterm inside: as big as its place */
-        unsigned nk;
-        if (XQueryTree(a->dpy, E.term_holder, &r, &par, &kids, &nk)) {
-            for (unsigned k = 0; k < nk; k++)
-                XMoveResizeWindow(a->dpy, kids[k], 0, 0, (unsigned) (right - x), (unsigned) th);
-            if (kids)
-                XFree(kids);
-        }
+        embedded_fill(E.term_holder, right - x, th);
         bottom -= pad / 2;
     }
     if (E.hits_shown) {                 /* the folder's hits: a third under the file */
@@ -3998,8 +4829,19 @@ static void layout(SxWindow *w, void *d)
         E.split_x = x + half;
         E.split_y = top, E.split_h = bottom - top;     /* the line between the columns, their tabs too */
     } else {
+        int half = (right - x) / 2;
         for (int i = 0; i < E.n_doc; i++)
-            sx_widget_place(E.doc[i].code, x, y, right - x, bottom - y);
+            sx_widget_place(E.doc[i].code, x, y, (E.ai_on ? half - 1 : right - x), bottom - y);
+        if (E.ai_on) {                  /* the AI's column */
+            int nw, nh, ax = x + half + 1;
+            for (int i = 0; i < E.n_doc; i++)
+                if (E.doc[i].ai)
+                    sx_widget_place(E.doc[i].ai->code, ax, y, right - ax, bottom - y);
+            sx_widget_size(E.ai_none, &nw, &nh);
+            sx_widget_place(E.ai_none, ax + 2 * pad, y + 2 * pad, right - ax - 3 * pad, nh);
+            E.ai_x = x + half;
+            E.split_y = top, E.split_h = bottom - top;
+        }
     }
 }
 
@@ -4014,6 +4856,8 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
     sx_fill(c, &t->border, E.side_x, E.top, 1, w->h - E.top);   /* between the side (and its grip) and the files */
     if (E.split)                        /* between the two halves */
         sx_fill(c, &t->border, E.split_x - 1, E.split_y, sx_line_px(w->app, 2), E.split_h);
+    if (E.ai_on)
+        sx_fill(c, &t->border, E.ai_x - 1, E.split_y, sx_line_px(w->app, 2), E.split_h);
 }
 
 /* Reopen: what was open last time; the empty new document goes if nothing was written in it */
@@ -4070,19 +4914,42 @@ static void activate(Display *d, Window root, Window w)
 }
 
 /* lines for another window: "open\tPATH", "folder\tPATH", "text\tCOPY\tENC\tCRLF\tPATH" */
-static void hand_over(Display *d, Window root, Window to, const char *lines)
+static void hand_over(Display *d, Window root, Window to, const char *lines, int front)
 {
     XChangeProperty(d, to, A_OPEN, XA_STRING, 8, PropModeAppend, (const unsigned char *) lines, (int) strlen(lines));
     XEvent ev = { .xclient = { .type = ClientMessage, .window = to, .message_type = A_GO, .format = 32 } };
     XSendEvent(d, to, False, NoEventMask, &ev);
-    activate(d, root, to);
+    if (front)
+        activate(d, root, to);
     XSync(d, False);
+}
+
+/* `path` copied to a private file for the window that takes it; 0: it can't be */
+static int private_copy(const char *path, char *out, size_t n)
+{
+    const char *rt = getenv("XDG_RUNTIME_DIR");
+    size_t len = 0;
+    char *text = read_file(path, &len);
+    if (!text)
+        return 0;
+    int fd = snprintf(out, n, "%s/slynxedit-moving-XXXXXX", rt && *rt == '/' ? rt : "/tmp") < (int) n ? mkostemp(out, O_CLOEXEC) : -1;
+    int ok = fd >= 0 && write(fd, text, len) == (ssize_t) len;
+    if (fd >= 0)
+        ok &= close(fd) == 0;
+    if (fd >= 0 && !ok)
+        unlink(out);
+    free(text);
+    return ok;
 }
 
 /* file i as a line: its path, or (not saved, or new) a private copy of its text too */
 static int doc_line(int i, char *out, size_t n)
 {
     Doc *d = &E.doc[i];
+    if (ai_waiting(d)) {                /* only this window has them */
+        status_at(i, _("Take or dismiss the AI's changes first."));
+        return 0;
+    }
     if (*d->path && !doc_dirty(i))
         return snprintf(out, n, "open\t%s\n", d->path) < (int) n;
     const char *rt = getenv("XDG_RUNTIME_DIR");
@@ -4148,6 +5015,298 @@ static void take_text(const char *copy, int enc, int crlf, const char *path)
     free(text);
 }
 
+/* the open file of that path, or the one "new:3" stands for (also when it has got a name since); -1 none */
+static int doc_called(const char *path)
+{
+    static int uid;
+    int want = !strncmp(path, "new:", 4) ? atoi(path + 4) : 0;
+    for (int i = 0; i < E.n_doc; i++)
+        if (!E.doc[i].uid)
+            E.doc[i].uid = ++uid;
+    for (int i = 0; i < E.n_doc; i++)
+        if (want ? E.doc[i].uid == want : *path && !strcmp(E.doc[i].path, path))
+            return i;
+    return -1;
+}
+
+/* `path` among the open files, opened if it isn't, without going there: the user may be typing. -1 it can't be */
+static int open_quietly(const char *path)
+{
+    char real[PATH_MAX];
+    int at = doc_called(path);
+    if (at >= 0 || !strncmp(path, "new:", 4))
+        return at;
+    if (!realpath(path, real))
+        snprintf(real, sizeof real, "%s", path);
+    for (int i = 0; i < E.n_doc; i++)
+        if (!strcmp(E.doc[i].path, real))
+            return i;
+    int was = E.cur, had = E.n_doc;
+    SxWidget *focus = E.win->focus;
+    if (!open_file(path))
+        return -1;
+    int i = E.cur;
+    if (had) {
+        show_doc(was);
+        if (focus)
+            sx_window_focus(E.win, focus);
+    }
+    return i;
+}
+
+/* a proposal: the AI's version of `path`, and the text it had read (base); both are private copies, gone afterwards.
+ * Nothing moves for it: neither the file shown nor the cursor. there: slynxedit was started for it, so go there.
+ * How many changes wait, -1: it couldn't be shown */
+static int take_proposal(const char *path, const char *copy, const char *base_copy, int there)
+{
+    const char *const from[] = { copy, base_copy };
+    char *text[2] = { NULL, NULL };
+    for (int i = 0; i < 2; i++) {
+        const char *b = strrchr(from[i], '/');
+        if (!b || strncmp(b + 1, "slynxedit-moving-", 17))
+            continue;                       /* only our own copies */
+        size_t len = 0;
+        char *raw = read_file(from[i], &len);
+        unlink(from[i]);
+        if (raw && !memchr(raw, 0, len)) {
+            Doc as = { 0 };
+            text[i] = from_disk(&as, raw, len, 0);
+        }
+        free(raw);
+    }
+    Blocks *blocks = text[0] && text[1] ? blocks_new(text[1], text[0]) : NULL;
+    int i = blocks ? open_quietly(path) : -1;
+    if (!blocks)
+        status(text[0] && text[1] ? _("Couldn't compare: not enough memory.") : _("The proposal couldn't be read."));
+    AiCopy *a = i >= 0 ? calloc(1, sizeof *a) : NULL;
+    free(text[0]);
+    free(text[1]);
+    if (!a) {
+        blocks_free(blocks);
+        return -1;
+    }
+    static int id;
+    Doc *d = &E.doc[i];
+    int lapsed = ai_waiting(d), waits;
+    ai_free(d);
+    d->ai = a;
+    a->b = blocks;
+    a->id = ++id;
+    a->at = -1;
+    a->code = sx_code_new(E.win);
+    sx_widget_show(a->code, E.ai_on && i == E.cur);
+    sx_code_set(a->code, blocks_ai(blocks));
+    sx_code_on_pick(a->code, ai_clicked, NULL);
+    sx_code_set_lang(a->code, sx_code_get_lang(d->code));
+    sx_code_readonly(a->code, 1);
+    setup_ai(d);
+    char *now = sx_code_get(d->code);       /* it may be another text by now */
+    blocks_yours(blocks, now);
+    free(now);
+    waits = ai_waiting(d);
+    if (E.ai_on)
+        setup_code(d);
+    if (there) {
+        show_doc(i);
+        ai_mode(1);
+        if (waits)
+            ai_go(ai_next(0, 1));
+    } else {
+        fill_tabs();
+        fill_tree();
+        if (E.ai_on && i == E.cur) {
+            ai_now();
+            ai_scrolled(d->code, (void *) (intptr_t) 0);
+        }
+    }
+    char msg[NAME_MAX + 200];
+    if (!waits)
+        snprintf(msg, sizeof msg, _("%s: the AI's version changes nothing."), doc_name(i));
+    else
+        snprintf(msg, sizeof msg, ngettext("%s: %d change from the AI", "%s: %d changes from the AI", (unsigned long) waits), doc_name(i), waits);
+    if (lapsed && waits)
+        snprintf(msg + strlen(msg), sizeof msg - strlen(msg), "%s", _(", in place of the undecided ones"));
+    if (!there || !waits)
+        status(msg);
+    return waits;
+}
+
+/* ---- the chat beside the files asks (serve.c): what is open, a file's text as it is here, a proposal ---- */
+static int in_project(const char *path)     /* open here, or in the folder at the left, links followed */
+{
+    char dir[PATH_MAX], real[PATH_MAX], root[PATH_MAX];
+    if (doc_called(path) >= 0)
+        return 1;
+    if (!E.chosen || *path != '/' || !realpath(E.root, root) || !sx_fits(dir, "%s", path))
+        return 0;
+    if (!realpath(dir, real)) {             /* a new file: its folder, and no link that leads nowhere yet */
+        struct stat st;
+        char *sl = strrchr(dir, '/');
+        if (errno != ENOENT || lstat(dir, &st) == 0 || !sl[1])
+            return 0;
+        sl[sl == dir] = 0;
+        if (!realpath(dir, real))
+            return 0;
+    }
+    size_t k = strlen(root);
+    return k > 1 && !strncmp(real, root, k) && (real[k] == '/' || !real[k]);
+}
+
+static char *chat_files(void)
+{
+    char *out = NULL;
+    size_t n = 0, from, to;
+    FILE *f = open_memstream(&out, &n);
+    if (!f)
+        return NULL;
+    fprintf(f, "project folder: %s\n", E.chosen ? E.root : "none open");
+    doc_called("");                     /* each has its number */
+    for (int i = 0; i < E.n_doc; i++) {
+        int line, col, waits = ai_waiting(&E.doc[i]);
+        sx_code_cursor(E.doc[i].code, &line, &col);
+        if (!*E.doc[i].path)
+            fprintf(f, "new:%d   no name yet", E.doc[i].uid);
+        fprintf(f, "%s%s%s", E.doc[i].path, i == E.cur ? "   shown now" : "", doc_dirty(i) ? "   not saved" : "");
+        if (i == E.cur)
+            fprintf(f, "   cursor in line %d", line);
+        if (waits)
+            fprintf(f, "   %d proposed changes not decided yet", waits);
+        fputc('\n', f);
+    }
+    if (E.n_doc && E.cur >= 0 && sx_code_selection(E.doc[E.cur].code, &from, &to) && to > from) {
+        char *t = sx_code_get(E.doc[E.cur].code);
+        int a = 1, b;
+        for (size_t i = 0; i < from; i++)
+            a += t[i] == '\n';
+        b = a;
+        for (size_t i = from; i < to - 1; i++)
+            b += t[i] == '\n';
+        fprintf(f, "selected: lines %d to %d of the file shown\n", a, b);
+        free(t);
+    }
+    fclose(f);
+    return out;
+}
+
+/* proposal: the AI's version instead, as it stands in its column */
+static char *chat_get(const char *path, int proposal, int *ok)
+{
+    char *text = NULL, tmp[PATH_MAX];
+    size_t len = 0;
+    const char *rt = getenv("XDG_RUNTIME_DIR");
+    int i = doc_called(path);
+    if (i >= 0 && (!proposal || E.doc[i].ai))
+        text = proposal ? strdup(blocks_ai(E.doc[i].ai->b)) : sx_code_get(E.doc[i].code);
+    if (!text && proposal)
+        return strdup("No proposal for this file.");
+    if (!text && !strncmp(path, "new:", 4))
+        return strdup("This document is closed.");
+    if (!text) {
+        char *raw = read_file(path, &len);
+        if (!raw && errno != ENOENT)
+            return strdup("It can't be read.");
+        if (raw && memchr(raw, 0, len)) {
+            free(raw);
+            return strdup("Not a text file.");
+        }
+        Doc as = { 0 };
+        text = raw ? from_disk(&as, raw, len, 0) : strdup("");      /* a new file */
+        free(raw);
+    }
+    snprintf(tmp, sizeof tmp, "%s/slynxedit-read-XXXXXX", rt && *rt == '/' ? rt : "/tmp");
+    int fd = mkostemp(tmp, O_CLOEXEC);
+    size_t n = strlen(text), at = 0;
+    for (ssize_t k = 1; fd >= 0 && at < n && k > 0; at += k > 0 ? (size_t) k : 0)
+        k = write(fd, text + at, n - at);
+    free(text);
+    if (fd < 0 || close(fd) != 0 || at < n) {
+        if (fd >= 0)
+            unlink(tmp);
+        return strdup("No room for a copy.");
+    }
+    *ok = 1;
+    return strdup(tmp);
+}
+
+/* which of the texts the session read (the newest last) it made its new one from: the one with the fewest lines
+ * changed. Taken from another one, lines the user typed in between would look like lines to delete */
+static const char *base_for(const char *new, const SxJson *bases)
+{
+    const char *best = "";
+    long least = -1;
+    size_t len;
+    char *t = read_file(new, &len);
+    CmpLine *b = NULL;
+    int nb = t ? cmp_lines(t, &b) : 0;
+    for (int i = sx_json_len(bases) - 1; i >= 0 && nb > 0; i--) {
+        const char *path = sx_json_str_or(sx_json_at(bases, i), "");
+        char *old = read_file(path, &len);
+        CmpLine *a = NULL;
+        int na = old ? cmp_lines(old, &a) : 0;
+        Cmp c = { 0 };
+        if (na > 0 && cmp_lines_compared(a, na, b, nb, &c)) {
+            long sum = 0;
+            for (int k = 0; k < c.n_change; k++)
+                sum += c.change[k].n[0] + c.change[k].n[1];
+            if (least < 0 || sum < least)
+                least = sum, best = path;
+            cmp_free(&c);
+        }
+        free(a);
+        free(old);
+    }
+    free(b);
+    free(t);
+    return best;
+}
+
+static char *chat_asked(const SxJson *ask, int *ok)
+{
+    const char *what = sx_json_str_or(sx_json_get(ask, "do"), ""), *path = sx_json_str_or(sx_json_get(ask, "path"), "");
+    if (!strcmp(what, "files")) {
+        *ok = 1;
+        return chat_files();
+    }
+    if (!strcmp(what, "waiting")) {         /* the files with changes not decided yet: "a.c, b.c" */
+        char list[240] = "";
+        size_t k = 0;
+        for (int i = 0; i < E.n_doc; i++)
+            if (ai_waiting(&E.doc[i])) {
+                char no[24];
+                snprintf(no, sizeof no, "new:%d", E.doc[i].uid);
+                const char *name = *E.doc[i].path ? doc_name(i) : no;
+                if (k + strlen(name) + 8 > sizeof list) {
+                    snprintf(list + k, sizeof list - k, " …");
+                    break;
+                }
+                k += (size_t) snprintf(list + k, sizeof list - k, "%s%s", k ? ", " : "", name);
+            }
+        *ok = 1;
+        return strdup(list);
+    }
+    if (!in_project(path))
+        return strdup("Neither open in slynxedit nor in its project folder.");
+    if (!strcmp(what, "get"))
+        return chat_get(path, 0, ok);
+    if (!strcmp(what, "proposal"))
+        return chat_get(path, 1, ok);
+    if (strcmp(what, "suggest"))
+        return strdup("unknown request");
+    char copy[2][PATH_MAX], t[200];
+    if (!private_copy(sx_json_str_or(sx_json_get(ask, "new"), ""), copy[0], sizeof copy[0]))
+        return strdup("The new text can't be read.");
+    if (!private_copy(base_for(copy[0], sx_json_get(ask, "bases")), copy[1], sizeof copy[1])) {
+        unlink(copy[0]);
+        return strdup("Read the file with --get again.");
+    }
+    int n = take_proposal(path, copy[0], copy[1], 0);
+    if (n < 0)
+        return strdup("Not shown: not a text, or too many files are open.");
+    *ok = 1;
+    snprintf(t, sizeof t, n == 1 ? "%d change is shown to the user." : "%d changes are shown to the user.", n);
+    return strdup(t);
+}
+
 /* what another slynxedit handed over */
 static void take_over(void)
 {
@@ -4160,6 +5319,7 @@ static void take_over(void)
                            &data) != Success || !data)
         return;
     char *all = strndup((char *) data, n), *save = NULL;
+    int front = 0;                          /* a proposal comes quietly, files to the front */
     XFree(data);
     for (char *line = strtok_r(all, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
         char *f[6] = { 0 };
@@ -4170,6 +5330,7 @@ static void take_over(void)
             if (p)
                 *p++ = 0;
         }
+        front |= strcmp(f[0], "suggest") != 0;
         if (!strcmp(f[0], "open") && f[1])
             open_file(f[1]);
         else if (!strcmp(f[0], "folder") && f[1] && access(f[1], R_OK) == 0) {
@@ -4179,11 +5340,14 @@ static void take_over(void)
             fill_tree();
         } else if (!strcmp(f[0], "text") && k >= 5)
             take_text(f[1], atoi(f[2]), atoi(f[3]), f[4] ? f[4] : "");
+        else if (!strcmp(f[0], "suggest") && k >= 4)
+            take_proposal(f[1], f[2], f[3], 0);
     }
     free(all);
     fill_tabs();
     set_title();
-    activate(d, E.app->root, E.win->win);
+    if (front)
+        activate(d, E.app->root, E.win->win);
 }
 
 static void on_xevent(SxWindow *w, XEvent *ev, void *data)
@@ -4235,7 +5399,7 @@ static void own_window(int i)
 /* file i into the right (1) or left (0) column; from one column: it and the current one side by side */
 static void side_by_side(int i, int right)
 {
-    if (i < 0 || i >= E.n_doc || E.n_doc < 2)
+    if (E.ai_on || i < 0 || i >= E.n_doc || E.n_doc < 2)
         return;
     if (!E.split) {
         int other = E.cur != i && E.cur >= 0 ? E.cur : (i ? 0 : 1);
@@ -4357,7 +5521,7 @@ static void tab_dropped(SxWidget *w, int i, int to, int rx, int ry, void *data)
     if (at != None) {                       /* another slynxedit: it goes there */
         char line[2 * PATH_MAX + 64];
         if (doc_line(i, line, sizeof line)) {
-            hand_over(E.app->dpy, E.app->root, at, line);
+            hand_over(E.app->dpy, E.app->root, at, line, 1);
             close_now(i);
             gone_if_empty();
         }
@@ -4408,6 +5572,9 @@ static void command(const char *what)
         *flag = !*flag;
         for (int i = 0; i < E.n_doc; i++)
             setup_code(&E.doc[i]);
+        for (int i = 0; i < E.n_doc; i++)
+            if (E.doc[i].ai)
+                setup_ai(&E.doc[i]);
     } else if (!strcmp(what, "quit"))
         on_close(E.win, NULL);
     else if (!strcmp(what, "new"))
@@ -4459,7 +5626,15 @@ static void command(const char *what)
         status(m2);
     } else if (!strcmp(what, "split"))
         toggle_split();
-    else if (!strcmp(what, "swap"))
+    else if (!strcmp(what, "ai")) {
+        if (E.b_ai->visible)
+            ai_mode(!E.ai_on);
+    } else if (!strcmp(what, "chat")) {
+        if (E.ai_on) {
+            E.chat_shut = !E.chat_shut;
+            chat_show();
+        }
+    } else if (!strcmp(what, "swap"))
         swap_sides();
     else if (!strcmp(what, "diff"))
         patch_make();
@@ -4563,7 +5738,11 @@ static SxMenu *view_menu(SxWidget *w, void *data)
     entry(m, "close-all", -1, E.n_doc && !E.cmp[0]);
     entry(m, "open-all", -1, E.n_doc && sx_code_folded(E.doc[E.cur].code));
     sx_menu_add_separator(m);
-    entry(m, "split", E.split, E.n_doc > 1);
+    entry(m, "split", E.split, E.n_doc > 1 && !E.ai_on);
+    if (E.b_ai->visible)
+        entry(m, "ai", E.ai_on, 1);
+    if (E.ai_on)
+        entry(m, "chat", chat_on(), sx_in_path("aichatsx"));
     entry(m, "folder", !E.side_shut, 1);
     entry(m, "terminal", E.term_on, 1);
     entry(m, "terminal-here", -1, 1);
@@ -4602,10 +5781,17 @@ static SxMenu *text_menu(SxWidget *w, void *data)
     return m;
 }
 
+static void win_gone(SxWindow *w, void *d)      /* while the window is still there */
+{
+    (void) w; (void) d;
+    chat_stop();
+}
+
 int main(int argc, char **argv)
 {
     /* --new-window: a window of its own; --compare A B: one with those two side by side, compared; --text COPY ENC CRLF PATH: a file moved here with its text */
-    int new_win = 0, compare = 0;
+    int new_win = 0, compare = 0, suggest = 0;
+    char prop[2][PATH_MAX];                 /* --suggest FILE NEW BASE: private copies of NEW and BASE */
     char *moved[4] = { NULL, NULL, NULL, NULL };
     {
         int k = 1;
@@ -4614,6 +5800,8 @@ int main(int argc, char **argv)
                 new_win = 1;
             else if (!strcmp(argv[i], "--compare"))
                 new_win = compare = 1;
+            else if (!strcmp(argv[i], "--suggest"))
+                suggest = 1;
             else if (!strcmp(argv[i], "--text") && i + 4 < argc) {
                 for (int j = 0; j < 4; j++)
                     moved[j] = argv[i + 1 + j];
@@ -4628,15 +5816,33 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: slynxedit --compare FILE FILE\n");
         return 1;
     }
+    if (suggest) {
+        if (argc != 4) {
+            fprintf(stderr, "usage: slynxedit --suggest FILE NEW BASE\n"
+                            "FILE: the file the proposal is for. NEW: its proposed text. BASE: FILE's text as it was read for that.\n");
+            return 1;
+        }
+        for (int i = 0; i < 2; i++)
+            if (!private_copy(argv[2 + i], prop[i], sizeof prop[i])) {
+                fprintf(stderr, "slynxedit: can't read %s\n", argv[2 + i]);
+                if (i)
+                    unlink(prop[0]);
+                return 1;
+            }
+        argc = 2;
+        argv[argc] = NULL;
+    }
     SxApp *a = sx_open();
     if (!a) {
+        if (suggest)
+            unlink(prop[0]), unlink(prop[1]);
         fprintf(stderr, "slynxedit: no X display\n");
         return 1;
     }
     atoms(a->dpy);
     Window first = new_win ? None : XGetSelectionOwner(a->dpy, A_RUNNING);
     if (first != None) {                    /* one is open: it takes the files (or comes to the front) */
-        char *lines = calloc(1, (size_t) argc * (PATH_MAX + 16) + 1);
+        char *lines = calloc(1, (size_t) argc * (PATH_MAX + 16) + 2 * PATH_MAX + 1);
         size_t at = 0;
         for (int i = 1; i < argc; i++) {
             char real[PATH_MAX];
@@ -4653,10 +5859,14 @@ int main(int argc, char **argv)
                 snprintf(real, sizeof real, "%.2000s/%.1000s", r2, name);
             }
             int dir = stat(real, &st) == 0 && S_ISDIR(st.st_mode);
+            if (suggest) {
+                at += (size_t) sprintf(lines + at, "suggest\t%s\t%s\t%s\n", real, prop[0], prop[1]);
+                break;
+            }
             at += (size_t) sprintf(lines + at, "%s\t%s\n", dir ? "folder" : "open", real);
         }
         if (at)
-            hand_over(a->dpy, a->root, first, lines);
+            hand_over(a->dpy, a->root, first, lines, !suggest);
         else
             activate(a->dpy, a->root, first);
         free(lines);
@@ -4667,6 +5877,7 @@ int main(int argc, char **argv)
     E.secondary = new_win;
     E.app = a;
     E.side_w = SIDE_W;
+    E.chat_w = CHAT_W;
     load_side();
     if (compare)
         E.side_shut = 1;                    /* all the room for the two (Ctrl+B: the folder) */
@@ -4676,6 +5887,7 @@ int main(int argc, char **argv)
     sx_window_main(E.win);
     E.win->on_key = on_key;
     E.win->on_close = on_close;
+    E.win->on_destroy = win_gone;
     E.win->on_xevent = on_xevent;           /* files handed over by another slynxedit */
     {
         long one = 1;                       /* "a slynxedit window": a tab dropped here moves here */
@@ -4691,6 +5903,22 @@ int main(int argc, char **argv)
     sx_menubar_add(E.menubar, N_("View"), view_menu, NULL);
     sx_menubar_add(E.menubar, N_("Text"), text_menu, NULL);
     E.b_reload = sx_button_new(E.win, _("Reload"), SX_BUTTON_NORMAL);
+    E.b_ai = sx_button_new(E.win, _("AI mode"), SX_BUTTON_ACCENT);
+    sx_widget_on_change(E.b_ai, on_ai, NULL);
+    sx_widget_tip(E.b_ai, _("The AI's versions of your files in a second column"));
+    sx_widget_show(E.b_ai, ai_there());
+    E.ai_none = sx_label_new(E.win, _("No proposal for this file."), SX_LABEL_DIM);
+    sx_widget_show(E.ai_none, 0);
+    static const char *const PROP[] = { "↑", "↓", N_("Take"), N_("Edit…"), N_("Dismiss") };
+    static const char *const PROP_TIP[] = { N_("The change before (F7)"), N_("The next change (F8)"),
+                                            N_("Into your file; with lines selected here only those (Alt+Enter)"), N_("Edit these lines, then take them"),
+                                            N_("Not this one (Alt+Delete)") };
+    for (int i = 0; i < 5; i++) {
+        E.b_prop[i] = sx_button_new(E.win, i < 2 ? PROP[i] : _(PROP[i]), i == 2 ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
+        sx_widget_tip(E.b_prop[i], _(PROP_TIP[i]));
+        sx_widget_on_change(E.b_prop[i], on_prop, (void *) (intptr_t) i);
+        sx_widget_show(E.b_prop[i], 0);
+    }
     E.b_compare = sx_button_new(E.win, _("Compare"), SX_BUTTON_NORMAL);
     sx_widget_on_change(E.b_compare, on_compare, NULL);
     sx_widget_tip(E.b_compare, _("Mark differences"));
@@ -4719,6 +5947,10 @@ int main(int argc, char **argv)
     sx_grip_on_drag(E.grip, side_drag, NULL);
     sx_grip_on_double(E.grip, side_toggle, NULL);
     sx_widget_tip(E.grip, _("Drag: wider or narrower. Double click or Ctrl+B: hide or show"));
+    E.chat_grip = sx_grip_new(E.win, 1);
+    sx_grip_on_drag(E.chat_grip, chat_drag, NULL);
+    sx_widget_tip(E.chat_grip, _("Drag: wider or narrower"));
+    sx_widget_show(E.chat_grip, 0);
     E.status = sx_label_new(E.win, "", SX_LABEL_DIM);
     E.status2 = sx_label_new(E.win, "", SX_LABEL_DIM);
     sx_widget_show(E.status2, 0);       /* side by side: the right file's */
@@ -4759,7 +5991,7 @@ int main(int argc, char **argv)
     sx_widget_on_change(E.b_to_rep, on_to_rep, NULL);
     sx_widget_show(E.b_to_rep, 0);
     const char *const words[] = { _("Columns"), _("to"), _("Lines"), _("to"), _("Insert before") },
-               *const dos[] = { _("Copy"), _("Cut"), _("Delete"), _("Insert"), _("Sort ↑"), _("Sort ↓") };
+               *const dos[] = { _("Copy"), _("Cut"), _("Delete"), _("Insert"), _("Sort ↑"), _("Sort ↓"), _("Paste") };
     for (int i = 0; i < 5; i++) {
         E.col_text[i] = sx_label_new(E.win, words[i], SX_LABEL_NORMAL);
         sx_widget_show(E.col_text[i], 0);
@@ -4776,8 +6008,10 @@ int main(int argc, char **argv)
     E.col_all = sx_check_new(E.win, _("All lines"), 0);
     sx_widget_on_change(E.col_all, on_cols, NULL);
     sx_widget_show(E.col_all, 0);
-    for (int i = 0; i < 3; i++)
-        E.b_col[i] = sx_button_new(E.win, dos[i], SX_BUTTON_NORMAL);
+    static const int FIRST[] = { 0, 1, 6, 2 };          /* made in the order Tab goes through them */
+    for (int i = 0; i < 4; i++)
+        E.b_col[FIRST[i]] = sx_button_new(E.win, dos[FIRST[i]], SX_BUTTON_NORMAL);
+    sx_widget_tip(E.b_col[6], _("The copied block in front of the first column, from the first line on"));
     E.ins = sx_entry_new(E.win, "", "");
     sx_entry_chars(E.ins, 18);
     sx_widget_show(E.ins, 0);
@@ -4785,7 +6019,7 @@ int main(int argc, char **argv)
         E.b_col[i] = sx_button_new(E.win, dos[i], SX_BUTTON_NORMAL);
     sx_widget_tip(E.b_col[4], _("The lines in the order of this column: A to Z, 1 to 9"));
     sx_widget_tip(E.b_col[5], _("The lines in the order of this column: Z to A, 9 to 1"));
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 7; i++) {
         sx_widget_on_change(E.b_col[i], on_cols_do, (void *) (intptr_t) i);
         sx_widget_show(E.b_col[i], 0);
     }
@@ -4863,6 +6097,8 @@ int main(int argc, char **argv)
         open_file(files[i]);
     if (current >= 0)
         show_doc(current);
+    if (suggest && n_files)
+        take_proposal(files[0], prop[0], prop[1], 1);
     if (moved[0]) {                         /* a file moved here from another window, with its text */
         if (*moved[3] && !E.chosen) {       /* its folder on the left */
             char dir[PATH_MAX];

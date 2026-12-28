@@ -18,6 +18,7 @@
 #include "../../edit/keys.h"
 #include <math.h>
 #include <time.h>
+#include "../../files/tiles.h"
 #include "../../files/trust.h"
 #include "../actiondlg.h"
 #include "layout.h"
@@ -674,13 +675,22 @@ static void build_miller(SysForm *f)
     miller_folds_show();
 }
 
+/* another thumbnail size chosen: the one from Ctrl+wheel in millerSX (thumbnail-size-pt) goes */
+static int miller_apply(SysForm *f, char *msg, int len)
+{
+    int pt = sx_setting_int("miller", "thumbnail-size-pt", 0, 1, 1000);
+    if (pt && tile_nearest(pt) != tile_named(sx_setting_get("miller", "thumbnail-size")))
+        sx_setting_remove("miller", "thumbnail-size-pt");
+    return form_theme_apply(f, msg, len);
+}
+
 const SysPage page_miller = {
     .area = N_("Desktop"), .name = N_("millerSX"), .id = "desktop/programs/millersx",
     .words = "millersx files file manager miller columns hidden folders first sort width thumbnails gallery "
              "size names ffmpeg pdftoppm pdf video unleash git automount network servers "
              "bookmarks sftp smb rsh trusted trash bin cat",
     .about = "The file manager: what it shows when it opens.",
-    .build = build_miller, .load = form_theme_load, .apply = form_theme_apply,
+    .build = build_miller, .load = form_theme_load, .apply = miller_apply,
 };
 
 /* slynxedit: two tabs, its settings and its keys (apps/edit/keys.h; the lines are System → Keys', keyset.h) */
@@ -743,6 +753,13 @@ static void build_edit(SysForm *f)
     form_setting_number(f, N_("Width"), "edit", "tab-width", 1, 16, N_("spaces"), 4);
     form_setting_check(f, N_("Tab types spaces"), "edit", "spaces", 1);
     form_setting_check(f, N_("Indent new lines"), "edit", "auto-indent", 1);
+    form_heading(f, N_("Colours"));
+    {                                   /* code in the desktop theme's colours or the terminal theme's (lib/w_code.c), kept
+                                         * with the terminal's: AIcoveSX's code & millerSX's Compare read it too */
+        static const char *const V[] = { "off", "on" }, *const N[] = { N_("Theme"), "slynxterm" };
+        form_setting_choice(f, N_("Colours from"), "terminal", "code", V, N, 2, "off");
+        form_tip(f, N_("Also for code in AIcoveSX and in millerSX's Compare."));
+    }
     form_column(f, 1);
     form_heading(f, N_("Spaces"));
     form_setting_check(f, N_("Show spaces and tabs"), "edit", "show-spaces", 0);
@@ -763,7 +780,8 @@ static void build_edit(SysForm *f)
 const SysPage page_edit = {
     .area = N_("Desktop"), .name = N_("slynxedit"), .id = "desktop/programs/slynxedit",
     .words = "slynxedit editor code text tab width spaces indent whitespace trailing trim show start session last time new document "
-             "suggestions complete completion autocomplete words keys shortcuts keyboard find replace search go to line comment duplicate",
+             "suggestions complete completion autocomplete words keys shortcuts keyboard find replace search go to line comment duplicate "
+             "colours colors theme slynxterm terminal",
     .about = "The text editor: what the Tab key types.",
     .build = build_edit, .load = edit_load, .apply = edit_apply, .focus = edit_focus,
 };
@@ -2260,7 +2278,7 @@ static void build_bar(SysForm *f)
     BP.fold = sx_fold_new(win);
     sx_widget_on_change(BP.fold, on_tick, NULL);
     sx_fold_on_drag(BP.fold, on_drag, NULL);
-    form_fill_down(f, BP.fold, 270);
+    form_fill_down(f, BP.fold, 225);
     form_column(f, 1);
     form_heading(f, N_("This bar"));
     form_text(f, N_("Drag to move, also to the other side. Menu stays first, Open windows last on the left"));

@@ -10,6 +10,7 @@
  * The same steps and numbers as there; the waiting is callbacks here (curl through sx_run_async):
  * the context from /props, tokens counted by /tokenize, the summary by /v1/chat/completions. */
 #define _GNU_SOURCE
+#include "dash.h"
 #include "longchat.h"
 #include "chat.h"
 #include "stream.h"
@@ -397,7 +398,11 @@ static char *without_thinking(const char *s)
         memmove(a, b + 8, strlen(b + 8) + 1);
     }
     sx_trim(t);
-    return t;
+    a = dashes_all(t);
+    if (!a)
+        return t;
+    free(t);
+    return a;
 }
 
 static void summarised(SxJson *j, const char *why, void *data)
@@ -532,7 +537,7 @@ static void keep_live(SxJson *j, const char *why, void *data)
     }
     k->cut = cut;
     char said[200];
-    snprintf(said, sizeof said, "The chat is getting long — summarising %d older messages…", cut - k->covered);
+    snprintf(said, sizeof said, "The chat is getting long: summarising %d older messages…", cut - k->covered);
     k->say(said, k->data);
     /* The old part goes in pieces the model can take in one go. */
     size_t piece_chars = (size_t) (0.5 * k->n_ctx / (per_char > 0.01 ? per_char : 0.01));

@@ -37,6 +37,9 @@ char *talk_system(const char *text, size_t from, size_t to);
 int talk_review_template(const char **name, const char **style, const char **prompt);  /* the first; 0 none */
 void talk_add(const char *file, const char *content, const char *shown, const char *who);  /* an answer into the open chapter's talk */
 void talk_ask(const char *text);        /* into the box, the keyboard there */
+/* what the window keeps (its file: talk.c); "" when it isn't there */
+void talk_state_get(const char *key, char *out, size_t n);
+void talk_state_put(const char *key, const char *value);
 void talk_close(void);                  /* an answer coming stops; the widgets go with the window */
 
 #endif

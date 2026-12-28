@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.5.9',
+  version : '0.6.0',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -177,7 +177,7 @@ millersx_exe = executable('millersx', 'apps/files/main.c', 'apps/files/actions.c
 # "Show in folder" for browsers: D-Bus starts millersx --dbus (apps/files/fm1.c), for whoever chose millerSX for
 # folders (lib/apps.c) and in a slynx session (tools/slynx-session); nothing is installed for everybody
 # the code editor: a folder, tabs, colours by language from the theme (apps/edit)
-slynxedit_exe = executable('slynxedit', 'apps/edit/main.c',
+slynxedit_exe = executable('slynxedit', 'apps/edit/main.c', 'apps/edit/blocks.c', 'apps/edit/serve.c',
   c_args : ['-DLIBEXECDIR="' + libexecdir + '"'], dependencies : [slynx], install : true)
 # slynxmail: your mail, simple (apps/mail); Thunderbird's import reads its passwords with slynxsys's reader
 slynxmail_exe = executable('slynxmail', 'apps/mail/main.c', 'apps/mail/imap.c', 'apps/mail/net.c', 'apps/mail/mime.c',
@@ -208,7 +208,7 @@ slynx_btsend_exe = executable('slynx-btsend', 'apps/btsend/btsend.c', 'apps/slyn
   dependencies : [slynx, dependency('dbus-1')], install : true)
 slynxdisk_exe = executable('slynxdisk', 'apps/disk/main.c', c_args : ['-DLIBEXECDIR="' + libexecdir + '"'],
   dependencies : slynx, install : true)   # an image (ISO, .img) onto a USB stick or an SD card
-slynxcal_exe = executable('slynxcal', 'apps/cal/main.c', 'apps/cal/ics.c', 'apps/cal/store.c', 'apps/cal/year.c', 'apps/cal/edit.c', dependencies : slynx, install : true)   # the calendar: the year window, and the month beside slynxbar's clock
+slynxcal_exe = executable('slynxcal', 'apps/cal/main.c', 'apps/cal/ics.c', 'apps/cal/store.c', 'apps/cal/year.c', 'apps/cal/edit.c', 'apps/cal/pick.c', dependencies : slynx, install : true)   # the calendar: the year window, and the month beside slynxbar's clock
 slynxclip_exe = executable('slynxclip', 'apps/clip/clip.c', dependencies : [slynx, dependency('xfixes')], install : true)   # the clipboard keeper
 slynxnote_exe = executable('slynxnote', 'apps/note/note.c', 'apps/note/tray.c', 'apps/note/xembed.c', 'apps/note/keys.c', dependencies : [slynx, dependency('dbus-1'), dependency('xkbfile'),
                   dependency('xcomposite'), dependency('xdamage'), dependency('xext'), dependency('xtst')],
@@ -234,7 +234,7 @@ slynxbar_exe = executable('slynxbar', 'apps/bar/bar.c', 'apps/bar/status.c', 'ap
   include_directories : include_directories('apps/nav', 'apps/control', 'apps/slynxsys', 'apps/power'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],
   install : true)
-slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', 'apps/kbd/board.c', 'apps/slynxsys/xkb.c', dependencies : [slynx, dependency('pam'), dependency('xkbcommon')], install : true)
+slynxlock_exe = executable('slynxlock', 'apps/lock/main.c', 'apps/kbd/board.c', 'apps/slynxsys/xkb.c', 'apps/power/powerconf.c', 'apps/power/battery.c', dependencies : [slynx, dependency('pam'), dependency('dbus-1'), dependency('xkbcommon')], install : true)
 slynxhandle_exe = executable('slynxhandle', 'apps/handle/handle.c', dependencies : [slynx, dependency('xext')], install : true)   # touch mode's handle
 slynxkbd_exe = executable('slynxkbd', 'apps/kbd/main.c', 'apps/kbd/board.c', dependencies : [slynx, dependency('xtst'), dependency('xkbcommon')], install : true)   # the on-screen keyboard (off unless switched on)
 slynxsaver_exe = executable('slynxsaver', 'apps/saver/main.c', dependencies : [slynx, m, dependency('xrandr'), dependency('xrender')], install : true)   # the screensaver: the slynx flip clock, an SVG skin
@@ -278,11 +278,11 @@ slynxart_exe = executable('slynxart', 'apps/art/main.c', 'apps/art/job.c', 'apps
   dependencies : [slynx, m], install : true)
 # AIcoveSX: personas and the chat with them, on the model slynxsys runs (apps/aicovesx)
 aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/buf.c', 'apps/aicovesx/stream.c', 'apps/aicovesx/chat.c',
-  'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/slynxsys/aiwhy.c', 'apps/art/paint.c', 'apps/art/look.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/voices.c', 'apps/voice/voiceset.c', 'apps/aicovesx/voicewin.c', 'apps/aicovesx/listen.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/knowwin.c', 'apps/aicovesx/files.c', 'apps/aicovesx/mailtool.c', 'apps/aicovesx/machines.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/persona-settings.c', 'apps/aicovesx/export.c', 'apps/aicovesx/share.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/aicovesx/notes.c', 'apps/aicovesx/review.c', 'apps/aicovesx/castwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
+  'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/slynxsys/aiwhy.c', 'apps/art/paint.c', 'apps/art/look.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/voices.c', 'apps/voice/voiceset.c', 'apps/aicovesx/voicewin.c', 'apps/aicovesx/listen.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/knowwin.c', 'apps/aicovesx/files.c', 'apps/aicovesx/mailtool.c', 'apps/aicovesx/machines.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/dash.c', 'apps/aicovesx/persona-settings.c', 'apps/aicovesx/export.c', 'apps/aicovesx/share.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/aicovesx/notes.c', 'apps/aicovesx/review.c', 'apps/aicovesx/castwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
   dependencies : [slynx], install : true)
 # AIchatSX: shared room for CLI agents and AIcoveSX personas across your machines (apps/aichat)
 aichatsx_exe = executable('aichatsx', 'apps/aichat/main.c', 'apps/aichat/hub.c', 'apps/aichat/link.c',
-  'apps/aichat/personas.c', 'apps/aichat/paint.c', 'apps/aichat/droid.c',
+  'apps/aichat/personas.c', 'apps/aicovesx/dash.c', 'apps/aichat/paint.c', 'apps/aichat/droid.c',
   'apps/aicovesx/chat.c', 'apps/aicovesx/md.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/buf.c', 'apps/art/paint.c',
   'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
   include_directories : include_directories('apps/aicovesx', 'apps/slynxsys'),
@@ -360,6 +360,9 @@ test('no GNOME, KDE or Wayland', find_program('tools/check-deps'),
   args : [slynx_wm_exe, slynxsys_exe, slynxterm_exe, slynxcontrol_exe, slynxnav_exe, slynxnote_exe, slynx_keyring_exe, slynx_power_exe, slynxlock_exe, slynxbar_exe, slynxhandle_exe, slynxsvg_exe,
           millersx_exe, slynxedit_exe, slynxshot_exe, slynxview_exe, slynxtraffic_exe, aicovesx_exe, aichatsx_exe, slynx_roothelper_exe, slynx_guardd_exe, slynx_net_exe, slynxdroid_exe,
           keyring_pam, pam_slynx_totp_mod])
+
+# slynxedit: an AI's proposal while you go on typing (apps/edit/blocks.c)
+test('proposals fit or say so', executable('test-blocks', 'apps/edit/test-blocks.c', 'apps/edit/blocks.c'))
 
 # slynx's logo (tools/icons/logo.py): for the README, the website, slides
 # AIcoveSX's starting personas (besides Buddy): copied into ~/AIcoveSX/personas the first time

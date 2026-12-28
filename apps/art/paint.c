@@ -160,6 +160,8 @@ int paint_note_write(const char *picture, const PaintAsk *a, const char *made_on
         return 1;
     paint_write(f, a);
     fprintf(f, "seed: %ld\n", a->seed);
+    if (a->seconds > 0)
+        fprintf(f, "seconds: %ld\n", a->seconds);
     one_line(f, "made on", made_on);
     fprintf(f, "\n%s\n", a->desc);
     return fclose(f) != 0;
@@ -178,6 +180,8 @@ int paint_note_read(const char *picture, PaintAsk *a)
             break;
         if (!strncmp(line, "seed:", 5))
             a->seed = atol(line + 5);
+        else if (!strncmp(line, "seconds:", 8))
+            a->seconds = atol(line + 8);
         else
             paint_read_line(a, line);
     }
@@ -186,6 +190,14 @@ int paint_note_read(const char *picture, PaintAsk *a)
     sx_trim(a->desc);
     fclose(f);
     return 1;
+}
+
+void paint_time(long s, char *out, size_t n)
+{
+    if (s >= 3600)
+        snprintf(out, n, "%ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60);
+    else
+        snprintf(out, n, "%ld:%02ld", s / 60, s % 60);
 }
 
 /* ---- the LoRAs ---- */
@@ -305,6 +317,141 @@ static void whole_prompt(const PaintAsk *a, char *out, size_t n)
 static void set_str(SxJson *j, const char *key, const char *v) { sx_json_set(j, key, sx_json_new_string(v)); }
 static void set_int(SxJson *j, const char *key, long v) { sx_json_set(j, key, sx_json_new_int(v)); }
 static void set_num(SxJson *j, const char *key, double v) { sx_json_set(j, key, sx_json_new_double(v)); }
+
+/* ---- the metadata inside a PNG ---- */
+static void num(char *out, size_t n, double v);
+
+static unsigned long crc_of(const unsigned char *p, size_t n)       /* PNG's CRC-32 */
+{
+    unsigned long c = 0xffffffffUL;
+    while (n--) {
+        c ^= *p++;
+        for (int k = 0; k < 8; k++)
+            c = c & 1 ? 0xedb88320UL ^ (c >> 1) : c >> 1;
+    }
+    return c ^ 0xffffffffUL;
+}
+
+static void be32(unsigned char *p, unsigned long v)
+{
+    p[0] = (v >> 24) & 255, p[1] = (v >> 16) & 255, p[2] = (v >> 8) & 255, p[3] = v & 255;
+}
+
+/* one text chunk, malloc'd: tEXt, or iTXt (UTF-8) when there's more than ASCII in it */
+static unsigned char *text_chunk(const char *key, const char *text, size_t *len)
+{
+    size_t k = strlen(key), n = strlen(text), extra = 1;
+    int ascii = 1;
+    for (const char *p = text; *p; p++)
+        ascii &= !(*p & 0x80);
+    if (!ascii)
+        extra = 5;                  /* 0, not compressed (2), no language, no other keyword */
+    unsigned char *c = calloc(1, 12 + k + extra + n);
+    if (!c)
+        return NULL;
+    be32(c, (unsigned long) (k + extra + n));
+    memcpy(c + 4, ascii ? "tEXt" : "iTXt", 4);
+    memcpy(c + 8, key, k);
+    memcpy(c + 8 + k + extra, text, n);
+    be32(c + 8 + k + extra + n, crc_of(c + 4, 4 + k + extra + n));
+    *len = 12 + k + extra + n;
+    return c;
+}
+
+static void quoted(FILE *f, const char *key, const char *v)     /* a comma ends a value: in quotes then */
+{
+    int q = strpbrk(v, ",:\"") != NULL;
+    fprintf(f, ", %s: %s", key, q ? "\"" : "");
+    for (; *v; v++)
+        fputc(*v == '"' ? '\'' : *v == '\n' ? ' ' : *v, f);
+    if (q)
+        fputc('"', f);
+}
+
+static char *parameters(const PaintAsk *a, const Tool *t)
+{
+    const struct PaintShape *s = &PAINT_SHAPE[paint_shape(a->shape)];
+    char prompt[7000], steps[32], cfg[32], v[400], when[40];
+    char *out = NULL;
+    size_t n = 0;
+    FILE *f = open_memstream(&out, &n);
+    if (!f)
+        return NULL;
+    whole_prompt(a, prompt, sizeof prompt);
+    snprintf(steps, sizeof steps, "%s", a->steps);
+    snprintf(cfg, sizeof cfg, "%s", a->cfg);
+    if (atoi(steps) <= 0)
+        paint_default(t, "--steps", steps, sizeof steps);
+    if (!*cfg)
+        paint_default(t, "--cfg-scale", cfg, sizeof cfg);
+    fprintf(f, "%s\n", prompt);
+    if (*steps)
+        fprintf(f, "Steps: %s, ", steps);
+    if (*cfg)
+        fprintf(f, "CFG scale: %s, ", cfg);
+    fprintf(f, "Seed: %ld, Size: %dx%d", a->seed, s->w, s->h);
+    snprintf(v, sizeof v, "%s", t->title);
+    char *host = *t->remote ? strrchr(v, '(') : NULL;       /* "Z-Image (its host)": whose machine is nobody's business */
+    if (host && host > v)
+        host[-1] = 0;
+    quoted(f, "Model", v);
+    if (a->facefix > PAINT_FACES_OFF && a->facefix <= PAINT_FACES_STRONG)
+        quoted(f, "Faces", FACE_WORDS[a->facefix]);
+    for (int i = 0; i < a->n_loras; i++) {
+        const char *b = strrchr(a->lora[i].file, '/');
+        char num_s[32];
+        b = b ? b + 1 : a->lora[i].file;
+        const char *dot = strcasestr(b, ".safetensors");
+        num(num_s, sizeof num_s, a->lora[i].strength);
+        snprintf(v, sizeof v, "%.*s %s", dot ? (int) (dot - b) : 300, b, num_s);
+        quoted(f, "LoRA", v);
+    }
+    if (a->seconds > 0)
+        fprintf(f, ", Time taken: %ld s", a->seconds);
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    strftime(when, sizeof when, "%Y-%m-%d %H:%M", &tm);
+    quoted(f, "Date", when);
+    fprintf(f, ", Version: slynxart %s", sx_version()->version);
+    if (fclose(f) != 0) {
+        free(out);
+        return NULL;
+    }
+    return out;
+}
+
+#define PNG_HEAD 33                 /* its signature and IHDR, always the first */
+
+int paint_embed(const char *picture, const PaintAsk *a, const Tool *t)
+{
+    char tmp[1500];
+    unsigned char head[PNG_HEAD], buf[65536], *chunk = NULL;
+    size_t len = 0, k;
+    FILE *in = sx_fits(tmp, "%s.new", picture) ? fopen(picture, "re") : NULL, *out = NULL;
+    int ok = in && fread(head, 1, PNG_HEAD, in) == PNG_HEAD && !memcmp(head, "\x89PNG\r\n\x1a\n", 8) &&
+             !memcmp(head + 12, "IHDR", 4);
+    char *text = ok ? parameters(a, t) : NULL;
+    if (text)
+        chunk = text_chunk("parameters", text, &len);
+    free(text);
+    if (chunk)
+        out = fopen(tmp, "we");
+    ok = out && fwrite(head, 1, PNG_HEAD, out) == PNG_HEAD && fwrite(chunk, 1, len, out) == len;
+    while (ok && (k = fread(buf, 1, sizeof buf, in)) > 0)
+        ok = fwrite(buf, 1, k, out) == k;
+    ok = ok && !ferror(in);
+    if (in)
+        fclose(in);
+    if (out && fclose(out) != 0)
+        ok = 0;
+    free(chunk);
+    if (out && (!ok || rename(tmp, picture) != 0)) {        /* the picture stays as it was */
+        unlink(tmp);
+        ok = 0;
+    }
+    return !ok;
+}
 
 /* the face fix as AIcove did it */
 char *paint_request(PaintAsk *a, const Tool *t, const char *addr, const char *home, int way, char *url, size_t un,
@@ -530,6 +677,41 @@ static unsigned char *unbase64(const char *in, size_t *out_len)
     return out;
 }
 
+/* the text a server put into the picture out again, whatever it is (sd-server's DGL way writes its whole script,
+ * with the paths of the model files & LoRAs: the user's name); its new length */
+static size_t clean(unsigned char *b, size_t len)
+{
+    size_t to, at;
+    if (len > 8 && !memcmp(b, "\x89PNG\r\n\x1a\n", 8)) {
+        for (to = at = 8; len - at >= 12; ) {
+            size_t n = ((size_t) b[at] << 24 | (size_t) b[at + 1] << 16 | (size_t) b[at + 2] << 8 | b[at + 3]) + 12;
+            if (n > len - at)
+                break;
+            const unsigned char *t = b + at + 4;
+            int text = !memcmp(t, "tEXt", 4) || !memcmp(t, "iTXt", 4) || !memcmp(t, "zTXt", 4) || !memcmp(t, "eXIf", 4);
+            if (!text) {
+                memmove(b + to, b + at, n);
+                to += n;
+            }
+            at += n;
+        }
+    } else if (len > 4 && b[0] == 0xff && b[1] == 0xd8) {
+        for (to = at = 2; len - at >= 4 && b[at] == 0xff && b[at + 1] != 0xda; ) {      /* up to the picture itself */
+            size_t n = ((size_t) b[at + 2] << 8 | b[at + 3]) + 2;
+            if (n < 4 || n > len - at)
+                break;
+            if (b[at + 1] != 0xe1 && b[at + 1] != 0xed && b[at + 1] != 0xfe) {          /* EXIF & XMP, IPTC, a comment */
+                memmove(b + to, b + at, n);
+                to += n;
+            }
+            at += n;
+        }
+    } else
+        return len;
+    memmove(b + to, b + at, len - at);
+    return to + len - at;
+}
+
 int paint_save(const char *json, const char *dir, char *rel, size_t n, char *err, size_t en)
 {
     SxJson *j = sx_json_parse(json, (size_t) -1, NULL);
@@ -558,6 +740,7 @@ int paint_save(const char *json, const char *dir, char *rel, size_t n, char *err
         snprintf(err, en, "The image server sent no picture.");
         return 1;
     }
+    len = clean(img, len);
     const char *ext = img[0] == 0x89 ? "png" : "jpg";
     time_t now = time(NULL);
     struct tm tm;

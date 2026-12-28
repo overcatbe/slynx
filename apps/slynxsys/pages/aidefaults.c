@@ -41,7 +41,8 @@ static void add(Rows *r, const char *val, const char *name)
     for (int i = 0; i < r->count; i++)
         if (!strcmp(r->val[i], val))
             return;
-    snprintf(r->val[r->count], sizeof r->val[0], "%s", val);
+    if (!sx_fits(r->val[r->count], "%s", val))
+        return;                         /* cut, it would be another one */
     snprintf(r->name[r->count], sizeof r->name[0], "%s", name);
     r->v[r->count] = r->val[r->count];
     r->n[r->count] = r->name[r->count];

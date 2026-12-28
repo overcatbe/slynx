@@ -54,6 +54,8 @@ static const EditKey EDIT_KEYS[] = {
     { { "key-close-all",     N_("Close all blocks"),       "none" }, 0 },
     { { "key-open-all",      N_("Open all blocks"),        "none" }, 0 },
     { { "key-split",         N_("Column view"),            "Ctrl+\\" }, 0 },
+    { { "key-ai",            N_("AI mode"),                "none" }, 0 },
+    { { "key-chat",          N_("Chat"),                   "none" }, 0 },
     { { "key-folder",        N_("Folder"),                 "Ctrl+B" }, 0 },
     { { "key-terminal",      N_("Terminal"),               "F4" }, 0 },
     { { "key-terminal-here", N_("Terminal window"),        "Ctrl+T" }, 0 },

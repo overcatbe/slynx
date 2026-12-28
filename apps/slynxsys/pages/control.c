@@ -242,7 +242,7 @@ static void build(SysForm *f)
     K.fold = sx_fold_new(win);
     sx_widget_on_change(K.fold, on_tick, NULL);
     sx_fold_on_drag(K.fold, on_drag, NULL);
-    form_fill(f, K.fold, 300, 0);
+    form_fill(f, K.fold, 180, 0);
 }
 
 static int apply(SysForm *f, char *msg, int len)

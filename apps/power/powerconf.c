@@ -3,6 +3,7 @@
 /* The power settings: ~/.config/slynx/power, "name = value" lines (minutes, 0 = never).
  *
  *   ac-saver = 0    bat-saver = 0    (the screensaver; 0 = off, as it comes)
+ *   ac-saver-lock = yes   bat-saver-lock = yes   (locked by hand: at once, if it has a time)
  *   ac-dim = 0      ac-off = 60      ac-lock = 60      ac-sleep = 0       plugged in
  *   bat-dim = 3     bat-off = 5      bat-lock = 5      bat-sleep = 15     on battery
  *   dim-to = 30     (% of the brightness it had)
@@ -32,7 +33,7 @@ void power_conf_defaults(PowerConf *c)
 {
     *c = (PowerConf) { .dim = { 0, 3 }, .off = { 60, 5 }, .lock = { 60, 5 }, .sleep = { 0, 15 }, .dim_to = 30,
                        .lid = { LID_SLEEP, LID_SLEEP }, .button = BTN_ASK, .low_warn = 10, .low_sleep = 5,
-                       .lock_sleep = 1 };
+                       .lock_sleep = 1, .saver_lock = { 1, 1 } };
 }
 
 static const char *const LID[] = { "sleep", "lock", "nothing", "off" };
@@ -75,6 +76,10 @@ void power_conf_load(PowerConf *c)
             c->lid[PW_BAT] = word(val, LID, 4, LID_SLEEP);
         else if (!strcmp(key, "power-button"))
             c->button = word(val, BTN, 3, BTN_ASK);
+        else if (!strcmp(key, "ac-saver-lock"))
+            c->saver_lock[PW_AC] = !strcmp(val, "yes");
+        else if (!strcmp(key, "bat-saver-lock"))
+            c->saver_lock[PW_BAT] = !strcmp(val, "yes");
         else if (!strcmp(key, "lock-sleep"))
             c->lock_sleep = !strcmp(val, "yes");
     }
@@ -109,6 +114,8 @@ int power_conf_save(const PowerConf *c)
         return 0;
     fprintf(f, "# slynx power settings (slynxsys → system → power); minutes, 0 = never\n");
     fprintf(f, "ac-saver = %d\nbat-saver = %d\n", c->saver[PW_AC], c->saver[PW_BAT]);
+    fprintf(f, "ac-saver-lock = %s\nbat-saver-lock = %s\n", c->saver_lock[PW_AC] ? "yes" : "no",
+            c->saver_lock[PW_BAT] ? "yes" : "no");
     fprintf(f, "ac-dim = %d\nac-off = %d\nac-lock = %d\nac-sleep = %d\n", c->dim[PW_AC], c->off[PW_AC],
             c->lock[PW_AC], c->sleep[PW_AC]);
     fprintf(f, "bat-dim = %d\nbat-off = %d\nbat-lock = %d\nbat-sleep = %d\n", c->dim[PW_BAT], c->off[PW_BAT],

@@ -283,6 +283,23 @@ int cal_sunday_first(void)
     return *nl_langinfo(_NL_TIME_FIRST_WEEKDAY) == 1;     /* 1: Sunday (glibc, from 1997-11-30) */
 }
 
+/* the locale's short name; Latin ones cut to two letters (not bytes: sábado), others whole */
+void cal_weekday_name(int wd, char *out, size_t n)
+{
+    struct tm d = { .tm_year = 97, .tm_mon = 10, .tm_mday = 30 + wd };      /* 1997-11-30: a Sunday */
+    mktime(&d);
+    if (!strftime(out, n, "%a", &d))
+        *out = 0;
+    if ((unsigned char) out[0] >= 0x80)
+        return;
+    int letters = 0;
+    for (char *p = out; *p; p++)
+        if ((*p & 0xc0) != 0x80 && ++letters > 2) {
+            *p = 0;
+            break;
+        }
+}
+
 static int days_in(int y, int m)
 {
     static const int D[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
@@ -323,7 +340,7 @@ static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int mont
     const HolYear *Y = hol_year(year);
     struct tm tm = { .tm_year = year - 1900, .tm_mon = month, .tm_mday = 1 };
     char name[64];
-    strftime(name, sizeof name, "%B %Y", &tm);
+    strftime(name, sizeof name, "%OB %Y", &tm);         /* the name alone: Απρίλιος, not Απριλίου */
     XftColor h;
     sx_color_mix(A, &t->bg, &t->fg, t->hover, &h);
     if (mo->hot == 1 && first)
@@ -350,13 +367,8 @@ static void paint_one(Month *mo, SxCanvas *c, int x0, int y0, int year, int mont
     int sun = cal_sunday_first(), gx = x0 + (ow - 7 * cs) / 2, gy = y0 + hh;
     for (int col = 0; col < 7; col++) {
         int wd = (col + (sun ? 0 : 1)) % 7;               /* 0 Sunday … 6 Saturday */
-        struct tm d = { .tm_year = 97, .tm_mon = 10, .tm_mday = 30 + wd };   /* 1997-11-30 was a Sunday */
-        mktime(&d);
-        char ab[16];
-        strftime(ab, sizeof ab, "%a", &d);
-        ab[2] = 0;                      /* two letters (ASCII names; others stay as they are) */
-        if ((unsigned char) ab[0] >= 0x80)
-            strftime(ab, sizeof ab, "%a", &d);
+        char ab[32];
+        cal_weekday_name(wd, ab, sizeof ab);
         int weekend = wd == 0 || wd == 6;
         sx_text(c, small, weekend ? &t->accent : &t->dim, gx + col * cs + (cs - sx_text_width(A, small, ab)) / 2,
                 gy + (cs / 2 - sx_font_height(small)) / 2, ab);

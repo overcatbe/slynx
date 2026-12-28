@@ -11,11 +11,17 @@ typedef struct {
     char *old, *new_;               /* malloc'd */
     char by[128];
     double time;
+    int flip;                       /* the old one is shown just now (writewin.c) */
 } Sug;
 
 /* old (starting at at in the chapter) against new, word by word: one change per difference, those
  * close together as one; how many (*out malloc'd) */
 int sug_diff(const char *old, const char *new_, size_t at, const char *by, Sug **out);
+/* s as whole sentences, for reading (they must be in order, none over another): several places in one sentence are
+ * one change, its whole old and new text. One place of up to three words stays as it is (sug_small); how many */
+int sug_sentences(const char *text, const Sug *s, int n, Sug **out);
+int sug_small(const Sug *s);
+void sug_sentence(const char *text, size_t a, size_t b, size_t *from, size_t *to);  /* the sentence(s) around [a, b) */
 char *sug_typography(const char *old, const char *new_);     /* new written old's way (malloc'd) */
 /* where text's passage is that new is a version of (start, end in bytes), 0 none */
 int sug_matching(const char *text, const char *new_, size_t *start, size_t *end);
