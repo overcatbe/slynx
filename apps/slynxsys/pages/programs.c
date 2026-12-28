@@ -1953,7 +1953,7 @@ static const char *widget_icon(int kind)
     case L_MUSIC:   return "slynxbar-music";
     case L_CLIP:    return "slynxbar-clipboard";
     case L_OSK:     return "slynxbar-keyboard";
-    case L_LOCKS:   return "slynxbar-capslock-on";
+    case L_LOCKS:   return "slynxbar-locks-both";
     case L_TEMP:    return "slynxbar-temperature-warm";
     case L_QUIET:   return "slynxbar-bell-on";
     default:        return "slynxbar";

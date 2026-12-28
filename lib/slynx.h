@@ -619,6 +619,7 @@ void sx_code_set(SxWidget *w, const char *text);    /* a new text: no undo, not 
 char *sx_code_get(SxWidget *w);                     /* the whole text, malloc'd */
 void sx_code_reload(SxWidget *w, const char *text); /* the same, the cursor and view kept */
 void sx_code_lang(SxWidget *w, const char *filename);   /* the colours: by its name (or #! line) */
+typedef struct SxMenu SxMenu;
 void sx_code_settings(SxWidget *w);     /* the colours of a settings file: lines in use in the accent, # comments quiet */
 /* the colours chosen by hand (0 plain text … ): how many, their names (translated), set, which */
 int sx_code_lang_count(void);
@@ -664,6 +665,8 @@ typedef struct {
 void sx_code_block(SxWidget *w, const SxCodeBlock *b);     /* shown in the selection's colour; NULL: none */
 int sx_code_block_sel(SxWidget *w, SxCodeBlock *b);        /* the one between the selection's corners; 0: there's none
                                                             * (the cursor's column); 2: whole lines, c2 is -1 */
+/* a right click: add() puts the program's own entries first (line: where, from 0) and says how many; the usual ones follow */
+void sx_code_on_menu(SxWidget *w, int (*add)(SxWidget *w, SxMenu *m, int line, void *data), void *data);
 void sx_code_on_pick(SxWidget *w, SxCallback fn, void *data);   /* the mouse selects (at every move, and let go):
                                                             * while a rectangle is shown that is the new one, and no
                                                             * selection is left behind */
@@ -716,6 +719,7 @@ void sx_code_select_bytes(SxWidget *w, size_t from, size_t to);    /* selected (
 void sx_code_replace_bytes(SxWidget *w, size_t from, size_t to, const char *text);   /* one undo step */
 int sx_code_trim(SxWidget *w);                  /* trailing spaces away (one undo step); lines changed */
 int sx_code_toggle_comment(SxWidget *w);        /* the lines' comment on or off, in its language; 0: it has none */
+int sx_code_block_comment(SxWidget *w);         /* one around the selection, or its marks away; 0: it has none, -1: one ends in there */
 int sx_code_count(SxWidget *w, int *lines, int *words, int *chars);   /* of the selection (1) or everything (0) */
 SxWidget *sx_entry_new(SxWindow *win, const char *text, const char *placeholder);
 void sx_entry_placeholder(SxWidget *w, const char *text);    /* another one */
@@ -1100,7 +1104,6 @@ void sx_scroll_show(SxScroll *s, SxWidget *wd);    /* scroll just enough to show
 int sx_scroll_bar(SxScroll *s, int *x, int *y, int *w, int *h);   /* the bar's thumb; 0 = no bar */
 
 /* ---- menus (menu.c) ---- */
-typedef struct SxMenu SxMenu;
 typedef void (*SxMenuAction)(SxMenu *m, int item, void *data);
 SxMenu *sx_menu_new(SxApp *app);
 void sx_menu_add(SxMenu *m, const char *label, SxMenuAction act, void *data);

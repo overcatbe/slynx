@@ -44,6 +44,7 @@ In the text:
 key: Ctrl+Z | undo
 key: Ctrl+Y, Ctrl+Shift+Z | redo
 key: Ctrl+/, Ctrl+# | comment on or off
+key: Ctrl+*, Ctrl+? | block comment around the selection on or off, without a selection around the line. Ctrl+? is Ctrl+Shift+/ on a US keyboard. For languages with /* */ or <!-- -->
 key: Ctrl+D, Ctrl+. | duplicate the lines; with a part of one line selected, only that part
 key: Ctrl+J | join the selected lines, or this one and the next
 key: Ctrl+U, Ctrl+L | upper case, lower case: the selection or the word at the cursor
@@ -149,6 +150,7 @@ key: Alt+Delete | Dismiss
 - Take: copies the change into the user's file. With lines selected in the second column: these lines only, the rest of the change stays open. If the number of old & new lines is equal, each selected line replaces the old one at the same position; otherwise the old lines are kept & the selected ones inserted after them. Ctrl+Z reverts, the change is open again
 - Edit…: opens the proposed lines in an editor window. Take it or Ctrl+Enter inserts the edited lines
 - Dismiss: removes the change from the proposed version. Not reverted by Ctrl+Z
+- right click on a change in the second column: the same three
 
 The user's file can be edited at any time. Lines added after the AI read the file are not treated as deletions, as long as the proposal is based on one of the last five versions read by that session. Changes to lines edited meanwhile are dimmed & can't be taken. A new proposal for the same file replaces all open changes.
 
@@ -164,7 +166,21 @@ Proposed versions are kept in memory only. Closing a file or the window with ope
 - both post a line in the user's name, "@name - write it" or "@name - check it"; Esc within 2 seconds cancels. While a request is active, its icon is lit & all others are disabled. The pencil ends with the proposal, the eye with the answer, both with another click. The magnifier scrolls to the message
 - sessions can read: the list of open files, the selected lines, the editor's text including unsaved changes, all files in the project folder, the proposed version
 - Claude, agy & Codex send what they read to their provider: the files & the chat. Personas run on the user's own model
-- personas can chat only, without access to files. With a single persona in the chat no @name is needed
+- with a single persona in the chat no @name is needed
+
+== AI mode: personas
+
+Personas from AIcoveSX write & check with a model on the user's own hardware, without a provider. Ada is included for this, any other persona works too. Pencil & eye work as for sessions. A persona sees the file shown, no other files.
+
+- nothing selected: the persona reads & rewrites the whole file
+- lines selected: the persona reads the whole file, only the selected lines change. slynxedit inserts the answer at the selection, all other lines are kept
+- eye: the persona gets the file & the proposed changes
+- Stop all, above the chat: ends the answer of a persona, the running model & all helpers marked with "Include in Stop all" in [slynxsys, AI > doc:slynxsys-ai]
+- file longer than the model's context: a message in the chat, no request. File & answer both have to fit: about 180 lines of C with 8192 tokens, 440 with 16384, 950 with 32768. Select lines, or set a larger context in [AI, Chat > page:ai/chat]
+- incomplete answer, for example cut off or with "rest unchanged": a message in the chat, no proposal
+- small models make mistakes & overlook mistakes: read each change before Take
+
+== AI mode: rights & scripts
 
 A session in a terminal keeps the rights of the user who started the terminal. slynxedit can't prevent direct writes to files.
 

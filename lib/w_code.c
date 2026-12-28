@@ -110,6 +110,8 @@ typedef struct {
     int block_on;                   /* sx_code_block: */
     SxCodeBlock block;
     SxCallback on_pick;             /* sx_code_on_pick */
+    int (*on_menu)(SxWidget *w, SxMenu *m, int line, void *data);   /* sx_code_on_menu */
+    void *menu_data;
     void *pick_data;
     int picking;                    /* the mouse is at it, */
     int pick_a, pick_b;             /* from this column to this one (-1: the selection's own) */
@@ -1804,6 +1806,64 @@ static void toggle_comment(Code *c)
     changed(c);
 }
 
+/* one comment around the selection (without one: this line), or its marks away when it is one: 1. Blanks at the edges stay
+ * outside. 0: the language has none; -1: a comment ends inside, a second one around it would end there too */
+static int block_comment(Code *c)
+{
+    const char *open = LANGS[c->lang].block_open, *close = LANGS[c->lang].block_close;
+    int l1 = c->cl, c1 = 0, l2 = c->cl, c2 = c->len[c->cl];
+    if (!open || !close)
+        return 0;
+    if (has_sel(c))
+        sel_range(c, &l1, &c1, &l2, &c2);
+    while (l1 < l2 || c1 < c2) {        /* the blanks before, the blanks behind */
+        if (c1 >= c->len[l1] && l1 < l2)
+            l1++, c1 = 0;
+        else if (c->line[l1][c1] == ' ' || c->line[l1][c1] == '\t')
+            c1++;
+        else
+            break;
+    }
+    while (l2 > l1 || c2 > c1) {
+        if (!c2 && l2 > l1)
+            l2--, c2 = c->len[l2];
+        else if (c->line[l2][c2 - 1] == ' ' || c->line[l2][c2 - 1] == '\t')
+            c2--;
+        else
+            break;
+    }
+    if (l1 == l2 && c1 == c2)
+        return 1;                       /* nothing there */
+    char *t = range_text(c, l1, c1, l2, c2);
+    size_t n = strlen(t), ol = strlen(open), cl = strlen(close);
+    int is = n >= ol + cl && !strncmp(t, open, ol) && !strcmp(t + n - cl, close);
+    const char *end = strstr(t + (is ? ol : 0), close);
+    int inside = end && !(is && end == t + n - cl);
+    int before = is && n > ol + cl && t[ol] == ' ', behind = is && n > ol + cl + 1 && t[n - cl - 1] == ' ';
+    free(t);
+    if (inside)
+        return -1;
+    grp_begin(c);
+    if (is) {
+        grp_del(c, l2, c2 - (int) cl - behind, l2, c2);
+        grp_del(c, l1, c1, l1, c1 + (int) ol + before);
+        c2 -= (int) cl + behind + (l1 == l2 ? (int) ol + before : 0);
+    } else {
+        char m[16];
+        snprintf(m, sizeof m, " %s", close);
+        grp_ins(c, l2, c2, m);
+        snprintf(m, sizeof m, "%s ", open);
+        grp_ins(c, l1, c1, m);
+        c2 += (int) cl + 1 + (l1 == l2 ? (int) ol + 1 : 0);
+    }
+    c->al = l1, c->ac = c1;
+    c->cl = l2, c->cc = c2;
+    c->want = column(c, c->cl, c->cc);
+    changed(c);
+    follow(c);
+    return 1;
+}
+
 /* the lines once more, under them, or the selected part of a line; the copy is selected */
 static void duplicate_lines(Code *c)
 {
@@ -2623,20 +2683,25 @@ static void edit_menu(Code *c, int x, int y)
     sx_window_focus(c->base.win, &c->base);
     EDIT_FOR = c;
     SxMenu *m = sx_menu_new(c->base.win->app);
-    sx_menu_add(m, _("Undo\tCtrl+Z"), edit_item, (void *) (long) EM_UNDO);
-    if (!c->n_undo)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add(m, _("Redo\tCtrl+Y"), edit_item, (void *) (long) EM_REDO);
-    if (!c->n_redo)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add_separator(m);
-    sx_menu_add(m, _("Cut\tCtrl+X"), edit_item, (void *) (long) EM_CUT);
-    if (!has_sel(c) && !c->block_on)
-        sx_menu_disable(m, sx_menu_count(m) - 1);
+    if (c->on_menu && c->on_menu(&c->base, m, l, c->menu_data))
+        sx_menu_add_separator(m);
+    if (!c->readonly) {
+        sx_menu_add(m, _("Undo\tCtrl+Z"), edit_item, (void *) (long) EM_UNDO);
+        if (!c->n_undo)
+            sx_menu_disable(m, sx_menu_count(m) - 1);
+        sx_menu_add(m, _("Redo\tCtrl+Y"), edit_item, (void *) (long) EM_REDO);
+        if (!c->n_redo)
+            sx_menu_disable(m, sx_menu_count(m) - 1);
+        sx_menu_add_separator(m);
+        sx_menu_add(m, _("Cut\tCtrl+X"), edit_item, (void *) (long) EM_CUT);
+        if (!has_sel(c) && !c->block_on)
+            sx_menu_disable(m, sx_menu_count(m) - 1);
+    }
     sx_menu_add(m, _("Copy\tCtrl+C"), edit_item, (void *) (long) EM_COPY);
     if (!has_sel(c) && !c->block_on)
         sx_menu_disable(m, sx_menu_count(m) - 1);
-    sx_menu_add(m, _("Paste\tCtrl+V"), edit_item, (void *) (long) EM_PASTE);
+    if (!c->readonly)
+        sx_menu_add(m, _("Paste\tCtrl+V"), edit_item, (void *) (long) EM_PASTE);
     sx_menu_add_separator(m);
     sx_menu_add(m, _("Select all\tCtrl+A"), edit_item, (void *) (long) EM_ALL);
     sx_menu_on_done(m, edit_done, NULL);
@@ -4003,6 +4068,12 @@ void sx_code_settings(SxWidget *w)
     sx_widget_redraw(w);
 }
 
+void sx_code_on_menu(SxWidget *w, int (*add)(SxWidget *w, SxMenu *m, int line, void *data), void *data)
+{
+    ((Code *) w)->on_menu = add;
+    ((Code *) w)->menu_data = data;
+}
+
 void sx_code_readonly(SxWidget *w, int on)
 {
     ((Code *) w)->readonly = on;
@@ -4017,6 +4088,12 @@ int sx_code_toggle_comment(SxWidget *w)
         return 0;
     toggle_comment(c);
     return 1;
+}
+
+int sx_code_block_comment(SxWidget *w)
+{
+    Code *c = (Code *) w;
+    return c->readonly ? 0 : block_comment(c);
 }
 
 /* lines, words and characters: of the selection, else of everything; 1 = the selection */

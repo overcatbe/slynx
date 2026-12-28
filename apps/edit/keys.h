@@ -39,6 +39,7 @@ static const EditKey EDIT_KEYS[] = {
     { { "key-goto",          N_("Go to line…"),            "Ctrl+G" }, 0 },
     { { "key-columns",       N_("Columns…"),               "Ctrl+Shift+B" }, 0 },
     { { "key-comment",       N_("Comment on or off"),      "Ctrl+/, Ctrl+#" }, 1 },
+    { { "key-comment-block", N_("Block comment on or off"), "Ctrl+*, Ctrl+?" }, 1 },    /* ? is Shift+/ on a US keyboard */
     { { "key-duplicate",     N_("Duplicate lines"),        "Ctrl+D, Ctrl+." }, 1 },
     { { "key-join",          N_("Join lines"),             "Ctrl+J" }, 1 },
     { { "key-upper",         N_("Upper case"),             "Ctrl+U" }, 1 },

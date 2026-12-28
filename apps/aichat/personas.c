@@ -8,6 +8,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,8 +20,11 @@
 #define MOST_TOKENS 1200
 
 static int BUSY;
+static pid_t RUN;                       /* the question under way */
+static void (*DONE_CONTEXT)(int tokens);
 static ChatPersona WHOSE;
 static void (*DONE)(const ChatPersona *p, const char *answer, const char *why);
+static void (*DONE_CODE)(const ChatPersona *p, const char *answer, int cut, const char *why);     /* NULL: a chat answer */
 
 static FILE *open_in(const char *id, const char *file)
 {
@@ -316,7 +320,7 @@ static const char *why_not(int code)
 {
     return code == 7 ? "No chat model is running."
          : code == 22 ? "The chat model refused the request."
-         : code == 28 ? "No answer after 5 minutes."
+         : code == 28 ? "No answer in time."
          : code == 52 || code == 56 || code == 18 ? "The chat model stopped mid-answer."
          : "The chat model cannot be reached.";
 }
@@ -346,6 +350,18 @@ static void answered(SxApp *a, int code, const char *out, void *d)
     SxJson *one = sx_json_at(sx_json_get(j, "choices"), 0);
     const char *t = sx_json_str(sx_json_get(sx_json_get(one, "message"), "content"));
     const char *after = t ? strstr(t, "</think>") : NULL;
+    if (DONE_CODE) {
+        void (*done)(const ChatPersona *, const char *, int, const char *) = DONE_CODE;
+        const char *all = after ? after + 8 : t;
+        DONE_CODE = NULL;
+        int cut = !strcmp(sx_json_str_or(sx_json_get(one, "finish_reason"), ""), "length");
+        if (all && all[strspn(all, " \t\r\n")])
+            done(&WHOSE, all, cut, NULL);
+        else
+            done(&WHOSE, NULL, cut, code ? why_not(code) : "The chat model gave no answer.");
+        sx_json_free(j);
+        return;
+    }
     char *say = dashes_all(after ? after + 8 : t);     /* no long dashes */
     if (say && !strcmp(sx_json_str_or(sx_json_get(one, "finish_reason"), ""), "length"))
         to_full_sentence(say);
@@ -381,29 +397,12 @@ static void wake_model(char *out, size_t n)
             snprintf(out, n, "%.95s", l[i].id);
 }
 
-int persona_ask(SxApp *app, const ChatPersona *p, const char *chat,
-                void (*done)(const ChatPersona *p, const char *answer, const char *why))
+/* the model woken when none runs, then curl to it: path on the server, body NULL for a GET */
+static int to_server(SxApp *app, const char *path, char *body, const char *seconds, SxRunDone done)
 {
-    if (BUSY)
-        return 0;
-    DONE = done;
-    WHOSE = *p;
-    SxJson *req = sx_json_new_object(), *msgs = sx_json_new_array(), *kw = sx_json_new_object();
-    char *prompt = prompt_read(p->id, req);
-    const char *const role[] = { "system", "user" }, *const text[] = { prompt ? prompt : "", chat };
-    for (int i = 0; i < 2; i++) {
-        SxJson *m = sx_json_new_object();
-        sx_json_set(m, "role", sx_json_new_string(role[i]));
-        sx_json_set(m, "content", sx_json_new_string(text[i]));
-        sx_json_push(msgs, m);
-    }
-    sx_json_set(req, "messages", msgs);
-    sx_json_set(req, "max_tokens", sx_json_new_int(MOST_TOKENS));
-    sx_json_set(kw, "enable_thinking", sx_json_new_bool(0));
-    sx_json_set(req, "chat_template_kwargs", kw);
-    char *body = sx_json_write(req, 0), url[300], health[300], wake[128];
+    char url[300], health[300], wake[128];
     const char *server = getenv("AICHATSX_MODEL");
-    snprintf(url, sizeof url, "%s/v1/chat/completions", server && *server ? server : SERVER);
+    snprintf(url, sizeof url, "%s%s", server && *server ? server : SERVER, path);
     snprintf(health, sizeof health, "%s/health", server && *server ? server : SERVER);
     wake_model(wake, sizeof wake);
     char *argv[] = { "sh", "-c",
@@ -412,14 +411,102 @@ int persona_ask(SxApp *app, const ChatPersona *p, const char *chat,
                      "    curl -s --max-time 2 -o /dev/null \"$1\" </dev/null || slynxsys --ai start \"$2\" </dev/null >/dev/null 2>&1\n"
                      "    i=0; while [ $i -lt 90 ] && ! up \"$1\"; do i=$((i+1)); sleep 1; done\n"
                      "fi\n"
-                     "exec curl -sf --max-time 300 -H 'Content-Type: application/json' --data-binary @- \"$3\"",
-                     "ask", health, wake, url, NULL };
+                     "[ -n \"$5\" ] || exec curl -sf --max-time 5 \"$3\" </dev/null\n"
+                     "exec curl -sf --max-time \"$4\" -H 'Content-Type: application/json' --data-binary @- \"$3\"",
+                     "ask", health, wake, url, (char *) seconds, body ? "post" : "", NULL };
     llama_used();
-    BUSY = body && prompt && sx_run_async(app, argv, body, NULL, SX_RUN_QUIET, answered, NULL) >= 0;
-    if (!BUSY)
-        done(&WHOSE, NULL, "persona.txt or curl is missing.");
+    RUN = sx_run_async(app, argv, body, NULL, SX_RUN_QUIET, done, NULL);
+    return BUSY = RUN > 0;
+}
+
+static void context_known(SxApp *a, int code, const char *out, void *d)
+{
+    (void) a, (void) d;
+    BUSY = 0;
+    SxJson *j = code == 0 && out ? sx_json_parse(out, (size_t) -1, NULL) : NULL;
+    long n = sx_json_int(sx_json_get(sx_json_get(j, "default_generation_settings"), "n_ctx"), 0);
+    sx_json_free(j);
+    DONE_CONTEXT(n > 0 && n < 100000000 ? (int) n : 0);
+}
+
+int persona_context(SxApp *app, void (*done)(int tokens))
+{
+    if (BUSY)
+        return 0;
+    DONE_CONTEXT = done;
+    return to_server(app, "/props", NULL, "5", context_known);
+}
+
+void persona_stop(int all)
+{
+    if (BUSY && (DONE_CODE || all) && RUN > 0)
+        kill(-RUN, SIGTERM);
+}
+
+size_t persona_prompt_size(const ChatPersona *p)
+{
+    SxJson *aside = sx_json_new_object();
+    char *t = prompt_read(p->id, aside);
+    size_t n = t ? strlen(t) : 0;
+    free(t);
+    sx_json_free(aside);
+    return n;
+}
+
+static int ask(SxApp *app, const ChatPersona *p, const char *rules, const char *chat, int tokens)
+{
+    WHOSE = *p;
+    SxJson *req = sx_json_new_object(), *msgs = sx_json_new_array(), *kw = sx_json_new_object();
+    char *prompt = prompt_read(p->id, req);
+    if (prompt && rules) {
+        char *both = NULL;
+        if (asprintf(&both, "%s\n\n%s", prompt, rules) < 0)
+            both = NULL;
+        free(prompt);
+        prompt = both;
+    }
+    const char *const role[] = { "system", "user" }, *const text[] = { prompt ? prompt : "", chat };
+    for (int i = 0; i < 2; i++) {
+        SxJson *m = sx_json_new_object();
+        sx_json_set(m, "role", sx_json_new_string(role[i]));
+        sx_json_set(m, "content", sx_json_new_string(text[i]));
+        sx_json_push(msgs, m);
+    }
+    sx_json_set(req, "messages", msgs);
+    sx_json_set(req, "max_tokens", sx_json_new_int(tokens));
+    sx_json_set(kw, "enable_thinking", sx_json_new_bool(0));
+    sx_json_set(req, "chat_template_kwargs", kw);
+    char *body = sx_json_write(req, 0);
+    int ok = body && prompt && to_server(app, "/v1/chat/completions", body, rules ? "3600" : "300", answered);   /* a long file on the processor takes its time */
     free(prompt);
     free(body);
     sx_json_free(req);
+    return ok;
+}
+
+#define NOT_ASKED "persona.txt or curl is missing."
+
+int persona_ask(SxApp *app, const ChatPersona *p, const char *chat,
+                void (*done)(const ChatPersona *p, const char *answer, const char *why))
+{
+    if (BUSY)
+        return 0;
+    DONE = done;
+    DONE_CODE = NULL;
+    if (!ask(app, p, NULL, chat, MOST_TOKENS))
+        done(&WHOSE, NULL, NOT_ASKED);
+    return 1;
+}
+
+int persona_ask_code(SxApp *app, const ChatPersona *p, const char *rules, const char *user, int tokens,
+                     void (*done)(const ChatPersona *p, const char *answer, int cut, const char *why))
+{
+    if (BUSY)
+        return 0;
+    DONE_CODE = done;
+    if (!ask(app, p, rules, user, tokens)) {
+        DONE_CODE = NULL;
+        done(&WHOSE, NULL, 0, NOT_ASKED);
+    }
     return 1;
 }

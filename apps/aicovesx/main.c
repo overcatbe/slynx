@@ -5591,7 +5591,7 @@ int main(int argc, char **argv)
     sx_widget_on_change(A.edit, edit_clicked, NULL);
     A.settings = menu_item(A.win, "configure", _("Settings"), _("AI settings (slynxsys)"));
     A.agent = menu_item(A.win, "system-run", _("All jobs"), _("Every persona's jobs"));
-    A.writing = menu_item(A.win, "accessories-text-editor", _("Writing"), _("Stories, chapter by chapter"));
+    A.writing = menu_item(A.win, "accessories-text-editor", _("Writing"), _("Longer texts: articles, blogs, stories"));
     sx_widget_on_change(A.writing, writing_clicked, NULL);
     voices_on_change(voices_changed);
     A.access = icon_new(A.win, "folder", _("File access…"));

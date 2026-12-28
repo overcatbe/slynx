@@ -774,14 +774,15 @@ def status_table():
     t['slynxbar-bell-on'] = (BELL, '', '', 0)
     t['slynxbar-bell-off'] = ('M4 28 L28 4', BELL, '', 0)
     t['torguard-off'] = ('', TORGUARD, '', 0)      # not connected (apps/control/tray.c)
-    # the lock keys, for keyboards without lights: a key with an arrow (Caps Lock), a key with a 1
-    # (Num Lock); lit when on, dim when off
-    CAPS = 'M5 5 H27 V27 H5 Z M16 9 L23 17 H19.5 V21 H12.5 V17 H9 Z M12.5 23.5 H19.5'
-    NUM = 'M5 5 H27 V27 H5 Z M13 12 L17 9 V23 M12.5 23 H21.5'
-    t['slynxbar-capslock-on'] = (CAPS, '', '', 0)
-    t['slynxbar-capslock-off'] = ('', CAPS, '', 0)
-    t['slynxbar-numlock-on'] = (NUM, '', '', 0)
-    t['slynxbar-numlock-off'] = ('', NUM, '', 0)
+    # the lock keys, for keyboards without lights: one key in two halves, an arrow (Caps Lock) and a
+    # 1 (Num Lock); each half lit when on, dim when off, the line between them lit with either
+    CAPS = 'M16 5 H3 V27 H16 M9.5 10 L13.5 15 H11.5 V19 H7.5 V15 H5.5 Z M7.5 22 H11.5'
+    NUM = 'M16 5 H29 V27 H16 M20 12.5 L22.5 10.5 V22 M19.5 22 H25.5'
+    MID = ' M16 5 V27'
+    t['slynxbar-locks-off'] = ('', CAPS + ' ' + NUM + MID, '', 0)
+    t['slynxbar-locks-caps'] = (CAPS + MID, NUM, '', 0)
+    t['slynxbar-locks-num'] = (NUM + MID, CAPS, '', 0)
+    t['slynxbar-locks-both'] = (CAPS + ' ' + NUM + MID, '', '', 0)
     return t
 
 

@@ -21,6 +21,11 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.6.1:**
+> - **slynxedit, AI mode**: personas with a model on your own machine write & check code too, no account, no cloud. Ada, a persona for code, is included
+> - **slynxedit**: block comments, the number of selected lines (thanks, random_guy)
+> - **slynxbar**: Caps Lock & Num Lock in one icon
+>
 > **New in 0.6.0:**
 > - **slynxedit, AI mode**: Claude, agy or Codex propose changes in a second column, each one is taken, edited or dismissed. With a chat: one session writes, another one checks
 > - **AIcoveSX, Writing**: changes by whole sentences, a click switches between new & old

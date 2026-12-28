@@ -328,45 +328,84 @@ int personas_save_order(const char *const *ids, int n)
 
 int persona_copy_file(const char *from, const char *to);
 
-/* the personas slynx ships: copied in as they are (never over one that is there) */
-static void copy_shipped(const char *dir)
+/* the personas slynx ships: copied in as they are, never over one that is there, and each one once: their names stay in
+ * ~/AIcoveSX/shipped.txt, so a deleted one doesn't come back. all: the folder is empty, every one again */
+static void shipped_path(char *out, size_t n)
+{
+    const char *home = getenv("HOME");
+    snprintf(out, n, "%s/AIcoveSX/shipped.txt", home ? home : "");
+}
+
+static int had(const char *names, const char *id)       /* a line of its own */
+{
+    size_t k = strlen(id);
+    for (const char *p = names; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL)
+        if (!strncmp(p, id, k) && (!p[k] || p[k] == '\n'))
+            return 1;
+    return 0;
+}
+
+static int copy_persona(const char *from, const char *dir, const char *id)     /* 1: done, or there already */
+{
+    char src[1200], dst[1200];
+    struct stat st;
+    if (!sx_fits(src, "%s/%s", from, id) || !sx_fits(dst, "%s/%s", dir, id))
+        return 0;                       /* a cut path is another folder */
+    if (stat(src, &st) || !S_ISDIR(st.st_mode))
+        return 0;
+    if (access(dst, F_OK) == 0)
+        return 1;
+    if (sx_mkdirs(dst, 0755))
+        return 0;
+    DIR *pd = opendir(src);
+    struct dirent *f;
+    while (pd && (f = readdir(pd))) {
+        char a[2400], b[2400];
+        snprintf(a, sizeof a, "%s/%s", src, f->d_name);
+        snprintf(b, sizeof b, "%s/%s", dst, f->d_name);
+        if (f->d_name[0] != '.' && stat(a, &st) == 0 && S_ISREG(st.st_mode))
+            persona_copy_file(a, b);
+    }
+    if (pd)
+        closedir(pd);
+    return 1;
+}
+
+static void copy_shipped(const char *dir, int all)
 {
 #ifdef SLYNX_DATADIR
     const char *from = SLYNX_DATADIR "/aicovesx/personas";
+    char path[1100];
+    shipped_path(path, sizeof path);
+    char *names = file_text(path);
+    /* no list yet: slynx up to 0.6.0, with these three */
+    const char *known = names ? names : all ? "" : "balthazar-the-unsupervised\nbuddy\nscotty\n";
+    FILE *out = NULL;
     DIR *d = opendir(from);
     struct dirent *e;
     while (d && (e = readdir(d))) {
-        if (e->d_name[0] == '.')
+        int old = had(known, e->d_name);
+        if (e->d_name[0] == '.' || (old && !all) || !copy_persona(from, dir, e->d_name) || old)
             continue;
-        char src[1200], dst[1200];
-        if (!sx_fits(src, "%s/%s", from, e->d_name) || !sx_fits(dst, "%s/%s", dir, e->d_name))
-            continue;                   /* a cut path is another folder */
-        struct stat st;
-        if (stat(src, &st) || !S_ISDIR(st.st_mode) || access(dst, F_OK) == 0 || sx_mkdirs(dst, 0755))
-            continue;
-        DIR *pd = opendir(src);
-        struct dirent *f;
-        while (pd && (f = readdir(pd))) {
-            char a[2400], b[2400];
-            snprintf(a, sizeof a, "%s/%s", src, f->d_name);
-            snprintf(b, sizeof b, "%s/%s", dst, f->d_name);
-            if (f->d_name[0] != '.' && stat(a, &st) == 0 && S_ISREG(st.st_mode))
-                persona_copy_file(a, b);
-        }
-        if (pd)
-            closedir(pd);
+        if (!out && (out = fopen(path, "ae")) && !names)
+            fputs(known, out);
+        if (out)
+            fprintf(out, "%s\n", e->d_name);
     }
     if (d)
         closedir(d);
+    if (out)
+        fclose(out);
+    free(names);
 #else
-    (void) dir;
+    (void) dir, (void) all;
 #endif
 }
 
 /* the folder empty or not there: the shipped ones; Buddy with a name only when he isn't among them */
 static void make_buddy(const char *dir)
 {
-    copy_shipped(dir);
+    copy_shipped(dir, 1);
     char path[1200];
     snprintf(path, sizeof path, "%s/buddy/persona.txt", dir);
     if (sx_mkdirs_for(path, 0755))
@@ -385,11 +424,26 @@ static void make_buddy(const char *dir)
     }
 }
 
+/* any in there? then the ones new in this slynx come too (an empty folder: make_buddy) */
+static void add_new_ones(const char *dir)
+{
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    int some = 0;
+    while (d && !some && (e = readdir(d)))
+        some = e->d_name[0] != '.';
+    if (d)
+        closedir(d);
+    if (some)
+        copy_shipped(dir, 0);
+}
+
 int personas_load(Persona **out)
 {
     char dir[1024];
     personas_dir(dir, sizeof dir);
     *out = NULL;
+    add_new_ones(dir);
     for (int round = 0; round < 2; round++) {
         DIR *d = opendir(dir);
         int n = 0, cap = 0;

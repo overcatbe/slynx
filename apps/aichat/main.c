@@ -22,11 +22,15 @@
  * - No history on disk: closing the window purges the rooms. */
 #define _GNU_SOURCE
 #include "chat.h"
+#include "code.h"
+#include "dash.h"
 #include "droid.h"
 #include "hub.h"
 #include "link.h"
 #include "paint.h"
 #include "personas.h"
+#include "tools.h"
+#include "../aicovesx/persona.h"
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
 #include <ctype.h>
@@ -127,7 +131,7 @@ typedef struct {
 static struct {
     SxApp *app;
     SxWindow *win;
-    SxWidget *tabs, *more, *machines, *personas, *state, *show_hid, *mute, *pause, *clear, *grip, *input, *send;
+    SxWidget *tabs, *more, *machines, *personas, *state, *show_hid, *stop_all, *mute, *pause, *clear, *grip, *input, *send;
     int input_h, grip_from;
     Room room[MAX_ROOMS];
     int n_rooms, open, last_room;   /* open: its index; last_room: the last id given */
@@ -173,6 +177,8 @@ static struct {
 
 /* the chat of a slynxedit window (--code) */
 #define MOST_BASES 128
+#define CONTEXT 8192                    /* a model that does not say how much it holds */
+#define TALK_TOKENS 1200                /* an answer in words */
 #define BASES_EACH 5                    /* of one file for one session */
 static struct {
     int key;                        /* 0: the usual AIchatSX */
@@ -180,11 +186,20 @@ static struct {
     char pen[80];                   /* the session whose proposals slynxedit gets, "" nobody */
     int work;                       /* what a click on a message started: CHAT_A_WRITE, CHAT_A_CHECK, 0 nothing */
     char worker[80], pen_was[80];   /* the session at it; who had the pen before the click */
+    char *clicked;                  /* that message's words, for a persona */
     char about[700];                /* …and what it means, for the sessions */
     long work_msg, work_line;       /* that message; the line the click wrote (chat_id) */
     long long work_at;              /* when it was clicked (a double click is one) */
     char proposed[256];             /* the files with proposed changes not decided yet, "" none: nothing to check */
     int said_work;                  /* the line being sent now is a click's */
+    struct {                        /* what a persona is at (its answer takes a while) */
+        ChatPersona p;
+        CodeAsk a;                      /* its texts are ours (code_done frees them) */
+        char path[PATH_MAX], copy[PATH_MAX];    /* the file; slynxedit's copy of the text it got */
+        int action, running;
+        long line;                      /* the click's line: another one by now, and the answer is for nobody */
+    } job;
+    int context, context_known;     /* the model's tokens, asked before each question to a persona */
     int suggested, ticks;           /* there was one; the timer that asks slynxedit about it */
     SxWidget *find;                 /* while one is at it: shows that message */
     pid_t started[MAX_SESSIONS];    /* terminals opened by Invite… */
@@ -476,13 +491,35 @@ static void room_news(const Room *r)
         sx_tabs_mark(C.tabs, i, 1);
 }
 
+/* the pen, the one at work: a session's id, or a persona's behind this */
+#define PERSONA_ID "persona:"
+
+static struct InRoom *persona_at(const char *who)
+{
+    size_t k = strlen(PERSONA_ID);
+    for (int i = 0; i < C.n_in && !strncmp(who, PERSONA_ID, k); i++)
+        if (!strcmp(C.in[i].p.id, who + k))
+            return &C.in[i];
+    return NULL;
+}
+
+/* whose name that is, NULL: not there, or not ticked */
+static const char *there(const char *who)
+{
+    const struct InRoom *in = persona_at(who);
+    const Session *s = session_by_id(who);
+    if (in)
+        return sx_check_get(in->tick) ? in->p.name : NULL;
+    return s && !s->hidden && sx_check_get(s->tick) ? s->name : NULL;
+}
+
 static void code_state(char *out, size_t n, int in, int all)
 {
-    const Session *s = session_by_id(CODE.work ? CODE.worker : CODE.pen);
-    if (CODE.work && s)
-        snprintf(out, n, "%s %s…", s->name, CODE.work == CHAT_A_WRITE ? "writes" : "checks");
+    const char *who = there(CODE.work ? CODE.worker : CODE.pen);
+    if (CODE.work && who)
+        snprintf(out, n, "%s %s…", who, CODE.work == CHAT_A_WRITE ? "writes" : "checks");
     else
-        snprintf(out, n, "%d of %d in%s%s", in, all, s ? "  ·  ✎ " : "", s ? s->name : "");
+        snprintf(out, n, "%d of %d in%s%s", in, all, who ? "  ·  ✎ " : "", who ? who : "");
 }
 
 static void state_show(void)
@@ -508,6 +545,10 @@ static void state_show(void)
         snprintf(t, sizeof t, "%s", !CODE.key ? "No sessions" : C.n_in ? "" : "Nobody here yet");
     else
         snprintf(t, sizeof t, in == 1 && all == 1 ? "%d of %d session in" : "%d of %d sessions in", in, all);
+    if (CODE.key) {                         /* the personas too */
+        for (int i = 0; i < C.n_in; i++)
+            all++, in += sx_check_get(C.in[i].tick) != 0;
+    }
     if (CODE.key && !r->paused && all)      /* a narrow column */
         code_state(t, sizeof t, in, all);
     if (muted()) {
@@ -593,7 +634,7 @@ static void code_intro(FILE *f, const Session *s, const char *me)
 {
     char run[PATH_MAX + 32];
     snprintf(run, sizeof run, "%s --code %d", C.self, CODE.key);
-    const Session *pen = session_by_id(CODE.pen);
+    const char *pen = there(CODE.pen);
     fprintf(f, "\n(This is the chat beside %s's files in slynxedit, project folder %s; you are \"%s\". Use this room's own commands, always with --code %d:\n"
                "%s --say \"text\"      answer here, only when relevant. Short; code never goes into the chat, only into a proposal\n"
                "%s --files           the files open in slynxedit, and what is selected. new:1 is one without a name yet, a FILE for the commands below too\n"
@@ -606,7 +647,7 @@ static void code_intro(FILE *f, const Session *s, const char *me)
                "Never write into the project's files yourself. Run --get again before each new proposal, %s may have changed the file, and make NEW from the text of that last --get. "
                "Propose only what was asked for. One session has the pen, only that one can propose: now %s. The others check the proposals and comment. When %s calls one of you by @name, the others stay quiet.)\n",
             C.user, CODE.dir, me, CODE.key, run, run, run, run, C.user, run, run, run, s->name, C.user,
-            pen == s ? "you" : pen ? pen->name : "nobody", C.user);
+            !strcmp(CODE.pen, s->id) ? "you" : pen ? pen : "nobody", C.user);
 }
 
 static void deliver(void)
@@ -2541,6 +2582,8 @@ static void plain_paint_check(int room, const char *who_name, const char *text)
     free(copy);
 }
 
+static int STOPPED;                     /* by Stop all */
+
 static void persona_answered(const ChatPersona *answered, const char *answer, const char *why)
 {
     ChatPersona self = *answered, *p = &self;       /* the next question overwrites the one handed in */
@@ -2557,6 +2600,8 @@ static void persona_answered(const ChatPersona *answered, const char *answer, co
         if (text && *text) {
             snprintf(who, sizeof who, "%s@%s", p->name, link_here());
             line_add(r, 0, NULL, p->name, link_here(), far_shade(p->name, link_here()), NULL, 0, 0, text);
+            if (CODE.key && C.n)
+                chat_work(r->view, C.l[C.n - 1].msg);
             far_send(r, p->name, text, NULL, 0, 0);
             after_line(r, NULL, who, text);
             personas_hear(room, text, 0, p->id);
@@ -2564,12 +2609,13 @@ static void persona_answered(const ChatPersona *answered, const char *answer, co
         if (pic && !halted && !painted && (ordered || picture_may_in(room, p->name, link_here())) && !paint_ask(p, room, what, ordered))
             room_note(room, "Too many pictures queued.");
         free(text);
-    } else {
+    } else if (!STOPPED) {
         char m[240];
         snprintf(m, sizeof m, "%s: %s", p->name, why);
         room_note(room, m);
         note_send(r, p->name, why);     /* whoever asked may sit at another machine */
     }
+    STOPPED = 0;
     persona_next();
 }
 
@@ -2592,6 +2638,10 @@ static int personas_talk(int all)
     return 0;
 }
 
+static void code_seen(FILE *f, long room);
+static void context_told(int tokens);
+static long code_room(const ChatPersona *p, size_t other, int answer);
+
 static void persona_next(void)
 {
     int at = 0;
@@ -2604,6 +2654,13 @@ static void persona_next(void)
             PERSONA_LATER = sx_after(C.app, 1000, persona_later, NULL);
         return;
     }
+    if (CODE.key && !CODE.context_known) {      /* how much of the file fits */
+        if (persona_context(C.app, context_told))
+            return;
+        if (persona_asked())
+            return;                     /* its end comes here again */
+    }
+    CODE.context_known = 0;
     struct Called c = C.called[at];
     ChatPersona p = c.p;
     memmove(C.called + at, C.called + at + 1, sizeof *C.called * (size_t) (--C.n_called - at));
@@ -2625,11 +2682,14 @@ static void persona_next(void)
             l.text = (char *) persona_words(l.text);
         line_put(f, &l);
     }
+    if (CODE.key && fflush(f) == 0)
+        code_seen(f, code_room(&p, n, TALK_TOKENS));
     fclose(f);
     int was = C.asking, was_by = C.asked_by_user, was_painted = C.asked_painted;
     C.asking = c.room;
     C.asked_by_user = c.by_user;
     C.asked_painted = c.painted;
+    STOPPED = 0;
     if (chat && !persona_ask(C.app, &p, chat, persona_answered)) {     /* another one is answering: first again */
         C.asking = was;
         C.asked_by_user = was_by;
@@ -2912,18 +2972,17 @@ static void pen_check(void)
 {
     if (!CODE.key)
         return;
-    const Session *only = NULL, *has = session_by_id(CODE.pen);
+    const Session *only = NULL;
     int n = 0;
     for (int i = 0; i < C.ns; i++)
         if (code_there(&C.s[i]))
             only = &C.s[i], n++;
-    if (!code_there(has))
-        *CODE.pen = 0, has = NULL;
-    if (!has && n == 1) {   /* the only one: no need to choose */
+    if (!there(CODE.pen))
+        *CODE.pen = 0;
+    if (!*CODE.pen && n == 1) {   /* the only one: no need to choose */
         snprintf(CODE.pen, sizeof CODE.pen, "%s", only->id);
-        has = only;
     }
-    if (CODE.work && !code_there(session_by_id(CODE.worker)))
+    if (CODE.work && !there(CODE.worker))
         CODE.work = 0;                      /* it left: nobody to wait for */
     if (CODE.find && CODE.find->visible != (CODE.work != 0))
         sx_widget_show(CODE.find, CODE.work != 0);
@@ -2997,11 +3056,23 @@ static void work_clicked(SxWidget *w, int i, int action, void *d)
             return;
         }
         CODE.work = 0;
+        if (CODE.job.running)
+            persona_stop(0);
         state_show();
         return;
     }
-    if (!code_there(s)) {
-        room_note(C.room[0].id, "This session isn't here any more.");
+    char who[80] = "";
+    if (s)
+        snprintf(who, sizeof who, "%s", s->id);
+    for (int i = 0; l && !s && i < C.n_in; i++) {       /* a persona's line has no session */
+        char full[140];
+        snprintf(full, sizeof full, "%s@%s", C.in[i].p.name, link_here());
+        if (!strcmp(full, l->name))
+            snprintf(who, sizeof who, PERSONA_ID "%s", C.in[i].p.id);
+    }
+    const char *name = there(who);
+    if (!l || !name) {
+        room_note(C.room[0].id, "Not here any more, or not ticked.");
         return;
     }
     if (action == CHAT_A_CHECK && proposed_look() && !*CODE.proposed) {
@@ -3019,19 +3090,322 @@ static void work_clicked(SxWidget *w, int i, int action, void *d)
     snprintf(quote + k, sizeof quote - k, "%s", *c ? "…" : "");
     snprintf(CODE.pen_was, sizeof CODE.pen_was, "%s", CODE.pen);
     if (action == CHAT_A_WRITE)
-        snprintf(CODE.pen, sizeof CODE.pen, "%s", s->id);
+        snprintf(CODE.pen, sizeof CODE.pen, "%s", who);
     snprintf(CODE.about, sizeof CODE.about, action == CHAT_A_WRITE ? "write what your message of %s says: \"%s\"; propose it with --suggest"
              : "check the proposal with --proposal, clicked on your message of %s: \"%s\"", l->at, quote);
     if (action == CHAT_A_CHECK)
         snprintf(CODE.about + strlen(CODE.about), sizeof CODE.about - strlen(CODE.about), "; files: %s", CODE.proposed);
-    snprintf(t, sizeof t, "@%s - %s it", s->name, action == CHAT_A_WRITE ? "write" : "check");
+    snprintf(t, sizeof t, "@%s - %s it", name, action == CHAT_A_WRITE ? "write" : "check");
     CODE.work = action;
     CODE.work_at = sx_now_ms();
-    snprintf(CODE.worker, sizeof CODE.worker, "%s", s->id);
+    snprintf(CODE.worker, sizeof CODE.worker, "%s", who);
+    free(CODE.clicked);
+    CODE.clicked = strdup(l->text);
     CODE.work_msg = chat_id(w, i);
     hold(&C.room[0], t);
     CODE.work_line = HELD.msg;
     state_show();
+}
+
+/* ---- a persona at the pencil or the eye: the file in front (or its selected lines) to its model (code.c), the answer into
+ * slynxedit's second column, the words around it into the chat ---- */
+static char *text_of(const char *path)
+{
+    char *t = NULL;
+    size_t cap = 0;
+    FILE *f = fopen(path, "re");
+    if (f && getdelim(&t, &cap, 0, f) < 0 && !ferror(f)) {
+        free(t);
+        t = strdup("");
+    }
+    if (f)
+        fclose(f);
+    return t;
+}
+
+/* a file's text, or what's proposed for it, as slynxedit has it; copy: where, kept there for the proposal (else gone) */
+static char *editor_text(const char *what, const char *path, char *copy, size_t n, char **said)
+{
+    SxJson *j = sx_json_new_object();
+    sx_json_set(j, "do", sx_json_new_string(what));
+    sx_json_set(j, "path", sx_json_new_string(path));
+    char *at = NULL, *t = NULL;
+    if (hub_editor(j, &at) == 1 && at) {
+        t = text_of(at);
+        if (copy)
+            snprintf(copy, n, "%s", at);
+        else
+            unlink(at);
+        free(at);
+    } else {
+        *said = at;
+    }
+    return t;
+}
+
+/* the file in front: path or new:1, the lines selected. NULL: fine, else why not (malloc'd) */
+static char *code_front(char *path, size_t n, int *first, int *count)
+{
+    char *said = NULL, *rest;
+    SxJson *j = sx_json_new_object();
+    sx_json_set(j, "do", sx_json_new_string("shown"));
+    if (hub_editor(j, &said) != 1 || !said || !(rest = strchr(said, '\n')))
+        return said ? said : strdup("slynxedit doesn't answer.");
+    *rest++ = 0;
+    snprintf(path, n, "%s", said);
+    if (sscanf(rest, "%d %d", first, count) != 2)
+        *first = *count = 0;
+    free(said);
+    return NULL;
+}
+
+/* in a talk: the file in front for a persona to read, only the selected lines when there are some */
+static void code_seen(FILE *f, long room)
+{
+    char path[PATH_MAX];
+    int first, count;
+    char *why = code_front(path, sizeof path, &first, &count), *t = why ? NULL : editor_text("get", path, NULL, 0, &why);
+    free(why);
+    if (!t)
+        return;
+    const char *name = strrchr(path, '/');
+    size_t n = strlen(t), most = room > 0 ? (size_t) room : 0, at = 0;
+    int line = 1;
+    if (n > most) {                     /* more than the model holds: around the selection, else from the start */
+        const char *a = t;
+        for (int i = 0; count && i < first && *a; i++)
+            a += strcspn(a, "\n"), a += *a == '\n';
+        at = (size_t) (a - t) > most / 4 ? (size_t) (a - t) - most / 4 : 0;
+        while (at && at < n && t[at - 1] != '\n')
+            at++;
+        for (size_t i = 0; i < at; i++)
+            line += t[i] == '\n';
+        while (most && at + most < n && t[at + most - 1] != '\n')
+            most--;
+    }
+    fprintf(f, "\n(The file open in the editor, %s", name ? name + 1 : "a new file");
+    if (n > most)
+        fprintf(f, ", from line %d, not all of it: too long for you", line);
+    if (count)
+        fprintf(f, "; the user has selected the lines %d to %d", first + 1, first + count);
+    fprintf(f, ". Answer in words only: from here you can't change the file, so never say that you did. "
+               "The user has a button that lets you write.)\n%.*s\n", (int) (at + most < n ? most : n - at), t + at);
+    free(t);
+}
+
+/* bytes of a file that fit into the question, about three to a token: the persona's prompt, the rest of the question and the
+ * answer are in there too */
+static long code_room(const ChatPersona *p, size_t other, int answer)
+{
+    long tokens = CODE.context ? CODE.context : CONTEXT;
+    return (tokens - answer - 500) * 3 - (long) (persona_prompt_size(p) + other);
+}
+
+static void code_go(SxApp *app, void *d);
+
+static void context_told(int tokens)
+{
+    CODE.context = tokens;
+    CODE.context_known = 1;
+    if (CODE.job.running)
+        code_go(C.app, NULL);
+    else
+        persona_next();
+}
+
+static void code_over(const char *note)
+{
+    if (note)
+        room_note(C.room[0].id, note);
+    if (*CODE.job.copy)
+        unlink(CODE.job.copy);
+    free((char *) CODE.job.a.name), free((char *) CODE.job.a.text), free((char *) CODE.job.a.chat), free((char *) CODE.job.a.about);
+    int mine = persona_at(CODE.worker) && CODE.work_line == CODE.job.line;
+    memset(&CODE.job, 0, sizeof CODE.job);
+    if (mine)
+        CODE.work = 0;
+    state_show();
+    persona_next();
+}
+
+static void code_says(const char *text)     /* its words, a line as any other */
+{
+    Room *r = &C.room[0];
+    const char *name = CODE.job.p.name;
+    char *t = dashes_all(text), who[140];
+    if (t)
+        sx_trim(t);
+    if (t && *t) {
+        line_add(r, 0, NULL, name, link_here(), far_shade(name, link_here()), NULL, 0, 0, t);
+        if (C.n)
+            chat_work(r->view, C.l[C.n - 1].msg);
+        snprintf(who, sizeof who, "%s@%s", name, link_here());
+        after_line(r, NULL, who, t);
+    }
+    free(t);
+}
+
+/* its new text to slynxedit; NULL: shown, else why not (malloc'd) */
+static char *code_propose(const char *new)
+{
+    char tmp[PATH_MAX], *said = NULL;
+    size_t n = strlen(new), at = 0;
+    int fd = sx_runtime_path(tmp, sizeof tmp, "aichatsx-new-XXXXXX") ? mkostemp(tmp, O_CLOEXEC) : -1;
+    if (fd < 0)
+        return strdup("No room for the new text.");
+    for (ssize_t k = 1; at < n && k > 0; at += k > 0 ? (size_t) k : 0)
+        k = write(fd, new + at, n - at);
+    int ok = close(fd) == 0 && at == n;
+    SxJson *j = sx_json_new_object(), *bases = sx_json_new_array();
+    sx_json_push(bases, sx_json_new_string(CODE.job.copy));
+    sx_json_set(j, "do", sx_json_new_string("suggest"));
+    sx_json_set(j, "path", sx_json_new_string(CODE.job.path));
+    sx_json_set(j, "new", sx_json_new_string(tmp));
+    sx_json_set(j, "bases", bases);
+    if (ok)
+        ok = hub_editor(j, &said) == 1;
+    else
+        sx_json_free(j);
+    unlink(tmp);
+    if (ok) {
+        free(said);
+        return NULL;
+    }
+    return said ? said : strdup("slynxedit doesn't answer.");
+}
+
+static void code_done(const ChatPersona *p, const char *answer, int cut, const char *why)
+{
+    (void) p;
+    char t[400], *words = NULL, *new = NULL, *said = NULL;
+    if (!CODE.work || !persona_at(CODE.worker) || CODE.work_line != CODE.job.line) {       /* not waited for any more */
+        code_over(NULL);
+        return;
+    }
+    const char *name = CODE.job.p.name;
+    if (!answer) {
+        snprintf(t, sizeof t, "%s: %s", name, why);
+        code_over(t);
+        return;
+    }
+    if (CODE.job.action == CHAT_A_CHECK) {
+        code_says(answer);
+        code_over(NULL);
+        return;
+    }
+    why = NULL;
+    new = code_answer(&CODE.job.a, answer, cut, &words, &why);
+    if (new && !(said = code_propose(new))) {
+        const CodeAsk *a = &CODE.job.a;
+        if (a->count > 1)                   /* a forgotten selection shows */
+            snprintf(t, sizeof t, "%s: a proposal for %s, lines %d to %d.", name, a->name, a->first + 1, a->first + a->count);
+        else if (a->count)
+            snprintf(t, sizeof t, "%s: a proposal for %s, line %d.", name, a->name, a->first + 1);
+        else
+            snprintf(t, sizeof t, "%s: a proposal for %s.", name, a->name);
+        CODE.suggested = 1;
+        proposed_watch();
+        proposed_look();
+    } else {
+        snprintf(t, sizeof t, "%s: %s", name, new ? said : why ? why : "No code in the answer.");
+    }
+    if (new || why || !words)               /* else only talk: its words say so */
+        room_note(C.room[0].id, t);
+    if (words && !why && !said)             /* "Here is the new version", and there is none: no */
+        code_says(words);
+    free(words), free(new), free(said);
+    code_over(NULL);
+}
+
+static long lines_size(const CodeAsk *a)       /* bytes of what is to be rewritten: the selected lines, else all */
+{
+    const char *p = a->text, *from;
+    for (int i = 0; a->count && i < a->first && *p; i++)
+        p += strcspn(p, "\n"), p += *p == '\n';
+    from = p;
+    for (int i = 0; a->count && i < a->count && *p; i++)
+        p += strcspn(p, "\n"), p += *p == '\n';
+    return a->count ? (long) (p - from) : (long) strlen(from);
+}
+
+static void code_go(SxApp *app, void *d)
+{
+    char *rules = NULL, *user = NULL, *proposed = NULL, *said = NULL;
+    if (!CODE.work || !persona_at(CODE.worker) || CODE.work_line != CODE.job.line) {
+        code_over(NULL);
+        return;
+    }
+    if (persona_asked() || paint_has_room()) {      /* one after the other: another answer, a picture */
+        sx_after(app, 1000, code_go, d);
+        return;
+    }
+    if (CODE.job.action == CHAT_A_CHECK && !(proposed = editor_text("proposal", CODE.job.path, NULL, 0, &said))) {
+        code_over(said ? said : "slynxedit doesn't answer.");
+        free(said);
+        return;
+    }
+    if (!CODE.context_known && persona_context(app, context_told)) {
+        free(proposed);
+        return;
+    }
+    CODE.context_known = 0;
+    size_t other = strlen(CODE.job.a.chat) + strlen(CODE.job.a.about) + 1500;      /* with the rules (code.c) */
+    long room = code_room(&CODE.job.p, other, proposed ? TALK_TOKENS : code_tokens(&CODE.job.a));
+    CODE.job.a.room = room > 0 ? (int) room : 1;
+    if (!proposed && lines_size(&CODE.job.a) > room) {
+        code_over(CODE.job.a.count ? "The selected part is too long for the model. Select fewer lines, then click the pencil again."
+                                   : "This file is too long for the model. Select the part of the text to send, then click the pencil again.");
+        return;
+    }
+    int ok = proposed ? code_check(&CODE.job.a, proposed, &rules, &user) : code_write(&CODE.job.a, &rules, &user);
+    if (ok)
+        persona_ask_code(app, &CODE.job.p, rules, user, proposed ? TALK_TOKENS : code_tokens(&CODE.job.a), code_done);
+    else
+        code_over("Not enough memory.");
+    free(rules), free(user), free(proposed);
+}
+
+/* the click's line has gone out: what it is about */
+static void code_begin(void)
+{
+    const struct InRoom *in = persona_at(CODE.worker);
+    if (!in || CODE.job.running) {
+        CODE.work = 0;
+        room_note(C.room[0].id, in ? "The model is still at the stopped one. Try again in a moment." : "Not here any more, or not ticked.");
+        state_show();
+        return;
+    }
+    CODE.job.line = CODE.work_line;
+    CODE.job.p = in->p;
+    CODE.job.action = CODE.work;
+    CODE.job.running = 1;
+    char *said = code_front(CODE.job.path, sizeof CODE.job.path, &CODE.job.a.first, &CODE.job.a.count);
+    if (said) {
+        code_over(said);
+        free(said);
+        return;
+    }
+    const char *name = strrchr(CODE.job.path, '/');
+    CODE.job.a.name = strdup(name ? name + 1 : "the new file");
+    if (!(CODE.job.a.text = editor_text("get", CODE.job.path, CODE.job.copy, sizeof CODE.job.copy, &said))) {
+        code_over(said ? said : "slynxedit doesn't answer.");
+        free(said);
+        return;
+    }
+    char *chat = NULL;
+    size_t n = 0;
+    FILE *f = open_memstream(&chat, &n);
+    for (int i = C.n > 12 ? C.n - 12 : 0; f && i < C.n; i++) {
+        Line l = C.l[i];
+        l.files = l.about = NULL;
+        if (!l.is_private && !l.quiet)
+            line_put(f, &l);
+    }
+    if (f)
+        fclose(f);
+    CODE.job.a.chat = chat ? chat : strdup("");
+    CODE.job.a.about = strdup(CODE.clicked ? CODE.clicked : "");
+    code_go(C.app, NULL);
 }
 
 static void invite_session(SxMenu *m, int item, void *d)
@@ -3183,11 +3557,11 @@ static char *code_asked(const char *what, const Session *s, const char *text, in
         sx_json_set(j, "bases", bases);
         if (strcmp(CODE.pen, s->id) || !have) {
             sx_json_free(j);
-            const Session *pen = session_by_id(CODE.pen);
+            const char *pen = there(CODE.pen);
             char t[260];
             snprintf(t, sizeof t, strcmp(CODE.pen, s->id) ? "Not proposed: %s has the pen. Say in the chat what you would write; the user gives you the pen with a click."
                                                           : "Not proposed: read the file with --get first, the proposal is made from that text.",
-                     pen ? pen->name : "nobody");
+                     pen ? pen : "nobody");
             return strdup(t);
         }
         sx_json_set(j, "new", sx_json_new_string(new));
@@ -3766,6 +4140,8 @@ static void dropped(SxWindow *w, char **paths, int n, void *d)
 /* ---- user input ---- */
 /* the user's line, typed here or on the phone (pc "phone"). files: with it, NULL none. Pictures go into the chat and to
  * the linked machines; of other files our sessions get the path, everybody else the name */
+static void code_begin(void);
+
 /* --code: with one persona there and nobody else a line needs no @name. malloc'd, NULL: as it is */
 static char *code_for_one(const char *text)
 {
@@ -3819,6 +4195,11 @@ static void user_says(Room *r, const char *pc, const char *said, const Files *fi
     pause_put(r, 0);
     deliver();
     state_show();
+    if (CODE.said_work && persona_at(CODE.worker)) {    /* a click on a persona's message: it gets the file, not only the chat */
+        code_begin();
+        free(text);
+        return;
+    }
     char *to = code_for_one(text);
     if (!personas_hear(room, to ? to : text, 1, NULL))
         plain_paint_check(room, C.user, text);
@@ -4082,6 +4463,25 @@ static void mute_clicked(SxWidget *w, void *d)
     state_show();
 }
 
+/* beside slynxedit: nobody of ours answers or writes any more, the AI servers go (as Stop all in slynxsys) */
+static void stop_all_clicked(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    char msg[700];
+    int answer = persona_asked();
+    C.n_called = 0;
+    if (persona_at(CODE.worker))
+        CODE.work = 0;
+    if (answer) {
+        STOPPED = 1;                    /* its end is no news */
+        persona_stop(1);
+    }
+    if (!tools_stop_all(msg, sizeof msg) && answer)
+        snprintf(msg, sizeof msg, "Stopped: the answer");
+    room_note(C.room[0].id, msg);
+    state_show();
+}
+
 static void clear_clicked(SxWidget *w, void *d)
 {
     (void) w, (void) d;
@@ -4143,8 +4543,8 @@ static void layout(SxWindow *w, void *d)
         sx_widget_place(C.personas, p, py, pw, ch);
         top = py + ch + gap;
     }
-    SxWidget *right[] = { C.clear, C.pause, C.mute, C.show_hid };
-    for (int i = 0; i < 4; i++) {
+    SxWidget *right[] = { C.clear, C.pause, C.mute, C.stop_all, C.show_hid };
+    for (int i = 0; i < 5; i++) {
         if (!right[i]->visible)
             continue;
         sx_widget_size(right[i], &bw, &bh);
@@ -4412,6 +4812,10 @@ int main(int argc, char **argv)
     sx_widget_show(C.show_hid, 0);
     C.mute = sx_button_new(C.win, "Mute", SX_BUTTON_NORMAL);
     sx_widget_on_change(C.mute, mute_clicked, NULL);
+    C.stop_all = sx_button_new(C.win, "Stop all", SX_BUTTON_NORMAL);
+    sx_widget_on_change(C.stop_all, stop_all_clicked, NULL);
+    sx_widget_tip(C.stop_all, "Personas, the model & every helper marked for it");
+    sx_widget_show(C.stop_all, CODE.key != 0);
     C.pause = sx_button_new(C.win, "Pause", SX_BUTTON_NORMAL);
     sx_widget_on_change(C.pause, pause_clicked, NULL);
     C.clear = sx_button_new(C.win, "Clear", SX_BUTTON_NORMAL);
@@ -4419,6 +4823,9 @@ int main(int argc, char **argv)
     room_add("", 0);
     if (!CODE.key)
         rooms_load();
+    Persona *shipped;                   /* the ones slynx brings are there too when AIcoveSX was never opened */
+    int n_shipped = personas_load(&shipped);
+    personas_free(shipped, n_shipped);
     C.grip = sx_grip_new(C.win, 0);
     sx_grip_on_drag(C.grip, grip_drag, NULL);
     sx_grip_on_double(C.grip, grip_double, NULL);

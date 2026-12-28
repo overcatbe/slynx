@@ -1,5 +1,5 @@
 project('slynx', 'c',
-  version : '0.6.0',
+  version : '0.6.1',
   license : 'GPL-3.0-or-later',
   meson_version : '>= 0.60',
   default_options : ['c_std=gnu11', 'warning_level=2', 'b_pie=true'])
@@ -281,7 +281,7 @@ aicovesx_exe = executable('aicovesx', 'apps/aicovesx/main.c', 'apps/aicovesx/per
   'apps/aicovesx/editor.c', 'apps/aicovesx/face.c', 'apps/aicovesx/history.c', 'apps/aicovesx/log.c', 'apps/aicovesx/jobs.c', 'apps/aicovesx/jobwin.c', 'apps/aicovesx/aitools.c', 'apps/slynxsys/aiwhy.c', 'apps/art/paint.c', 'apps/art/look.c', 'apps/aicovesx/picwin.c', 'apps/aicovesx/plist.c', 'apps/aicovesx/notice.c', 'apps/aicovesx/md.c', 'apps/aicovesx/voice.c', 'apps/aicovesx/voices.c', 'apps/voice/voiceset.c', 'apps/aicovesx/voicewin.c', 'apps/aicovesx/listen.c', 'apps/aicovesx/longchat.c', 'apps/aicovesx/knowledge.c', 'apps/aicovesx/knowwin.c', 'apps/aicovesx/files.c', 'apps/aicovesx/mailtool.c', 'apps/aicovesx/machines.c', 'apps/aicovesx/writing.c', 'apps/aicovesx/writewin.c', 'apps/aicovesx/never.c', 'apps/aicovesx/dash.c', 'apps/aicovesx/persona-settings.c', 'apps/aicovesx/export.c', 'apps/aicovesx/share.c', 'apps/aicovesx/talk.c', 'apps/aicovesx/suggest.c', 'apps/aicovesx/memory.c', 'apps/aicovesx/memwin.c', 'apps/aicovesx/notes.c', 'apps/aicovesx/review.c', 'apps/aicovesx/castwin.c', 'apps/slynxsys/form.c', 'apps/slynxsys/dialog.c', 'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
   dependencies : [slynx], install : true)
 # AIchatSX: shared room for CLI agents and AIcoveSX personas across your machines (apps/aichat)
-aichatsx_exe = executable('aichatsx', 'apps/aichat/main.c', 'apps/aichat/hub.c', 'apps/aichat/link.c',
+aichatsx_exe = executable('aichatsx', 'apps/aichat/main.c', 'apps/aichat/code.c', 'apps/edit/blocks.c', 'apps/aichat/hub.c', 'apps/aichat/link.c',
   'apps/aichat/personas.c', 'apps/aicovesx/dash.c', 'apps/aichat/paint.c', 'apps/aichat/droid.c',
   'apps/aicovesx/chat.c', 'apps/aicovesx/md.c', 'apps/aicovesx/persona.c', 'apps/aicovesx/buf.c', 'apps/art/paint.c',
   'apps/slynxsys/llama.c', 'apps/slynxsys/tools.c', 'apps/slynxsys/gpufit.c', 'apps/slynxsys/aiservers.c', 'apps/slynxsys/remote.c',
@@ -363,6 +363,8 @@ test('no GNOME, KDE or Wayland', find_program('tools/check-deps'),
 
 # slynxedit: an AI's proposal while you go on typing (apps/edit/blocks.c)
 test('proposals fit or say so', executable('test-blocks', 'apps/edit/test-blocks.c', 'apps/edit/blocks.c'))
+# AIchatSX: a model's answer becomes a proposal, or none (apps/aichat/code.c)
+test('answers become code or say why not', executable('test-code', 'apps/aichat/test-code.c', 'apps/aichat/code.c', 'apps/edit/blocks.c'))
 
 # slynx's logo (tools/icons/logo.py): for the README, the website, slides
 # AIcoveSX's starting personas (besides Buddy): copied into ~/AIcoveSX/personas the first time

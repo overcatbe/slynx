@@ -116,7 +116,7 @@ typedef struct {
     int fmt_dirty;                  /* encoding or line endings changed by hand: not saved yet */
     int pane;                       /* side by side: its column, 0 left, 1 right (its tabs above it) */
     int at_line, at_col;            /* where the cursor was when the bottom line was last looked at */
-    int counted, words, words_sel;  /* its words (the selection's: words_sel), once counted */
+    int counted, words, words_sel, lines_sel;  /* its words (the selection's: words_sel), once counted */
     size_t sel_from, sel_to;        /* the selection when they were counted */
     unsigned edit_gen;              /* bumped on every edit or format change (for async root save) */
     int uid;                        /* its number in this window: "new:3" for the chat while it has no name */
@@ -1938,6 +1938,7 @@ static void make_bar(SxWidget **bar, char *had, size_t hn, const int *ix, int n,
 /* ---- AI mode: the user's files in one column, the AI's versions of them in the second ---- */
 static void ai_now(void);
 static void ai_buttons(void);
+static int ai_menu(SxWidget *w, SxMenu *m, int line, void *data);
 
 static int ai_docs(int *out)                /* the files it has a version of, in the row's order */
 {
@@ -2198,6 +2199,8 @@ static void count_now(SxApp *a, void *data)
         int l, c;
         sx_code_selection(d->code, &d->sel_from, &d->sel_to);
         d->words_sel = sx_code_count(d->code, &l, &d->words, &c);
+        SxCodeRange r;
+        d->lines_sel = d->words_sel ? l - (sx_code_range(d->code, &r) && !r.c2) : 0;    /* up to a line's start: without that one */
         d->counted = 1;
     }
     status(NULL);
@@ -2284,7 +2287,10 @@ static void bottom_line(int k, const char *msg, char *t, size_t tn)
         char wd[120];
         snprintf(wd, sizeof wd, cd->words_sel ? ngettext("%d word selected", "%d words selected", (unsigned long) cd->words)
                                               : ngettext("%d word", "%d words", (unsigned long) cd->words), cd->words);
-        snprintf(more, sizeof more, "   ·   %s", wd);
+        char ln[60] = "";
+        if (cd->words_sel && cd->lines_sel > 1)
+            snprintf(ln, sizeof ln, ngettext("%d line, ", "%d lines, ", (unsigned long) cd->lines_sel), cd->lines_sel);
+        snprintf(more, sizeof more, "   ·   %s%s", ln, wd);
     }
     if (doc_dirty(k))
         snprintf(more + strlen(more), sizeof more - strlen(more), "%s", _("   ·   not saved"));
@@ -4308,10 +4314,8 @@ static void ai_edit(void)
     sx_window_focus(W.win, W.text);
 }
 
-static void on_prop(SxWidget *w, void *data)
+static void prop_do(int what)
 {
-    (void) w;
-    int what = (int) (intptr_t) data;
     if (what < 2)
         ai_step(what);
     else if (what == 2)
@@ -4320,6 +4324,53 @@ static void on_prop(SxWidget *w, void *data)
         ai_edit();
     else
         ai_dismiss();
+}
+
+static void on_prop(SxWidget *w, void *data)
+{
+    (void) w;
+    prop_do((int) (intptr_t) data);
+}
+
+static void ai_chosen(SxMenu *m, int item, void *data)
+{
+    (void) m, (void) item;
+    prop_do((int) (intptr_t) data);
+}
+
+/* a right click on a change in the AI's column: that one is lit, then as the buttons (with lines selected: Take those) */
+static int ai_menu(SxWidget *w, SxMenu *m, int line, void *data)
+{
+    AiCopy *a = ai_cur();
+    int n, on = -1;
+    size_t from, to;
+    if (!a || w != a->code)
+        return 0;
+    ai_clicked(w, data);
+    const Block *b = blocks_all(a->b, &n);
+    int sel = sx_code_selection(w, &from, &to) && to > from;
+    for (int k = 0; k < n && on < 0; k++) {
+        int at = b[k].at[BLOCK_AI], len = b[k].n[BLOCK_AI];
+        if (ai_waits(&b[k]) && (len ? line >= at && line < at + len : line == at || line == at - 1))    /* lines taken out: beside it */
+            on = k;
+    }
+    if (on < 0)
+        return 0;
+    if (on != a->at) {
+        a->at = on;
+        ai_marks();
+        ai_buttons();
+        ai_said();
+    }
+    sx_menu_add(m, sel ? _("Take the selected lines") : _("Take"), ai_chosen, (void *) (intptr_t) 2);
+    int fits = b[on].state == BLOCK_FITS && !blocks_rough(a->b);
+    if (!fits && !sel)
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Edit…"), ai_chosen, (void *) (intptr_t) 3);
+    if (!fits || !b[on].n[BLOCK_AI])            /* only lines taken out: nothing to edit */
+        sx_menu_disable(m, sx_menu_count(m) - 1);
+    sx_menu_add(m, _("Dismiss"), ai_chosen, (void *) (intptr_t) 4);
+    return 3;
 }
 
 static int cmp_side(void)                   /* the half you're in: 0 left, 1 right */
@@ -5097,6 +5148,7 @@ static int take_proposal(const char *path, const char *copy, const char *base_co
     sx_widget_show(a->code, E.ai_on && i == E.cur);
     sx_code_set(a->code, blocks_ai(blocks));
     sx_code_on_pick(a->code, ai_clicked, NULL);
+    sx_code_on_menu(a->code, ai_menu, NULL);
     sx_code_set_lang(a->code, sx_code_get_lang(d->code));
     sx_code_readonly(a->code, 1);
     setup_ai(d);
@@ -5266,6 +5318,27 @@ static char *chat_asked(const SxJson *ask, int *ok)
     if (!strcmp(what, "files")) {
         *ok = 1;
         return chat_files();
+    }
+    if (!strcmp(what, "shown")) {           /* the file in front: its path or new:1, the lines selected (from 0), how many */
+        size_t from, to;
+        int first = 0, count = 0;
+        char *out = NULL;
+        if (!E.n_doc || E.cur < 0)
+            return strdup("No file is open in slynxedit.");
+        const Doc *d = &E.doc[E.cur];
+        doc_called("");
+        if (sx_code_selection(d->code, &from, &to) && to > from) {
+            char *t = sx_code_get(d->code);
+            for (size_t i = 0; i < to - 1; i++)
+                if (t[i] == '\n')
+                    i < from ? first++ : count++;
+            count++;
+            free(t);
+        }
+        char no[24];
+        snprintf(no, sizeof no, "new:%d", d->uid);
+        *ok = asprintf(&out, "%s\n%d\n%d", *d->path ? d->path : no, first, count) >= 0;
+        return *ok ? out : NULL;
     }
     if (!strcmp(what, "waiting")) {         /* the files with changes not decided yet: "a.c, b.c" */
         char list[240] = "";
@@ -5608,6 +5681,10 @@ static void command(const char *what)
     else if (!strcmp(what, "comment") && E.n_doc) {
         if (!sx_code_toggle_comment(E.doc[E.cur].code))
             status(_("This kind of file has no comments."));
+    } else if (!strcmp(what, "comment-block") && E.n_doc) {
+        int did = sx_code_block_comment(E.doc[E.cur].code);
+        if (did != 1)
+            status(did ? _("Not commented: a block comment ends in there already.") : _("This kind of file has no block comments."));
     } else if (!strcmp(what, "duplicate") && E.n_doc) {
         sx_code_duplicate(E.doc[E.cur].code);
     } else if (!strcmp(what, "join") && E.n_doc) {
@@ -5764,6 +5841,7 @@ static SxMenu *text_menu(SxWidget *w, void *data)
     entry(m, "columns", -1, doc);
     sx_menu_add_separator(m);
     entry(m, "comment", -1, doc);
+    entry(m, "comment-block", -1, doc);
     entry(m, "duplicate", -1, doc);
     entry(m, "join", -1, doc);
     entry(m, "upper", -1, doc);

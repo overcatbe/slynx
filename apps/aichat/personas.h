@@ -23,6 +23,16 @@ int personas_list(const char *user_name, ChatPersona *out, int max);
 int persona_call_ok(const char *call);      /* another machine says so: nothing in there but a name */
 int persona_ask(SxApp *app, const ChatPersona *p, const char *chat,
                 void (*done)(const ChatPersona *p, const char *answer, const char *why));
+/* for code: rules behind its prompt, as many tokens as that needs; the answer comes as the model gave it (no dash, no
+ * space changed), cut: it stopped at that limit */
+int persona_ask_code(SxApp *app, const ChatPersona *p, const char *rules, const char *user, int tokens,
+                     void (*done)(const ChatPersona *p, const char *answer, int cut, const char *why));
+/* how many tokens the running model holds, question and answer together (started when none runs); 0: unknown.
+ * persona_asked() until then. 0: busy */
+int persona_context(SxApp *app, void (*done)(int tokens));
+/* the code asked for (all: a talk's answer too) isn't wanted any more: done comes, the model is free */
+void persona_stop(int all);
+size_t persona_prompt_size(const ChatPersona *p);
 int persona_asked(void);     /* 1: one is answering */
 void persona_picture(const ChatPersona *p, char *lora, size_t ln, char *trigger, size_t tn,
                      char *looks, size_t kn);

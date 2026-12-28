@@ -425,17 +425,6 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
     SxWidget *w = &k->base;
     int px = icon_px(), ix = w->x + (w->w - px) / 2, iy = w->y + (w->h - px) / 2;
     char name[48] = "";
-    if (k->kind == K_LOCKS) {           /* two icons, side by side (one above the other on a standing bar) */
-        int lying = w->w >= w->h, gap = sx_pt(w->win->app, 3);
-        int x0 = lying ? w->x + (w->w - 2 * px - gap) / 2 : ix, y0 = lying ? iy : w->y + (w->h - 2 * px - gap) / 2;
-        SxImage *caps = status_icon(B.locked & LockMask ? "slynxbar-capslock-on" : "slynxbar-capslock-off");
-        SxImage *num = status_icon(B.num_mask && (B.locked & B.num_mask) ? "slynxbar-numlock-on" : "slynxbar-numlock-off");
-        if (caps)
-            sx_image_draw(c, caps, x0, y0, px, px);
-        if (num)
-            sx_image_draw(c, num, lying ? x0 + px + gap : x0, lying ? y0 : y0 + px + gap, px, px);
-        return;
-    }
     if (k->kind == K_NET) {
         const BarNet *n = status_net();
         if (n->kind == NET_WIFI || n->kind == NET_CONNECTING) {     /* connecting: no bar lit yet */
@@ -464,6 +453,9 @@ static void status_paint(Cell *k, SxCanvas *c, const XftColor *bg)
         snprintf(name, sizeof name, "slynxbar-temperature-%s", sx_temperature() < SX_KELVIN_NEUTRAL ? "warm" : "off");
     } else if (k->kind == K_QUIET) {
         snprintf(name, sizeof name, "slynxbar-bell-%s", sx_quiet() ? "off" : "on");
+    } else if (k->kind == K_LOCKS) {    /* one icon, two halves, each lit when on */
+        int caps = (B.locked & LockMask) != 0, num = B.num_mask && (B.locked & B.num_mask);
+        snprintf(name, sizeof name, "slynxbar-locks-%s", caps && num ? "both" : caps ? "caps" : num ? "num" : "off");
     } else if (k->kind == K_BT) {
         int conn = 0;
         for (int i = 0; i < B.bt_n; i++)
@@ -3174,7 +3166,7 @@ static int ent_len(int i, int cs, int gap)
     case L_BAT:     return B.bat->base.visible ? cs : 0;
     case L_BT:      return B.bt->base.visible ? cs : 0;
     case L_SEP:     return sep_px();
-    case L_LOCKS:   return B.locks->base.visible ? 2 * cs : 0;
+    case L_LOCKS:   return B.locks->base.visible ? cs : 0;
     case L_KBD:
         if (!B.kbd->base.visible)
             return 0;
@@ -3268,7 +3260,7 @@ static void place_ent(int i, int pos, int len, int cs, int gap, int thick)
     case L_QUIET:   put(&B.quiet->base, pos, cs, cs, thick); break;
     case L_BAT:     put(&B.bat->base, pos, cs, cs, thick); break;
     case L_BT:      put(&B.bt->base, pos, cs, cs, thick); break;
-    case L_LOCKS:   put(&B.locks->base, pos, 2 * cs, cs, thick); break;
+    case L_LOCKS:   put(&B.locks->base, pos, cs, cs, thick); break;
     case L_KBD:     put(&B.kbd->base, pos, len, cs, thick); break;
     case L_MUSIC:   put(&B.music->base, pos, len, cs, thick); break;
     case L_WINDOWS: place_tasks(pos, len, cs, gap, thick); break;

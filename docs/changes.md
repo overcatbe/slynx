@@ -3,6 +3,17 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.6.1
+
+### New
+
+- slynxedit, AI mode: personas with a local model write & check too. The pencil on a persona's message sends the file in front, or only its selected lines, to the model, the answer becomes a proposal in the second column. The eye sends the proposed changes. In a talk, personas read the file in front. A file that doesn't fit into the model's context is reported.
+- AIcoveSX: Ada, a persona for code. Personas new in a version of slynx are copied once into an existing ~/AIcoveSX as well, a deleted one stays deleted.
+- slynxedit, AI mode: a right click on a proposed change: Take, Edit…, Dismiss. In the chat, Stop all ends a persona's answer, the model & the helpers marked for it.
+- slynxedit: block comment around the selection on or off, Ctrl+* or Ctrl+? (Ctrl+Shift+/ on a US keyboard). The bottom line shows the number of selected lines.
+- slynxbar, Lock keys: one icon in two halves, Caps Lock & Num Lock, each lit when on. Before, two icons.
+- AIcoveSX: the tooltip of Writing says what the window is for: articles, blogs, stories.
+
 ## 0.6.0
 
 ### New
