@@ -2167,13 +2167,8 @@ static void defaults_changed(void *data)
 
 int main(int argc, char **argv)
 {
-    if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        printf("usage: slynxmedia            record the screen, its sound and the microphone into projects\n"
-               "       slynxmedia --record   start or stop a recording (slynxmedia opens if it isn't)\n"
-               "       slynxmedia --pause    pause it, or go on\n"
-               "       slynxmedia --replay   save the replay buffer's last seconds\n");
+    if (sx_help(argc, argv, "slynxmedia"))
         return 0;
-    }
     if (argc > 1 && !strcmp(argv[1], "--pause"))
         return tell_running(CMD_PAUSE) ? 0 : 1;
     if (argc > 1 && !strcmp(argv[1], "--replay"))

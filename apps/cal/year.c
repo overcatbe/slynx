@@ -476,6 +476,17 @@ static void tip_put(Tip *t, const char *line)
     t->n += l;
 }
 
+/* "14:00–15:00", "2:00–3:30 PM", "11:00 AM–1:00 PM" */
+static void span_text(const CalEvent *e, char *out, size_t n)
+{
+    char from[16], to[16];
+    cal_time_text(e->smin, from, sizeof from);
+    cal_time_text(e->emin % 1440, to, sizeof to);
+    if (sx_hours12() && e->smin / 720 == e->emin % 1440 / 720)
+        from[strcspn(from, " ")] = 0;       /* PM once is enough */
+    snprintf(out, n, "%s–%s", from, to);
+}
+
 /* one date as a line: "14:00–15:00 Dentist", "20:00 Cinema" (no end), "Anna (36)" */
 static void date_line(const CalEvent *e, long day, long first, char *out, size_t n)
 {
@@ -489,14 +500,18 @@ static void date_line(const CalEvent *e, long day, long first, char *out, size_t
         snprintf(title, sizeof title, "%s", *e->title ? e->title : _("(no title)"));
     if (!e->allday) {
         long last = first + (e->end - e->start);
+        char from[16], to[16];
+        cal_time_text(e->smin, from, sizeof from);
+        cal_time_text(e->emin % 1440, to, sizeof to);
         if (day == first && day == last && e->emin == e->smin)
-            snprintf(when, sizeof when, "%02d:%02d ", e->smin / 60, e->smin % 60);
-        else if (day == first && day == last)
-            snprintf(when, sizeof when, "%02d:%02d–%02d:%02d ", e->smin / 60, e->smin % 60, e->emin / 60 % 24, e->emin % 60);
-        else if (day == first)
-            snprintf(when, sizeof when, "%02d:%02d → ", e->smin / 60, e->smin % 60);
+            snprintf(when, sizeof when, "%s ", from);
+        else if (day == first && day == last) {
+            span_text(e, when, sizeof when - 1);
+            strcat(when, " ");
+        } else if (day == first)
+            snprintf(when, sizeof when, "%s → ", from);
         else if (day == last)
-            snprintf(when, sizeof when, "→ %02d:%02d ", e->emin / 60 % 24, e->emin % 60);
+            snprintf(when, sizeof when, "→ %s ", to);
     }
     snprintf(out, n, "%s%s", when, title);
 }
@@ -960,6 +975,20 @@ static void colour_picked(const char *hex, void *d)
         say_err(_("Couldn't save the list"), err);
 }
 
+/* the contact book's dates: one reminder for all, slynxcal's setting; the dates themselves stay the contacts' */
+static void remind_answer(int button, const char *text, int ticked, void *d)
+{
+    (void) d;
+    if (button != 1)
+        return;
+    int v = text ? atoi(text) : 0;
+    char t[16];
+    snprintf(t, sizeof t, "%d", !ticked ? -1 : v < 0 ? 0 : v > 365 ? 365 : v);
+    sx_setting_put("cal", "contacts-remind", t);
+    sx_settings_save(Y.a, "cal");
+    reload();
+}
+
 static void export_chosen(SxApp *a, int code, const char *out, void *d)
 {
     (void) a, (void) code, (void) d;
@@ -1050,16 +1079,19 @@ static void listwin_fill(void)
     CalEvent **ev = calloc((size_t) l->n + 1, sizeof *ev);
     int n = 0;
     for (int k = 0; ev && k < l->n; k++)
-        if (!*q || sx_fold_contains(l->ev[k].title, q) || (l->ev[k].note && sx_fold_contains(l->ev[k].note, q)))
+        if (!*q || sx_fold_contains(l->ev[k].title, q) || (l->ev[k].note && sx_fold_contains(l->ev[k].note, q)) ||
+            (l->ev[k].cat && sx_fold_contains(l->ev[k].cat, q)))
             ev[n++] = &l->ev[k];
     qsort(ev, (size_t) n, sizeof *ev, by_start);
     free(LW.key);
     LW.key = calloc((size_t) n + 1, sizeof *LW.key);
     char **rows = calloc((size_t) n + 1, sizeof *rows);
     static const char *const REP[] = { "", N_("every day"), N_("every week"), N_("every month"), N_("every year") };
+    static const char *const REPS[] = { "", N_("every %d days"), N_("every %d weeks"), N_("every %d months"), N_("every %d years") };
     for (int i = 0; rows && LW.key && i < n; i++) {
         const CalEvent *e = ev[i];
-        char when[160], a[64], b[64], times[32] = "";
+        char when[160], a[64], b[64], times[48] = "", from[16];
+        cal_time_text(e->smin, from, sizeof from);
         day_short(e->start, a, sizeof a);
         if (e->end > e->start) {
             day_short(e->end, b, sizeof b);
@@ -1067,14 +1099,19 @@ static void listwin_fill(void)
         } else
             snprintf(when, sizeof when, "%s", a);
         if (!e->allday && e->end == e->start && e->emin == e->smin)     /* no end */
-            snprintf(times, sizeof times, "  %02d:%02d", e->smin / 60, e->smin % 60);
-        else if (!e->allday)
-            snprintf(times, sizeof times, "  %02d:%02d–%02d:%02d", e->smin / 60, e->smin % 60, e->emin / 60 % 24,
-                     e->emin % 60);
-        char line[800];
-        snprintf(line, sizeof line, "%s%s\t%s%s%s", when, times, *e->title ? e->title : _("(no title)"),
-                 e->freq > 0 && e->freq <= REP_YEARLY ? "  · " : "",
-                 e->freq > 0 && e->freq <= REP_YEARLY ? _(REP[e->freq]) : "");
+            snprintf(times, sizeof times, "  %s", from);
+        else if (!e->allday) {
+            strcpy(times, "  ");
+            span_text(e, times + 2, sizeof times - 2);
+        }
+        char line[800], rep[80] = "";
+        int often = e->freq > 0 && e->freq <= REP_YEARLY;
+        if (often && e->interval > 1)
+            snprintf(rep, sizeof rep, _(REPS[e->freq]), e->interval);
+        else if (often)
+            snprintf(rep, sizeof rep, "%s", _(REP[e->freq]));
+        snprintf(line, sizeof line, "%s%s\t%s%s%.200s%s%s", when, times, *e->title ? e->title : _("(no title)"),
+                 e->cat ? "  · " : "", e->cat ? e->cat : "", often ? "  · " : "", rep);
         rows[i] = strdup(line);
         LW.key[i] = cal_key(li, e);
     }
@@ -1239,6 +1276,13 @@ static void list_menu_pick(SxMenu *m, int item, void *d)
         Window r, ch;
         XQueryPointer(Y.a->dpy, Y.a->root, &r, &ch, &x, &y, &wx, &wy, &mask);
         sx_color_pick(Y.a, x, y, Y.L[li].colour, colour_picked, NULL);
+    } else if (what == 6) {
+        int v = sx_setting_int("cal", "contacts-remind", -1, -1, 365);
+        char t[16];
+        snprintf(t, sizeof t, "%d", v < 0 ? 10 : v);
+        const char *b[] = { _("Cancel"), _("Save") };
+        SxAskOpts o = { .value = t, .select_to = -1, .tick = _("Remind of all birthdays & anniversaries"), .ticked = 1 };     /* a number typed & the tick forgotten would do nothing */
+        sx_ask_full(Y.a, Y.win, _("Reminder"), _("Days before (& on the day itself):"), b, 2, &o, remind_answer, NULL);
     } else if (what == 3 && !Y.picking) {
         char name[200], dir[1024];
         snprintf(name, sizeof name, "%s.ics", Y.L[li].name);
@@ -1269,6 +1313,8 @@ static void list_menu(int li)
     if (!Y.L[li].readonly)                  /* the contact book's: renamed or deleted in slynxmail only */
         sx_menu_add(m, _("Rename…"), list_menu_pick, (void *) 1);
     sx_menu_add(m, _("Colour…"), list_menu_pick, (void *) 2);
+    if (Y.L[li].readonly)
+        sx_menu_add(m, _("Reminder…"), list_menu_pick, (void *) 6);
     sx_menu_add(m, _("Export…"), list_menu_pick, (void *) 3);
     if (!Y.L[li].readonly) {
         sx_menu_add_separator(m);
@@ -1448,10 +1494,17 @@ static void layout(SxWindow *w, void *d)
     y += hh + (hh ? pad / 2 : 0);
     int by = w->h - pad - ch;
     sx_widget_place(Y.day_list, rx, y, rwi, by - pad - y);
-    int third = (rwi - pad) / 3;
-    sx_widget_place(Y.b_add, rx, by, third, ch);
-    sx_widget_place(Y.b_edit, rx + third + pad / 2, by, third, ch);
-    sx_widget_place(Y.b_del, rx + 2 * (third + pad / 2), by, rwi - 2 * (third + pad / 2), ch);
+    SxWidget *btn[3] = { Y.b_add, Y.b_edit, Y.b_del };      /* side by side, each as wide as its text needs */
+    int want[3], sum = 0, room = rwi - 2 * (pad / 2), bx = rx;
+    for (int i = 0; i < 3; i++) {
+        sx_widget_size(btn[i], &want[i], &bh);
+        sum += want[i];
+    }
+    for (int i = 0; i < 3; i++) {
+        int wi = i == 2 ? rx + rwi - bx : sum > room ? want[i] * room / sum : want[i] + (room - sum) / 3;
+        sx_widget_place(btn[i], bx, by, wi, ch);
+        bx += wi + pad / 2;
+    }
 }
 
 static int on_key(SxWindow *w, KeySym ks, unsigned state, void *d)

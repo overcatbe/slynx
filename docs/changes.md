@@ -3,6 +3,65 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## 0.6.2
+
+### New
+
+- AIcoveSX, AIchatSX: the pictures of Ada, Balthazar, Buddy & Scotty in the theme's colours. In ~/AIcoveSX the old pictures are replaced once, only if unchanged. Other pictures keep their colours.
+- slynxshot: Frame, a rectangle with only its border, 2 px, in the chosen colour. The window is as wide as its tools need in every language.
+- slynxcal, Repeats: every 1 to 999 days, weeks, months or years. Before, only every day, week, month or year.
+- slynxcal: 12 hours (slynxbar's clock) counts for its times too, 2:00 PM. Both ways of writing are understood: 14:00, 2:00 PM, 2pm.
+- slynxcal: a category for each date, categories used before are suggested. A list's window shows & finds them. Saved as CATEGORIES, as other calendars do.
+- slynxcal: a reminder for each date, one notification the given number of days before, one on the day itself. Each is gone at midnight at the latest. slynxbar checks once a day, nothing else runs.
+- slynxcal, Birthdays (contacts): right click, Reminder…, one reminder for all of them. Off at first.
+
+### Fixed
+
+- slynxedit, Columns: Ctrl+V after Copy or Cut inserts the block at the rectangle's first line. Before, with All lines or a rectangle drawn from the bottom up, at the line where the mouse was pressed, one or more lines too low (SCerovec).
+- slynxterm, Copy on select: a click during which the mouse slips a little stays a click, an empty selection copies nothing. Before, both replaced what was copied in another program.
+- slynxshot: Back opens the first window again, with area, pointer & delay. Before, the program ended.
+- slynxclip keeps the newest copy when a program copies twice in a row. Before, the clipboard could be empty after that program was closed.
+- slynxedit, Columns: the Paste button inserts the block where the text was clicked, as Ctrl+V. Numbers typed into the bar after the click count instead. Before, the button used only the numbers, with All lines always from line 1.
+- slynxedit: typing, Enter or Paste over a selection is one step, one Ctrl+Z brings the text back. Before, the first Ctrl+Z left the place empty.
+- --help opens the program's Handbook page in slynxsys, in every slynx program with a page there. Before, some programs printed a text, others ignored --help, slynxedit opened a file of that name.
+- slynxedit refuses unknown options.
+- slynx-keyring: a call with values of a wrong type is refused. Before, a program could crash the keyring with it. The agents for polkit & NetworkManager check their calls too.
+- slynxsys → AI → Defaults, Stop when idle: a chat model that answers another program isn't stopped. Before, only slynx's own programs counted.
+- Texts: millerX is out of millerSX's About & the settings of millerSX.
+- 32 bit: the wallpaper in the theme's colours follows when only the focus colour changes.
+- slynxlock: when another program claims to be the lock (the X selection _SLYNX_LOCK_ONE) and the screen isn't locked after 2.5 seconds, slynxlock locks it. Before, it ended without a message and the screen stayed open.
+- slynx-power: waits up to 4 seconds for the lock before sleep, before 2. When another program claimed to be the lock, the computer slept first and locked only after waking.
+- slynxsys → AI → Defaults, Models on this machine, Auto: the memory of the card the servers are built for, a graphics card before the GPU in the processor. Before, with an AMD processor & an NVIDIA card the borrowed memory of the processor's GPU counted, too many models were loaded and pictures failed. Up to 8 GB: one model at a time. More: together when model files, context & a reserve fit; estimated, no longer measured at the start. The page shows what Auto does here.
+- AIcoveSX, a persona's window: with a language file loaded (US English, German, Greek, Spanish) the left column had no fields; a row without a name showed the file's header instead. Since 0.4.0.
+- Every program: an empty text is never translated any more, the header of a language file can't show up in a window.
+- Languages: the files are de_DE, el_GR, en_GB, en_US, es_ES. Before: de, el, es, and English (UK) without a file. A language chosen before stays. Other countries get their language's file (Austria de_DE).
+- Languages: missing texts translated, wrong ones repaired, letters of other alphabets removed (Greek, Wienerisch). The build stops at such a letter, at a missing text, a lost tab or line end.
+- Fun languages: a missing, wrong or damaged text appears in English (UK), a language whose file is gone too.
+- Greek: a few long texts were cut off at the end (the menu editor, Monitor, Sensors, Ports, Holidays, slynxmail's Spam list).
+- Texts that stayed English in every language: the program categories in slynxsys (slynxbar, slynxcontrol, slynxnav), the battery in slynxcontrol, the state of the SlackBuilds, Theme colours.
+- AIchatSX: in every language, before English only. Room names, messages & what the agents read stay as they are.
+- slynxcal: the buttons under the day are as wide as their texts.
+- AIcoveSX: after a picture the voice & the chat model start by themselves, and an answer with a picture inside goes on. Before, on a card with room for one model at a time, both were refused because the picture server still counted as busy.
+- slynxsys → AI → Voice: Audio part (mmproj), on the graphics card or in RAM. Auto: RAM on cards up to 8 GB. Before, S2 Pro was always completely on the card, 8 GB were too small and there was no voice. Its context is fixed at 4096, before the server took what was free. The estimate counts the memory for the voice clip.
+- AIcoveSX: the voice server makes room as soon as the sound is saved; the chat model loads while you listen, before only after the sound's end.
+- AIcoveSX: the end of a spoken answer read the sound's file name from memory already freed: a crash or a wrong file name was possible.
+- AIcoveSX: Stop, and the next spoken answer, end the sound that plays. Before, the player went on and two answers could sound at once.
+- AIcoveSX: an answer's sound is kept with its ▶ as soon as it is made. Before, after Stop or a next spoken answer the ▶ was missing.
+- slynxvoice: a second sound started while one plays has its Stop button.
+- One at a time: a server that runs on the processor takes no graphics memory, so the chat model stays loaded beside it.
+- slynxsys → AI → Defaults, Auto on cards over 8 GB: servers that aren't needed are stopped when that makes room. Before, a busy one was waited for.
+- AIcoveSX: a message sent while the chat model loads again waits for it. Before, "No model runs." and the message was back in the field.
+- AIcoveSX, slynxvoice: sounds are played with ffplay (ffmpeg); mpv when ffplay isn't there.
+- Root password window: a line shows which program asks, "Asked by: PROGRAM". A program outside the system's folders appears with its path, one that hides its file as ? with its process number.
+- slynxmail: a server's line longer than 16 MB ends the connection. Before, an endless line filled the memory.
+- slynxmail: the folder for opened attachments is always a new one with a random name. Before, without XDG_RUNTIME_DIR, a folder another user had prepared in /tmp was used.
+- slynxmail: \ codes in a mail's CSS are read as a browser reads them before addresses are removed, image-set() is removed too. Before, only the page's own rules (Content-Security-Policy) stopped such an address.
+- slynxmail, slynxcal, AIcoveSX: requests to the running program are taken from & sent to the same user only. Before, without XDG_RUNTIME_DIR, another user could answer in its place.
+- slynxnote: only its owner can read the file with the last 50 notifications.
+- slynxsaver: its temporary file is a new one with a random name.
+- AIcoveSX, AIchatSX: long dashes in what an AI persona writes stay as they are, in chats, Writing & files; the tick under Never write is gone. Before, a persona couldn't change a line of its own with such a dash in a file: the text wasn't found.
+- slynxnote: a notification's time goes on while the computer sleeps. Before, it stood still.
+
 ## 0.6.1
 
 ### New

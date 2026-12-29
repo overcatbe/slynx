@@ -663,8 +663,8 @@ static void pick_first(SxApp *app, void *data)
  * frame over what matters), Blur (a frame made unreadable), Box (a solid one: the surest, as
  * blurred text can sometimes be guessed back when it was only blurred a little); six colours;
  * Undo (Ctrl+Z). */
-enum { T_CROP, T_PEN, T_MARK, T_BLUR, T_BOX, N_TOOLS };
-static const char *const TOOL_NAMES[N_TOOLS] = { N_("Crop"), N_("Pen"), N_("Marker"), N_("Blur"), N_("Box") };
+enum { T_CROP, T_PEN, T_MARK, T_BLUR, T_FRAME, T_BOX, N_TOOLS };
+static const char *const TOOL_NAMES[N_TOOLS] = { N_("Crop"), N_("Pen"), N_("Marker"), N_("Blur"), N_("Frame"), N_("Box") };
 static const uint32_t COLORS[] = { 0xffe53935, 0xfffdd835, 0xff43a047, 0xff1e88e5, 0xff000000, 0xffffffff };
 #define N_COLORS 6
 static int TOOL = T_PEN, COLOR;
@@ -800,6 +800,17 @@ static void fill_rect(int x, int y, int w, int h, unsigned alpha)
     upload_part(x, y, w, h);
 }
 
+/* only the border, 2 px: something pointed out, what is in it stays */
+static void frame_rect(int x, int y, int w, int h)
+{
+    int t = 2;
+    for (int r = y; r < y + h; r++)
+        for (int c = x; c < x + w; c++)
+            if (r < y + t || r >= y + h - t || c < x + t || c >= x + w - t)
+                blend(c, r, COLORS[COLOR], 255);
+    upload_part(x, y, w, h);
+}
+
 /* a strong blur inside the frame: a box blur, three times each way (as good as a Gaussian), wide
  * enough that letters become smudges; what's outside stays sharp */
 static void blur_rect(int x, int y, int w, int h)
@@ -859,16 +870,25 @@ static void crop_to(int x, int y, int w, int h)
     upload_all();
 }
 
-/* -- the toolbar: Crop Pen Marker Box · six colours · Undo -- */
+/* -- the toolbar: Crop Pen Marker Blur Frame Box · six colours · Undo -- */
 typedef struct {
     SxWidget base;
     int tx[N_TOOLS + 1], cx[N_COLORS + 1], ux, uw;      /* where each begins (and the end) */
 } Tools;
 
+/* all of the row, in this language: the window is never narrower, or Undo would cover the colours */
+static int tools_width(void)
+{
+    int pad = sx_pt(A, 9), w = sx_text_width(A, A->font, _("Undo")) + 2 * pad + sx_pt(A, 9);
+    for (int i = 0; i < N_TOOLS; i++)
+        w += sx_text_width(A, A->font, _(TOOL_NAMES[i])) + 2 * pad + sx_pt(A, 3);
+    return w + sx_pt(A, 9) + N_COLORS * (sx_control_height(A) - sx_pt(A, 9) + sx_pt(A, 6));
+}
+
 static void tools_size(SxWidget *w, int *width, int *height)
 {
     (void) w;
-    *width = sx_pt(A, 300);
+    *width = tools_width();
     *height = sx_control_height(A);
 }
 
@@ -1042,6 +1062,8 @@ static void view_release(SxWidget *w, int x, int y, int inside)
             crop_to(x0, y0, rw, rh);
         else if (TOOL == T_BLUR)
             blur_rect(x0, y0, rw, rh);
+        else if (TOOL == T_FRAME)
+            frame_rect(x0, y0, rw, rh);
         else
             fill_rect(x0, y0, rw, rh, TOOL == T_MARK ? 90 : 255);
     }
@@ -1136,21 +1158,30 @@ static void forget_edits(void)
         free(UNDO[--N_UNDO].px);
 }
 
-static void second_back(SxWidget *w, void *data)
-{
-    (void) w; (void) data;
-    forget_edits();
-    GOING_ON = 1;
-    sx_window_close(S.win);
-    first_open();
-}
-
 static void second_gone(SxWindow *w, void *data)
 {
     if (S.pic)
         sx_image_free(S.pic);
     S.pic = NULL;
     closed(w, data);
+}
+
+static void second_left(SxWindow *w, void *data)     /* Back: it goes a moment after the first one came, & that stays */
+{
+    (void) w; (void) data;
+    if (S.pic)
+        sx_image_free(S.pic);
+    S.pic = NULL;
+}
+
+static void second_back(SxWidget *w, void *data)
+{
+    (void) w; (void) data;
+    forget_edits();
+    PICKED = 0;                         /* another region may be meant */
+    S.win->on_destroy = second_left;
+    sx_window_close(S.win);
+    first_open();
 }
 
 static int second_key(SxWindow *w, KeySym ks, unsigned state, void *data)
@@ -1244,9 +1275,11 @@ static void second_open(void)
         ph = ph * maxw / pw, pw = maxw;
     if (ph > maxh)
         pw = pw * maxh / ph, ph = maxh;
-    pw = pw < 390 ? 390 : pw, ph = ph < 120 ? 120 : ph;
+    double least = sx_to_pt(A, tools_width() + 1);
+    least = least < 390 ? 390 : least;
+    pw = pw < least ? least : pw, ph = ph < 120 ? 120 : ph;
     double below = 3 * (27 + 6) + 12 + 27 + 12;
-    S.win = sx_window_new(A, _("Screenshot"), pw + 24, 12 + 27 + 6 + ph + 6 + below, 390, 300, NULL, second_layout, NULL);
+    S.win = sx_window_new(A, _("Screenshot"), pw + 24, 12 + 27 + 6 + ph + 6 + below, least + 24, 300, NULL, second_layout, NULL);
     S.tools = custom(&TOOLS_CLASS, sizeof(Tools));
     S.view = custom(&VIEW_CLASS, sizeof(View));
     upload_all();
@@ -1298,6 +1331,8 @@ static void second_open(void)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxshot"))
+        return 0;
     const char *how = argc > 1 ? argv[1] : NULL;
     int direct = 0;
     MODE = mode_of(sx_setting_get("shot", "area"), M_SCREEN);

@@ -4,7 +4,7 @@ settings: page:security/keyring
 
 Background service that stores passwords & keys of other programs, such as Chromium or Signal, encrypted. It implements the Secret Service of freedesktop.org. The user's own passwords belong in [slynxvault > doc:slynxvault].
 
-slynx-keyring also shows the dialog for the root password (polkit agent) & gives NetworkManager the passwords for Wi-Fi or VPN. The polkit agent runs even when the keyring is off.
+slynx-keyring also shows the dialog for the root password (polkit agent) & gives NetworkManager the passwords for Wi-Fi or VPN. The polkit agent runs even when the keyring is off. The dialog shows which program asks: its name, or its path when it lies outside the system's folders. A program that hides its file is shown as ? with its process number.
 
 == Activate
 

@@ -89,6 +89,7 @@ typedef struct {
     int state_ok;                   /* lines below this need it worked out again */
     Op *undo, *redo;
     int n_undo, cap_undo, n_redo, cap_redo, group, last_kind;
+    int joined;                     /* the next insert belongs to the step before it */
     int modified;
     int saved_at;                   /* n_undo when it was saved (or read); -1: that state can't come back */
     int sb_drag, sb_grab;           /* the scroll bar's thumb held, where on it */
@@ -113,8 +114,12 @@ typedef struct {
     int (*on_menu)(SxWidget *w, SxMenu *m, int line, void *data);   /* sx_code_on_menu */
     void *menu_data;
     void *pick_data;
+    unsigned placed;                /* sx_code_placed */
     int picking;                    /* the mouse is at it, */
     int pick_a, pick_b;             /* from this column to this one (-1: the selection's own) */
+    int put_on, put_l, put_at, put_c;   /* a rectangle was drawn, or a block pasted: Ctrl+V puts a
+                                     * block at line put_l, column put_c, until the cursor moves (a short line ends before
+                                     * that column: the cursor is at byte put_at) */
     int take_keys;                  /* SX_TAKE_…: the keys that take a suggestion; 0: → */
     int suggest;                    /* sx_code_suggest: the rest of a word, quiet after the cursor */
     char sug[128];                  /* that rest ("" none), for the cursor at sug_l, sug_c */
@@ -393,6 +398,7 @@ static void clear_redo(Code *c)
 static void changed(Code *c)
 {
     c->modified = 1;
+    c->put_on = 0;
     sx_widget_changed(&c->base);
     sx_widget_redraw(&c->base);
 }
@@ -404,7 +410,7 @@ static void do_insert(Code *c, int l, int col, const char *s, int kind)
         return;
     if (!*s)
         return;
-    if (!kind || kind != c->last_kind)
+    if (!c->joined && (!kind || kind != c->last_kind))
         c->group++;
     c->last_kind = kind;
     clear_redo(c);
@@ -2132,6 +2138,7 @@ static void move_to(Code *c, int l, int col, int select)
 {
     c->cl = l;
     c->cc = col;
+    c->put_on = 0;
     if (!select)
         c->al = l, c->ac = col;
     else if (has_sel(c))                    /* mouse, Shift+keys, Ctrl+A: offered as the selection */
@@ -2150,9 +2157,12 @@ static void delete_sel(Code *c)
 
 static void insert_here(Code *c, const char *s, int kind)
 {
-    if (has_sel(c))
+    if (has_sel(c)) {                   /* over a selection: one step, one Ctrl+Z brings it back */
         delete_sel(c);
+        c->joined = 1;
+    }
     do_insert(c, c->cl, c->cc, s, kind);
+    c->joined = 0;
     follow(c);
 }
 
@@ -2279,6 +2289,8 @@ static int key(SxWidget *w, KeySym ks, const char *text, unsigned state)
 {
     Code *c = (Code *) w;
     int ctrl = state & ControlMask, shift = state & ShiftMask;
+    if ((ks >= XK_Home && ks <= XK_End) || (ks >= XK_KP_Home && ks <= XK_KP_End) || (!ctrl && text && (unsigned char) *text >= 32))
+        c->placed++;
     int r = rows(c);
     int take = *c->sug && c->sug_l == c->cl && c->sug_c == c->cc && !has_sel(c);
     char rest[sizeof c->sug];
@@ -2753,6 +2765,7 @@ static void press(SxWidget *w, int x, int y, int button)
     long ms = (now.tv_sec - c->last_click.tv_sec) * 1000 + (now.tv_usec - c->last_click.tv_usec) / 1000;
     c->clicks = ms < 400 ? c->clicks % 3 + 1 : 1;
     c->last_click = now;
+    c->placed++;
     int l, col;
     place_at(c, x, y, &l, &col);
     sx_window_focus(w->win, w);
@@ -2845,9 +2858,16 @@ static void release(SxWidget *w, int x, int y, int inside)
         c->sb_drag = 0;
         sx_widget_redraw(w);
     } else if (c->on_pick && (c->picking || has_sel(c))) {
+        SxCodeBlock b;
+        int drawn = sx_code_block_sel(w, &b);       /* 0: a click, the mouse moved a little */
         c->on_pick(w, c->pick_data);
         if (c->block_on) {              /* the rectangle is what's meant, not the text between its corners */
             c->cl = c->al, c->cc = c->ac;
+            if (drawn) {                /* its first corner, whichever way it was drawn: Ctrl+V goes in there */
+                c->cl = c->al = c->block.l1 < c->n ? c->block.l1 : c->n - 1;
+                c->cc = c->ac = byte_at(c, c->cl, c->block.c1);
+                c->put_on = 1, c->put_l = c->cl, c->put_at = c->cc, c->put_c = c->block.c1;
+            }
             c->want = column(c, c->cl, c->cc);
         }
         sx_widget_redraw(w);
@@ -3021,6 +3041,7 @@ void sx_code_set(SxWidget *w, const char *text)
     c->n_undo = 0;
     clear_redo(c);
     c->cl = c->cc = c->al = c->ac = c->top = c->top_row = c->left = c->want = 0;
+    c->put_on = 0;
     c->state_ok = 0;
     c->modified = 0;
     c->saved_at = 0;                    /* as read: this is how it is on the disk */
@@ -3398,6 +3419,11 @@ void sx_code_block(SxWidget *w, const SxCodeBlock *b)
     sx_widget_redraw(w);
 }
 
+unsigned sx_code_placed(SxWidget *w)
+{
+    return ((Code *) w)->placed;
+}
+
 void sx_code_on_pick(SxWidget *w, SxCallback fn, void *data)
 {
     ((Code *) w)->on_pick = fn, ((Code *) w)->pick_data = data;
@@ -3448,7 +3474,7 @@ char *sx_code_block_text(SxWidget *w, const SxCodeBlock *b, int *n)
 /* text put in before the rectangle, or (NULL) the rectangle taken out */
 static int block_edit(Code *c, const SxCodeBlock *b, const char *text)
 {
-    int n = 0, last = block_last(c, b), cl = c->cl;
+    int n = 0, last = block_last(c, b), cl = c->cl, put = c->put_on && c->put_l == b->l1 && c->put_c == b->c1;
     if (c->readonly || (text && !*text))
         return 0;
     for (int l = b->l1; l <= last; l++) {
@@ -3469,6 +3495,7 @@ static int block_edit(Code *c, const SxCodeBlock *b, const char *text)
         c->cc = c->ac = byte_at(c, cl, b->c1);
         c->want = column(c, c->cl, c->cc);
         changed(c);
+        c->put_on = put && !text, c->put_at = c->cc;    /* Cut: Ctrl+V puts it back */
     }
     return n;
 }
@@ -3604,7 +3631,7 @@ int sx_code_block_put(SxWidget *w, const char *block, int line, int col)
     if (line < 0) {
         sel_range(c, &l1, &c1, &l2, &c2);
         at_l = l1;
-        at_c = column(c, l1, c1);
+        at_c = c->put_on && !has_sel(c) && c->put_l == l1 && c->put_at == c1 ? c->put_c : column(c, l1, c1);
     } else {
         l1 = l2 = at_l = line, c1 = c2 = 0, at_c = col;
     }
@@ -3647,6 +3674,7 @@ int sx_code_block_put(SxWidget *w, const char *block, int line, int col)
     c->al = c->cl, c->ac = c->cc;
     c->want = column(c, c->cl, c->cc);
     changed(c);
+    c->put_on = 1, c->put_l = c->cl, c->put_at = c->cc, c->put_c = at_c + (int) wide;   /* beside it, also after a short row */
     follow(c);
     return n;
 }

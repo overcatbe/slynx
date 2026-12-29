@@ -68,9 +68,9 @@ When a chat fills the context, the oldest messages are summarised. The AI person
 - Files, Mail, Machines: its rights, see below
 - Ratings: for each model
 
-Included are Buddy, Balthazar the Unsupervised, Scotty, Ada. Ada is for code, see [slynxedit, AI mode > doc:slynxedit]. Each of them is copied once into ~/AIcoveSX/personas, new ones with a new version of slynx; a deleted one does not come back, except into an empty folder. Scotty knows this Handbook, always the installed version: the line handbook: yes at the top of persona.txt gives it to any AI persona. Knowledge holds files it works from: text, Markdown, PDF, EPUB, Word, HTML. Small files are sent completely, large ones are searched.
+Included are Buddy, Balthazar the Unsupervised, Scotty, Ada. Their pictures appear in the theme's colours: light in the accent colour, shadows in the focus colour. Any picture that is only white with transparency does so, all others keep their own colours. Ada is for code, see [slynxedit, AI mode > doc:slynxedit]. Each of them is copied once into ~/AIcoveSX/personas, new ones with a new version of slynx; a deleted one does not come back, except into an empty folder. Scotty knows this Handbook, always the installed version: the line handbook: yes at the top of persona.txt gives it to any AI persona. Knowledge holds files it works from: text, Markdown, PDF, EPUB, Word, HTML. Small files are sent completely, large ones are searched.
 
-persona-settings.txt contains the sentences all AI personas get in addition to their prompt. Never write contains single words no AI persona may use. Long dashes, in the same window, replaces long dashes by short ones in all output of the AI personas: chat, Writing, jobs, summaries, AIchatSX; not in code. Files: only .txt & .md, only new or changed lines. Text typed by the user is not changed. On by default.
+persona-settings.txt contains the sentences all AI personas get in addition to their prompt. Never write contains single words no AI persona may use.
 
 == Rights
 

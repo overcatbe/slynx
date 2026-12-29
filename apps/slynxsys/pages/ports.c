@@ -120,7 +120,7 @@ static void show_picked(void)
     if (!ok)
         return;
     Port *p = &P.all[P.picked];
-    char s[300];
+    char s[500];
     snprintf(s, sizeof s, "%s %d  ·  %s", p->tcp ? "TCP" : "UDP", p->port,
              *p->program ? p->program : _("a program of another user (Name all shows it)"));
     sx_label_set(P.title, s);

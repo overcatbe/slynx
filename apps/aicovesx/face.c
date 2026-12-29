@@ -26,7 +26,8 @@ typedef struct {
     SxWidget base;
     double size;                    /* pt */
     SxImage *im;                    /* the picture, round; NULL: the letter */
-    char letter[8];
+    char letter[8], *path;
+    unsigned long long tint;        /* the theme's colours it was made in */
     int state, badge;
     double phase;
     int timer;                      /* sx_after id while the ring pulses, 0 none */
@@ -89,6 +90,11 @@ static void paint(SxWidget *w, SxCanvas *c)
         XftColorFree(a->dpy, a->visual, a->cmap, &mixed);
     }
     int ix = w->x + r + 1, iy = w->y + r + 1;
+    if (f->im && f->tint != sx_theme_tint(a)) {     /* another theme: ours are in its colours */
+        sx_image_free(f->im);
+        f->im = face_round_image(a, f->path, inner);
+        f->tint = sx_theme_tint(a);
+    }
     if (f->im) {
         sx_image_draw(c, f->im, ix, iy, inner, inner);
     } else {
@@ -132,6 +138,7 @@ static void destroy(SxWidget *w)
 {
     Face *f = (Face *) w;
     stop_timer(f);
+    free(f->path);
     if (f->im)
         sx_image_free(f->im);
     if (f->have_colours) {
@@ -162,6 +169,7 @@ SxImage *face_round_image(SxApp *a, const char *path, int d)
     uint32_t *px = sx_pic_pixels(path, 2 * d, &w, &h);
     if (!px)
         return NULL;
+    sx_pic_stencil(a, px, w, h);
     int side = w < h ? w : h, x0 = (w - side) / 2, y0 = (h - side) / 2;
     uint32_t *sq = malloc((size_t) side * (size_t) side * 4);
     if (!sq) {
@@ -197,6 +205,10 @@ void face_set(SxWidget *w, const char *picture, const char *name)
         sx_image_free(f->im);
     int inner = sx_pt(a, f->size) - 2 * (ring(w) + 1);
     f->im = picture && *picture ? face_round_image(a, picture, inner) : NULL;
+    f->tint = sx_theme_tint(a);
+    char *was = f->path;
+    f->path = strdup(picture ? picture : "");
+    free(was);
     *f->letter = 0;
     if (name && *name) {            /* the whole first character (UTF-8) */
         int n = 1;

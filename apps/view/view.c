@@ -577,10 +577,8 @@ static void layout(SxWindow *w, void *d)
 
 int main(int argc, char **argv)
 {
-    if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        printf("usage: slynxview PICTURE | FOLDER | FILE.pdf\n  a picture, and the others of its folder one key away; a PDF's pages\n");
+    if (sx_help(argc, argv, "slynxview"))
         return 0;
-    }
     char real[PATH_MAX];
     const char *start = argc > 1 ? argv[1] : ".", *picked = NULL;
     if (!realpath(start, real)) {

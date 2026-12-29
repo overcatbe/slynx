@@ -23,7 +23,6 @@
 #define _GNU_SOURCE
 #include "chat.h"
 #include "code.h"
-#include "dash.h"
 #include "droid.h"
 #include "hub.h"
 #include "link.h"
@@ -517,9 +516,9 @@ static void code_state(char *out, size_t n, int in, int all)
 {
     const char *who = there(CODE.work ? CODE.worker : CODE.pen);
     if (CODE.work && who)
-        snprintf(out, n, "%s %s…", who, CODE.work == CHAT_A_WRITE ? "writes" : "checks");
+        snprintf(out, n, CODE.work == CHAT_A_WRITE ? _("%s writes…") : _("%s checks…"), who);
     else
-        snprintf(out, n, "%d of %d in%s%s", in, all, who ? "  ·  ✎ " : "", who ? who : "");
+        snprintf(out, n, _("%d of %d in%s%s"), in, all, who ? "  ·  ✎ " : "", who ? who : "");
 }
 
 static void state_show(void)
@@ -538,13 +537,13 @@ static void state_show(void)
     for (int i = 0; i < C.n_in; i++)
         sx_widget_show(C.in[i].tick, C.in[i].room == r->id);
     if (r->paused && r->alone >= lim)
-        snprintf(t, sizeof t, "Paused after %d lines", r->alone);
+        snprintf(t, sizeof t, ngettext("Paused after %d line", "Paused after %d lines", (unsigned long) r->alone), r->alone);
     else if (r->paused)
-        snprintf(t, sizeof t, "%s", "Paused");
+        snprintf(t, sizeof t, "%s", _("Paused"));
     else if (!all)
-        snprintf(t, sizeof t, "%s", !CODE.key ? "No sessions" : C.n_in ? "" : "Nobody here yet");
+        snprintf(t, sizeof t, "%s", !CODE.key ? _("No sessions") : C.n_in ? "" : _("Nobody here yet"));
     else
-        snprintf(t, sizeof t, in == 1 && all == 1 ? "%d of %d session in" : "%d of %d sessions in", in, all);
+        snprintf(t, sizeof t, ngettext("%d of %d session in", "%d of %d sessions in", (unsigned long) all), in, all);
     if (CODE.key) {                         /* the personas too */
         for (int i = 0; i < C.n_in; i++)
             all++, in += sx_check_get(C.in[i].tick) != 0;
@@ -553,7 +552,7 @@ static void state_show(void)
         code_state(t, sizeof t, in, all);
     if (muted()) {
         size_t k = strlen(t);
-        snprintf(t + k, sizeof t - k, "  ·  %s", "Muted");
+        snprintf(t + k, sizeof t - k, "  ·  %s", _("Muted"));
     }
     if (link_up(up, sizeof up)) {
         size_t k = strlen(t);
@@ -561,9 +560,9 @@ static void state_show(void)
             snprintf(t + k, sizeof t - k, "  ·  %s", up);
     }
     sx_label_set(C.state, t);
-    sx_button_set_text(C.mute, muted() ? "Unmute" : "Mute");
+    sx_button_set_text(C.mute, muted() ? _("Unmute") : _("Mute"));
     sx_button_set_kind(C.mute, muted() ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
-    sx_button_set_text(C.pause, r->paused ? "Resume" : "Pause");
+    sx_button_set_text(C.pause, r->paused ? _("Resume") : _("Pause"));
     sx_button_set_kind(C.pause, r->paused ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
     sx_widget_show(C.show_hid, hidden_count() > 0 && !CODE.key);
     pen_check();
@@ -750,6 +749,7 @@ static struct Face {
     int size, got;                      /* got: another one was sent since it was drawn */
     uint32_t *sent;                     /* SENT x SENT from its machine; NULL none */
     int due;                            /* to be sent to the linked machines */
+    unsigned long long tint;            /* the theme's colours it was drawn in, 0: its own */
 } *FACE[MOST_FACES];                    /* each stays where it is: messages point to it */
 static int N_FACES;
 
@@ -825,7 +825,10 @@ static SxImage *disc(const uint32_t *px, int w, int h, int d)
 static char *face_hex(const struct Face *f)
 {
     int w = 0, h = 0;
-    uint32_t *px = *f->path ? sx_pic_pixels(f->path, 512, &w, &h) : NULL, *sq = square(px, w, h, SENT, 0);
+    uint32_t *px = *f->path ? sx_pic_pixels(f->path, 512, &w, &h) : NULL;
+    if (px)
+        sx_pic_stencil(C.app, px, w, h);
+    uint32_t *sq = square(px, w, h, SENT, 0);
     const uint32_t *dots = sq ? sq : f->sent;
     char *hex = calloc(1, SENT * SENT * 6 + 1);
     for (int i = 0; dots && hex && i < SENT * SENT; i++)
@@ -913,11 +916,13 @@ static int face_look(struct Face *f)
         *at++ = 0;
     if (!face_path(name, at ? at : "", path, sizeof path) || stat(path, &st) != 0)
         *path = 0;
-    if (!f->got && !strcmp(path, f->path) && f->size == d && st.st_mtim.tv_sec == f->saved.tv_sec && st.st_mtim.tv_nsec == f->saved.tv_nsec)
+    int again = f->tint && f->tint != sx_theme_tint(C.app);
+    if (!f->got && !again && !strcmp(path, f->path) && f->size == d && st.st_mtim.tv_sec == f->saved.tv_sec && st.st_mtim.tv_nsec == f->saved.tv_nsec)
         return 0;
     SxImage *old = f->face.im;
     int w = 0, h = 0, other = strcmp(path, f->path) || st.st_mtim.tv_sec != f->saved.tv_sec || st.st_mtim.tv_nsec != f->saved.tv_nsec;
     uint32_t *px = *path ? sx_pic_pixels(path, 512, &w, &h) : NULL;
+    f->tint = px && sx_pic_stencil(C.app, px, w, h) ? sx_theme_tint(C.app) : 0;
     f->face.im = px ? disc(px, w, h, d) : f->sent ? disc(f->sent, SENT, SENT, d) : NULL;
     free(px);
     f->got = 0;
@@ -926,7 +931,7 @@ static int face_look(struct Face *f)
     snprintf(f->path, sizeof f->path, "%s", path);
     f->saved = st.st_mtim;
     f->size = d;
-    if (other)
+    if (other || again)
         face_due(f);
     phone_face(f);
     return 1;
@@ -1027,7 +1032,7 @@ static void line_add(Room *r, int pid, const char *sid, const char *name, const 
     C.n++;
     char head[220];
     if (is_order && *l->target)
-        snprintf(head, sizeof head, "%s → %s%s  %s", l->name, l->target, is_private ? " (private)" : "", l->at);
+        snprintf(head, sizeof head, "%s → %s%s  %s", l->name, l->target, is_private ? _(" (private)") : "", l->at);
     else
         snprintf(head, sizeof head, "%s  %s", l->name, l->at);
     l->shade = shade;
@@ -1284,8 +1289,8 @@ static void call_after(SxApp *app, void *data)
     if (s->called_at && now - s->called_at < 30000)
         return;
     if (!hub_term_has_agent(s->term_pid)) {
-        char m[160];
-        snprintf(m, sizeof m, "%s: %s", s->name, "No agent is running in this terminal.");
+        char m[400];
+        snprintf(m, sizeof m, "%s: %s", s->name, _("No agent is running in this terminal."));
         room_note(s->room, m);
         return;
     }
@@ -1423,7 +1428,7 @@ static Room *room_add(const char *name, long long made)
     snprintf(r->name, sizeof r->name, "%s", name);
     r->made = made;
     gone_drop(name);
-    r->view = N_SPARE ? SPARE[--N_SPARE] : chat_new(C.win, "No messages");
+    r->view = N_SPARE ? SPARE[--N_SPARE] : chat_new(C.win, _("No messages"));
     chat_on_head(r->view, head_clicked, NULL);
     chat_on_context(r->view, msg_context, NULL);
     chat_on_picture(r->view, picture_save, NULL);
@@ -1754,12 +1759,12 @@ static void room_named(int button, const char *text, void *d)
 
 static void room_ask(int id, const char *who, int local)
 {
-    const char *buttons[] = { "Cancel", id ? "Rename" : "Create" };
+    const char *buttons[] = { _("Cancel"), id ? _("Rename") : _("Create") };
     const Room *r = id ? room_by_id(id) : NULL;
     ASK_ROOM = id;
     ASK_LOCAL = local;
     snprintf(ASK_WHO, sizeof ASK_WHO, "%s", who);
-    sx_ask_text(C.app, C.win, id ? "Rename room" : "New room", "Name:", r ? r->name : "", -1, buttons, 2,
+    sx_ask_text(C.app, C.win, id ? _("Rename room") : _("New room"), _("Name:"), r ? r->name : "", -1, buttons, 2,
                 room_named, NULL);
 }
 
@@ -1796,11 +1801,11 @@ static void tab_close(SxWidget *w, int i, void *d)
     (void) w, (void) d;
     if (i < 1 || i >= C.n_rooms)
         return;
-    const char *buttons[] = { "Cancel", "Close room" };
-    char q[200];
+    const char *buttons[] = { _("Cancel"), _("Close room") };
+    char q[500];
     ASK_ROOM = C.room[i].id;
-    snprintf(q, sizeof q, "Close %s on all linked machines? Its messages are deleted.", C.room[i].name);
-    sx_ask(C.app, C.win, "Close room", q, buttons, 2, close_answer, NULL);
+    snprintf(q, sizeof q, _("Close %s on all linked machines? Its messages are deleted."), C.room[i].name);
+    sx_ask(C.app, C.win, _("Close room"), q, buttons, 2, close_answer, NULL);
 }
 
 static void menu_free_cb(SxMenu *m, void *d);
@@ -1826,8 +1831,8 @@ static void tab_menu(SxWidget *w, int i, void *d)
         return;
     void *id = (void *) (intptr_t) C.room[i].id;
     SxMenu *m = sx_menu_new(C.app);
-    sx_menu_add(m, "Rename…", tab_rename_cb, id);
-    sx_menu_add(m, "Close room", tab_close_cb, id);
+    sx_menu_add(m, _("Rename…"), tab_rename_cb, id);
+    sx_menu_add(m, _("Close room"), tab_close_cb, id);
     sx_menu_on_done(m, menu_free_cb, NULL);
     sx_menu_popup_at_pointer(m, 1);
 }
@@ -1852,6 +1857,8 @@ static void tabs_fill(void)
     if (C.tabs)
         sx_widget_destroy(C.tabs);
     C.tabs = sx_tabs_new(C.win, names, C.n_rooms, C.open);
+    for (int i = 0; i < C.n_rooms; i++)
+        sx_tabs_name(C.tabs, i, names[i]);      /* a room called Files stays Files */
     sx_widget_on_change(C.tabs, tab_chosen, NULL);
     sx_tabs_closable(C.tabs, tab_close, NULL);
     sx_tabs_keep(C.tabs, 0);
@@ -1941,8 +1948,8 @@ static void room_menu(SxMenu *m, int now)
         sx_menu_add_check(sub, room_label(&C.room[i]), C.room[i].id == now, menu_room_cb,
                           (void *) (intptr_t) C.room[i].id);
     sx_menu_add_separator(sub);
-    sx_menu_add(sub, "New room…", menu_new_room_cb, NULL);
-    sx_menu_add_sub(m, "Room", sub);
+    sx_menu_add(sub, _("New room…"), menu_new_room_cb, NULL);
+    sx_menu_add_sub(m, _("Room"), sub);
 }
 
 static void far_menu(SxWidget *w, void *d)
@@ -1957,8 +1964,8 @@ static void far_menu(SxWidget *w, void *d)
     snprintf(MENU_TARGET, sizeof MENU_TARGET, "%.50s@%.40s", f->name, f->pc);
     MENU_LOCAL = 0;
     SxMenu *m = sx_menu_new(C.app);
-    char label[128];
-    snprintf(label, sizeof label, "Order %s…", MENU_TARGET);
+    char label[240];
+    snprintf(label, sizeof label, _("Order %s…"), MENU_TARGET);
     sx_menu_add(m, label, menu_order_cb, NULL);
     if (!sx_check_get(f->tick))
         sx_menu_disable(m, 0);
@@ -2126,13 +2133,13 @@ static void tick_menu(SxWidget *w, void *d)
     full_name(s, MENU_TARGET, sizeof MENU_TARGET);
     MENU_LOCAL = 1;
     SxMenu *m = sx_menu_new(C.app);
-    char label[128];
-    snprintf(label, sizeof label, "Order %s…", MENU_TARGET);
+    char label[240];
+    snprintf(label, sizeof label, _("Order %s…"), MENU_TARGET);
     sx_menu_add(m, label, menu_order_cb, NULL);
     if (!sx_check_get(s->tick))
         sx_menu_disable(m, 0);
     room_menu(m, s->room);
-    sx_menu_add(m, "Hide", menu_hide_cb, NULL);
+    sx_menu_add(m, _("Hide"), menu_hide_cb, NULL);
     sx_menu_on_done(m, menu_free_cb, NULL);
     sx_menu_popup_at_pointer(m, 1);
 }
@@ -2431,11 +2438,11 @@ static int picture_may(const char *who)
 
 static int picture_may_in(int room, const char *name, const char *pc)
 {
-    char who[96], m[200];
+    char who[96], m[400];
     snprintf(who, sizeof who, "%.50s@%.40s", name, pc);
     int may = strcasecmp(name, C.user) ? picture_may(who) : 1;
     if (!may) {
-        snprintf(m, sizeof m, "%s: no more than %d pictures a minute.", who, PICTURES_A_MINUTE);
+        snprintf(m, sizeof m, _("%s: no more than %d pictures a minute."), who, PICTURES_A_MINUTE);
         room_note(room, m);
     }
     return may > 0;
@@ -2501,7 +2508,7 @@ static void picture_tell(Room *r, const char *file)
     l->nr = NR;
     snprintf(l->name, sizeof l->name, "%s", COMING[at].from);
     strftime(l->at, sizeof l->at, "%H:%M", localtime(&now));
-    l->text = strdup("the picture:");
+    l->text = strdup("the picture:");        /* only for the sessions */
     l->files = strdup(file);
     if (!l->text || !l->files) {
         free(l->text);
@@ -2523,8 +2530,8 @@ static void picture_there(int room, const char *who, const char *file, const cha
         return;
     }
     if (!file) {
-        char m[280];
-        snprintf(m, sizeof m, "%s: %s", who, why);
+        char m[700];
+        snprintf(m, sizeof m, "%s: %s", who, _(why));
         room_note(room, m);
         if (ordered)                    /* the user may sit at another machine */
             note_send(r, who, why);
@@ -2577,7 +2584,7 @@ static void plain_paint_check(int room, const char *who_name, const char *text)
         ChatPersona plain = { 0 };
         snprintf(plain.name, sizeof plain.name, "%s", who_name && *who_name ? who_name : C.user);
         if (picture_may_in(room, plain.name, link_here()) && !paint_ask(&plain, room, what, !strcasecmp(plain.name, C.user)))
-            room_note(room, "Too many pictures queued.");
+            room_note(room, _("Too many pictures queued."));
     }
     free(copy);
 }
@@ -2607,11 +2614,11 @@ static void persona_answered(const ChatPersona *answered, const char *answer, co
             personas_hear(room, text, 0, p->id);
         }
         if (pic && !halted && !painted && (ordered || picture_may_in(room, p->name, link_here())) && !paint_ask(p, room, what, ordered))
-            room_note(room, "Too many pictures queued.");
+            room_note(room, _("Too many pictures queued."));
         free(text);
     } else if (!STOPPED) {
-        char m[240];
-        snprintf(m, sizeof m, "%s: %s", p->name, why);
+        char m[700];
+        snprintf(m, sizeof m, "%s: %s", p->name, _(why));
         room_note(room, m);
         note_send(r, p->name, why);     /* whoever asked may sit at another machine */
     }
@@ -2740,7 +2747,7 @@ static int personas_hear(int room, const char *text, int by_user, const char *fr
                 if (C.called[j].room == room && !strcmp(C.called[j].p.id, hit[0].id))
                     C.called[j].painted = 1;
             if ((by_user || picture_may_in(room, hit[0].name, link_here())) && !paint_ask(&hit[0], room, what, by_user))
-                room_note(room, "Too many pictures queued.");
+                room_note(room, _("Too many pictures queued."));
         }
         free(copy);
     }
@@ -2758,10 +2765,11 @@ static void after_line(Room *r, const char *sid, const char *who, const char *te
     if (r->paused && !was)
         pause_tell(r->id, sid);
     if (!muted() && (ping || (r->paused && !was))) {
-        char sum[160], body[240];
+        char sum[160], body[500];
         if (r->paused && !was) {
-            snprintf(sum, sizeof sum, "%s", "AIchatSX paused");
-            snprintf(body, sizeof body, "Paused after %d lines without you.", r->alone);
+            snprintf(sum, sizeof sum, "%s", _("AIchatSX paused"));
+            snprintf(body, sizeof body, ngettext("Paused after %d line without you.", "Paused after %d lines without you.",
+                                                (unsigned long) r->alone), r->alone);
         } else {
             snprintf(sum, sizeof sum, "%s", who);
             snprintf(body, sizeof body, "%.220s", text);
@@ -2888,9 +2896,9 @@ static void far_got(const char *peer, const char *json)
                 room_rename(c, new, at);    /* no list from here: a third machine could get it before the new name */
         }
     } else if (from_pc && name && note) {
-        char why[160], m[280];
+        char why[160], m[500];
         name_clean(note, why, sizeof why);
-        snprintf(m, sizeof m, "%s@%s: %s", name, from_pc, why);
+        snprintf(m, sizeof m, "%s@%s: %s", name, from_pc, _(why));    /* another machine's words: English on the way */
         room_note(r->id, m);
     } else if (peer && name && pic) {
         if (*pic && picture_new(pic) && (sx_json_bool(sx_json_get(j, "ordered"), 0) || picture_may_in(r->id, name, from_pc ? from_pc : peer))) {
@@ -3072,11 +3080,11 @@ static void work_clicked(SxWidget *w, int i, int action, void *d)
     }
     const char *name = there(who);
     if (!l || !name) {
-        room_note(C.room[0].id, "Not here any more, or not ticked.");
+        room_note(C.room[0].id, _("Not here any more, or not ticked."));
         return;
     }
     if (action == CHAT_A_CHECK && proposed_look() && !*CODE.proposed) {
-        room_note(C.room[0].id, "Everything is decided, nothing to check.");
+        room_note(C.room[0].id, _("Everything is decided, nothing to check."));
         state_show();
         return;
     }
@@ -3232,7 +3240,7 @@ static void code_says(const char *text)     /* its words, a line as any other */
 {
     Room *r = &C.room[0];
     const char *name = CODE.job.p.name;
-    char *t = dashes_all(text), who[140];
+    char *t = strdup(text ? text : ""), who[140];
     if (t)
         sx_trim(t);
     if (t && *t) {
@@ -3277,14 +3285,14 @@ static char *code_propose(const char *new)
 static void code_done(const ChatPersona *p, const char *answer, int cut, const char *why)
 {
     (void) p;
-    char t[400], *words = NULL, *new = NULL, *said = NULL;
+    char t[800], *words = NULL, *new = NULL, *said = NULL;
     if (!CODE.work || !persona_at(CODE.worker) || CODE.work_line != CODE.job.line) {       /* not waited for any more */
         code_over(NULL);
         return;
     }
     const char *name = CODE.job.p.name;
     if (!answer) {
-        snprintf(t, sizeof t, "%s: %s", name, why);
+        snprintf(t, sizeof t, "%s: %s", name, _(why));
         code_over(t);
         return;
     }
@@ -3298,16 +3306,16 @@ static void code_done(const ChatPersona *p, const char *answer, int cut, const c
     if (new && !(said = code_propose(new))) {
         const CodeAsk *a = &CODE.job.a;
         if (a->count > 1)                   /* a forgotten selection shows */
-            snprintf(t, sizeof t, "%s: a proposal for %s, lines %d to %d.", name, a->name, a->first + 1, a->first + a->count);
+            snprintf(t, sizeof t, _("%s: a proposal for %s, lines %d to %d."), name, a->name, a->first + 1, a->first + a->count);
         else if (a->count)
-            snprintf(t, sizeof t, "%s: a proposal for %s, line %d.", name, a->name, a->first + 1);
+            snprintf(t, sizeof t, _("%s: a proposal for %s, line %d."), name, a->name, a->first + 1);
         else
-            snprintf(t, sizeof t, "%s: a proposal for %s.", name, a->name);
+            snprintf(t, sizeof t, _("%s: a proposal for %s."), name, a->name);
         CODE.suggested = 1;
         proposed_watch();
         proposed_look();
     } else {
-        snprintf(t, sizeof t, "%s: %s", name, new ? said : why ? why : "No code in the answer.");
+        snprintf(t, sizeof t, "%s: %s", name, new ? _(said) : why ? _(why) : _("No code in the answer."));
     }
     if (new || why || !words)               /* else only talk: its words say so */
         room_note(C.room[0].id, t);
@@ -3340,7 +3348,7 @@ static void code_go(SxApp *app, void *d)
         return;
     }
     if (CODE.job.action == CHAT_A_CHECK && !(proposed = editor_text("proposal", CODE.job.path, NULL, 0, &said))) {
-        code_over(said ? said : "slynxedit doesn't answer.");
+        code_over(said ? _(said) : _("slynxedit doesn't answer."));
         free(said);
         return;
     }
@@ -3353,15 +3361,15 @@ static void code_go(SxApp *app, void *d)
     long room = code_room(&CODE.job.p, other, proposed ? TALK_TOKENS : code_tokens(&CODE.job.a));
     CODE.job.a.room = room > 0 ? (int) room : 1;
     if (!proposed && lines_size(&CODE.job.a) > room) {
-        code_over(CODE.job.a.count ? "The selected part is too long for the model. Select fewer lines, then click the pencil again."
-                                   : "This file is too long for the model. Select the part of the text to send, then click the pencil again.");
+        code_over(CODE.job.a.count ? _("The selected part is too long for the model. Select fewer lines, then click the pencil again.")
+                                   : _("This file is too long for the model. Select the part of the text to send, then click the pencil again."));
         return;
     }
     int ok = proposed ? code_check(&CODE.job.a, proposed, &rules, &user) : code_write(&CODE.job.a, &rules, &user);
     if (ok)
         persona_ask_code(app, &CODE.job.p, rules, user, proposed ? TALK_TOKENS : code_tokens(&CODE.job.a), code_done);
     else
-        code_over("Not enough memory.");
+        code_over(_("Not enough memory."));
     free(rules), free(user), free(proposed);
 }
 
@@ -3371,7 +3379,7 @@ static void code_begin(void)
     const struct InRoom *in = persona_at(CODE.worker);
     if (!in || CODE.job.running) {
         CODE.work = 0;
-        room_note(C.room[0].id, in ? "The model is still at the stopped one. Try again in a moment." : "Not here any more, or not ticked.");
+        room_note(C.room[0].id, in ? _("The model is still at the stopped one. Try again in a moment.") : _("Not here any more, or not ticked."));
         state_show();
         return;
     }
@@ -3386,9 +3394,9 @@ static void code_begin(void)
         return;
     }
     const char *name = strrchr(CODE.job.path, '/');
-    CODE.job.a.name = strdup(name ? name + 1 : "the new file");
+    CODE.job.a.name = strdup(name ? name + 1 : _("the new file"));
     if (!(CODE.job.a.text = editor_text("get", CODE.job.path, CODE.job.copy, sizeof CODE.job.copy, &said))) {
-        code_over(said ? said : "slynxedit doesn't answer.");
+        code_over(said ? _(said) : _("slynxedit doesn't answer."));
         free(said);
         return;
     }
@@ -3418,8 +3426,8 @@ static void invite_session(SxMenu *m, int item, void *d)
             s->hidden = 0;
             s->called_at = 0;
             sx_check_set(s->tick, 1);
-            char t[160];
-            snprintf(t, sizeof t, "%s is invited.", s->name);
+            char t[400];
+            snprintf(t, sizeof t, _("%s is invited."), s->name);
             room_note(s->room, t);
             ticked(s->tick, NULL);
             return;
@@ -3457,7 +3465,7 @@ static void invite_new(SxMenu *m, int item, void *d)
 {
     (void) m, (void) item;
     int k = (int) (intptr_t) d, n = 0;
-    char call[PATH_MAX + 400], t[160];
+    char call[PATH_MAX + 400], t[600];
     if (CODE.n_started == MAX_SESSIONS)
         return;
     code_call(call, sizeof call);
@@ -3480,8 +3488,8 @@ static void invite_new(SxMenu *m, int item, void *d)
     }
     if (p > 0)
         CODE.started[CODE.n_started++] = p;
-    snprintf(t, sizeof t, p > 0 ? "%s starts in a terminal of its own. It may ask there first whether it may run the chat's command."
-                                : "%s couldn't be started.", AGENT[k].name);
+    snprintf(t, sizeof t, p > 0 ? _("%s starts in a terminal of its own. It may ask there first whether it may run the chat's command.")
+                                : _("%s couldn't be started."), AGENT[k].name);
     room_note(C.room[0].id, t);
 }
 
@@ -3498,24 +3506,24 @@ static void invite_clicked(SxWidget *w, void *d)
         sx_menu_add(m, s->name, invite_session, (void *) (intptr_t) (s->term_pid ? s->term_pid : s->pid));
     }
     if (!sx_menu_count(m)) {
-        sx_menu_add(m, "No running sessions", NULL, NULL);
+        sx_menu_add(m, _("No running sessions"), NULL, NULL);
         sx_menu_disable(m, 0);
     }
     sx_menu_add_separator(m);
     for (size_t i = 0; i < sizeof AGENT / sizeof *AGENT; i++)
         if (sx_in_path(AGENT[i].prog) && sx_in_path("slynxterm")) {
-            char t[60];
-            snprintf(t, sizeof t, "Start %s", AGENT[i].name);
+            char t[120];
+            snprintf(t, sizeof t, _("Start %s"), AGENT[i].name);
             sx_menu_add(m, t, invite_new, (void *) (intptr_t) i);
         }
     SxMenu *sub = sx_menu_new(C.app);
     for (int i = 0; i < C.n_mine; i++)
         sx_menu_add(sub, C.mine[i].name, invite_persona, (void *) (intptr_t) i);
     if (sx_menu_count(sub)) {
-        sx_menu_add_sub(m, "Personas", sub);
+        sx_menu_add_sub(m, _("Personas"), sub);
     } else {
         sx_menu_free(sub);
-        sx_menu_add(m, "No personas", NULL, NULL);
+        sx_menu_add(m, _("No personas"), NULL, NULL);
         sx_menu_disable(m, sx_menu_count(m) - 1);
     }
     sx_menu_on_done(m, menu_free_cb, NULL);
@@ -3592,7 +3600,7 @@ static char *code_asked(const char *what, const Session *s, const char *text, in
         CODE.suggested = 1;
         proposed_watch();
         proposed_look();
-        snprintf(t, sizeof t, "%s: a proposal for %s.", s->name, name ? name + 1 : "the new file");
+        snprintf(t, sizeof t, _("%s: a proposal for %s."), s->name, name ? name + 1 : _("the new file"));
         room_note(C.room[0].id, t);
         work_over(s->id, CHAT_A_WRITE);
         state_show();
@@ -3762,8 +3770,8 @@ static void menu_line_cb(SxMenu *m, int item, void *line)
 
 static void menu_lines(SxMenu *m)
 {
-    sx_menu_add(m, "Message…", menu_line_cb, MESSAGE_LINE);
-    sx_menu_add(m, "Picture…", menu_line_cb, PICTURE_LINE);
+    sx_menu_add(m, _("Message…"), menu_line_cb, MESSAGE_LINE);
+    sx_menu_add(m, _("Picture…"), menu_line_cb, PICTURE_LINE);
 }
 
 static void persona_menu(SxWidget *w, void *d)
@@ -3804,7 +3812,7 @@ static void picture_saved(SxApp *a, int code, const char *out, void *d)
 {
     (void) a, (void) out;
     char t[4200];
-    snprintf(t, sizeof t, code ? "Couldn't save %s." : "Saved: %s", (char *) d);
+    snprintf(t, sizeof t, code ? _("Couldn't save %s.") : _("Saved: %s"), (char *) d);
     room_note(C.room[C.open].id, t);
     free(d);
 }
@@ -3857,8 +3865,8 @@ static void msg_context(SxWidget *w, int i, SxMenu *m, void *d)
         menu_lines(m);
         return;
     }
-    char label[128];
-    snprintf(label, sizeof label, "Order %s…", MENU_TARGET);
+    char label[240];
+    snprintf(label, sizeof label, _("Order %s…"), MENU_TARGET);
     sx_menu_add(m, label, menu_order_cb, NULL);
 }
 
@@ -3911,7 +3919,7 @@ static void order_send(SxWidget *w, void *d)
     if (C.ord.local) {
         Session *s = session_by_full(C.ord.target);
         if (!s || s->hidden || !sx_check_get(s->tick)) {
-            sx_label_set(C.ord.err, "Session is not active in AIchatSX.");
+            sx_label_set(C.ord.err, _("Session is not active in AIchatSX."));
             free(text);
             return;
         }
@@ -3959,8 +3967,8 @@ static void order_open(const char *target, int local)
 {
     if (C.ord.win)
         sx_window_close(C.ord.win);
-    char title[140];
-    snprintf(title, sizeof title, "Order for %s", target);
+    char title[240];
+    snprintf(title, sizeof title, _("Order for %s"), target);
     C.ord.win = sx_window_new(C.app, title, 360, 195, 270, 150, order_paint, order_layout, NULL);
     if (!C.ord.win)
         return;
@@ -3969,9 +3977,9 @@ static void order_open(const char *target, int local)
     C.ord.box = sx_textbox_new(C.ord.win, "", 4);
     sx_textbox_wrap(C.ord.box, 1);
     C.ord.err = sx_label_new(C.ord.win, "", SX_LABEL_DIM);
-    C.ord.priv = sx_check_new(C.ord.win, "Private (target only)", 0);
-    C.ord.cancel = sx_button_new(C.ord.win, "Cancel", SX_BUTTON_NORMAL);
-    C.ord.go = sx_button_new(C.ord.win, "Send order", SX_BUTTON_ACCENT);
+    C.ord.priv = sx_check_new(C.ord.win, _("Private (target only)"), 0);
+    C.ord.cancel = sx_button_new(C.ord.win, _("Cancel"), SX_BUTTON_NORMAL);
+    C.ord.go = sx_button_new(C.ord.win, _("Send order"), SX_BUTTON_ACCENT);
     sx_widget_on_change(C.ord.cancel, order_cancel, NULL);
     sx_widget_on_change(C.ord.go, order_send, NULL);
     C.ord.win->on_key = order_key;
@@ -4037,7 +4045,7 @@ static void personas_clicked(SxWidget *w, void *d)
         sx_menu_add_sub(m, next, sub);
     }
     if (!sx_menu_count(m)) {
-        sx_menu_add(m, "No personas", NULL, NULL);
+        sx_menu_add(m, _("No personas"), NULL, NULL);
         sx_menu_disable(m, 0);
     }
     sx_menu_on_done(m, menu_free_cb, NULL);
@@ -4128,8 +4136,8 @@ static void dropped(SxWindow *w, char **paths, int n, void *d)
     for (int i = 0; i < n; i++)
         all &= files_put(&ADD.f, paths[i]);
     if (!all) {
-        char t[80];
-        snprintf(t, sizeof t, "No more than %d files in one message.", MOST_FILES);
+        char t[240];
+        snprintf(t, sizeof t, _("No more than %d files in one message."), MOST_FILES);
         room_note(C.room[C.open].id, t);
     }
     tags_show();
@@ -4272,7 +4280,7 @@ static void hold(Room *r, const char *text)
     int i = chat_add_from(r->view, head, 0, shown ? shown : text);
     free(shown);
     chat_set_face(r->view, i, face_of(me));
-    chat_waits(r->view, i, "Esc: edit");
+    chat_waits(r->view, i, _("Esc: edit"));
     chat_to_end(r->view);
     HELD.room = r->id;
     HELD.msg = chat_id(r->view, i);
@@ -4477,7 +4485,7 @@ static void stop_all_clicked(SxWidget *w, void *d)
         persona_stop(1);
     }
     if (!tools_stop_all(msg, sizeof msg) && answer)
-        snprintf(msg, sizeof msg, "Stopped: the answer");
+        snprintf(msg, sizeof msg, _("Stopped: the answer"));
     room_note(C.room[0].id, msg);
     state_show();
 }
@@ -4697,6 +4705,8 @@ static void end_now(SxApp *a, void *d)          /* slynxedit closes */
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "aichatsx"))
+        return 0;
     const char *id = NULL;
     unsigned long into = 0;
     if (argc >= 3 && !strcmp(argv[1], "--code")) {
@@ -4740,8 +4750,6 @@ int main(int argc, char **argv)
             snprintf(two, sizeof two, "%s\n%s", at, new);
             return client("suggest", id, two);
         }
-        if (!strcmp(argv[ai], "-h") || !strcmp(argv[ai], "--help"))
-            return usage(0);
         if (!strcmp(argv[ai], "--stream") && ai + 1 == argc)
             return link_stream();
         if (!strcmp(argv[ai], "--read") && ai + 1 == argc)
@@ -4792,7 +4800,6 @@ int main(int argc, char **argv)
     if (!C.app)
         return 1;
     C.app->embed = (Window) into;
-    textdomain("aichatsx");             /* no such catalogue: English only, also the shared parts, and room names stay as typed */
     read_user();
     C.win = sx_window_new(C.app, "AIchatSX", 465, 570, 270, 225, paint, NULL, NULL);
     if (!C.win)
@@ -4807,18 +4814,18 @@ int main(int argc, char **argv)
     }
     C.win->on_close = win_close;
     C.state = sx_label_new(C.win, "", SX_LABEL_DIM);
-    C.show_hid = sx_button_new(C.win, "Show hidden", SX_BUTTON_NORMAL);
+    C.show_hid = sx_button_new(C.win, _("Show hidden"), SX_BUTTON_NORMAL);
     sx_widget_on_change(C.show_hid, show_hidden_clicked, NULL);
     sx_widget_show(C.show_hid, 0);
-    C.mute = sx_button_new(C.win, "Mute", SX_BUTTON_NORMAL);
+    C.mute = sx_button_new(C.win, _("Mute"), SX_BUTTON_NORMAL);
     sx_widget_on_change(C.mute, mute_clicked, NULL);
-    C.stop_all = sx_button_new(C.win, "Stop all", SX_BUTTON_NORMAL);
+    C.stop_all = sx_button_new(C.win, _("Stop all"), SX_BUTTON_NORMAL);
     sx_widget_on_change(C.stop_all, stop_all_clicked, NULL);
-    sx_widget_tip(C.stop_all, "Personas, the model & every helper marked for it");
+    sx_widget_tip(C.stop_all, _("Personas, the model & every helper marked for it"));
     sx_widget_show(C.stop_all, CODE.key != 0);
-    C.pause = sx_button_new(C.win, "Pause", SX_BUTTON_NORMAL);
+    C.pause = sx_button_new(C.win, _("Pause"), SX_BUTTON_NORMAL);
     sx_widget_on_change(C.pause, pause_clicked, NULL);
-    C.clear = sx_button_new(C.win, "Clear", SX_BUTTON_NORMAL);
+    C.clear = sx_button_new(C.win, _("Clear"), SX_BUTTON_NORMAL);
     sx_widget_on_change(C.clear, clear_clicked, NULL);
     room_add("", 0);
     if (!CODE.key)
@@ -4831,7 +4838,7 @@ int main(int argc, char **argv)
     sx_grip_on_double(C.grip, grip_double, NULL);
     C.input = sx_textbox_new(C.win, "", 3);
     sx_textbox_wrap(C.input, 1);
-    C.send = sx_button_new(C.win, "Send", SX_BUTTON_ACCENT);
+    C.send = sx_button_new(C.win, _("Send"), SX_BUTTON_ACCENT);
     sx_widget_on_change(C.send, send_line, NULL);
     for (int i = 0; i < MOST_FILES; i++) {
         ADD.tag[i] = sx_button_new(C.win, "", SX_BUTTON_NORMAL);
@@ -4841,14 +4848,14 @@ int main(int argc, char **argv)
     sx_window_take_drops(C.win, dropped, NULL);
     C.more = sx_button_new(C.win, "+", SX_BUTTON_NORMAL);
     sx_widget_on_change(C.more, more_clicked, NULL);
-    C.machines = sx_button_new(C.win, "Machines", SX_BUTTON_NORMAL);
+    C.machines = sx_button_new(C.win, _("Machines"), SX_BUTTON_NORMAL);
     sx_widget_on_change(C.machines, machines_clicked, NULL);
-    C.personas = sx_button_new(C.win, CODE.key ? "Invite…" : "Personas", CODE.key ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
+    C.personas = sx_button_new(C.win, CODE.key ? _("Invite…") : _("Personas"), CODE.key ? SX_BUTTON_ACCENT : SX_BUTTON_NORMAL);
     sx_widget_on_change(C.personas, CODE.key ? invite_clicked : personas_clicked, NULL);
     if (CODE.key) {
         chat_on_action(C.room[0].view, work_clicked, NULL);
         CODE.find = sx_button_new(C.win, "", SX_BUTTON_NORMAL);
-        sx_button_set_icon(CODE.find, "edit-find", "Show the message");
+        sx_button_set_icon(CODE.find, "edit-find", _("Show the message"));
         sx_widget_on_change(CODE.find, work_find, NULL);
         sx_widget_show(CODE.find, 0);
         sx_widget_show(C.more, 0);

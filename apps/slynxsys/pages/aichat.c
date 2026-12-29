@@ -289,8 +289,9 @@ static void on_pair(SxWidget *w, void *data)
         form_text(f, _("AIchatSX is not open on this PC. The phone can pair only while the window is open."));
     for (size_t i = 0; i < sx_json_len(at); i++) {      /* one for each network */
         const SxJson *o = sx_json_at(at, i);
-        if (sx_json_len(at) > 1)
-            form_heading(f, sx_json_str_or(sx_json_get(o, "iface"), ""));
+        const char *iface = sx_json_str_or(sx_json_get(o, "iface"), "");
+        if (sx_json_len(at) > 1 && *iface)
+            form_heading(f, iface);
         SxWidget *qr = sys_qr_new(win, sx_json_str_or(sx_json_get(o, "url"), ""));
         if (qr)
             form_tall(f, qr, 0);

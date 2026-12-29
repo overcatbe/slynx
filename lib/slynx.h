@@ -15,8 +15,13 @@
 
 /* translations (gettext, part of glibc): one text domain, "slynx", for every slynx program (po/).
  * _("…") a text people read; N_("…") marks one for xgettext where it can't be translated yet
- * (a static table), _() it where it is shown. */
-#define _(s) gettext(s)
+ * (a static table), _() it where it is shown. "" and NULL give "": gettext("") would give the language
+ * file's header, 277 characters. */
+__attribute__((format_arg(1), unused)) static inline char *sx_gettext(const char *s)
+{
+    return s && *s ? gettext(s) : (char *) "";
+}
+#define _(s) sx_gettext(s)
 #define N_(s) (s)
 
 typedef struct SxApp SxApp;
@@ -117,6 +122,7 @@ SxApp *sx_open(void);                       /* NULL if there is no X display */
 
 /* passwords through the Secret Service (secret.c): slynx-keyring on slynx, any other elsewhere.
  * attrs: key, value, …, NULL. 0: nothing answers, nothing found, or locked (then ask the person). */
+int sx_secret_unlocked(void);           /* one runs & is open; never makes it ask for its password */
 int sx_secret_there(void);              /* a keyring runs (any: KWallet, KeePassXC …) */
 int sx_secret_get(const char *const *attrs, char *out, size_t n);
 int sx_secret_store(const char *label, const char *const *attrs, const char *secret);
@@ -149,6 +155,10 @@ void sx_user_locale_dir(char *out, size_t n);
  * the locale chosen ("" the system's, from LANG), and the language slynx speaks */
 void sx_locale_chosen(char *out, size_t n);
 void sx_language_resolved(char *out, size_t n);
+/* a language's name as its file is called: de, el, es, en (up to 0.6.1) are de_DE, el_GR, es_ES, en_GB; others as they are */
+const char *sx_language_file(const char *code);
+/* what gettext reads for it (LANGUAGE): any language but slynx's own five goes on to English (UK): "pirate:en_GB" */
+void sx_language_chain(const char *code, char *out, size_t n);
 /* a text in your language, "" and NULL as they are (gettext("") would be the catalogue's header):
  * tab names, dropdown choices and tips go through it inside libslynx, so callers mark them N_() */
 const char *sx_tr(const char *text);
@@ -226,7 +236,7 @@ typedef struct {
     int timeout_ms;                     /* -1: the server's; 0: until clicked away */
     int urgent;                         /* urgency critical (a battery about to die) */
     const char *click;                  /* a label for clicking it (the "default" action); NULL none */
-    int wait;                           /* seconds to wait for that click; 0: don't */
+    int wait;                           /* seconds to wait for that click; 0: don't. Without click: > 0 asks if it was shown */
     const char *bus;                    /* the session bus address; NULL: this session's */
 } SxNotify;
 int sx_notify_full(const SxNotify *n);
@@ -345,6 +355,10 @@ int sx_pic_kind(const char *path);                  /* SX_PIC_*: how a picture o
 int sx_pic_is_picture(const char *path);            /* one read by us */
 uint32_t *sx_pic_pixels(const char *path, int box, int *w, int *h);  /* 0xAARRGGBB */
 uint32_t *sx_png_pixels(const char *path, int *w, int *h);            /* at its own size */
+/* a stencil (only white, its transparency the light in it) gets the theme's colours: shadows in focus, light in accent.
+ * Any other picture stays as it is: 0. sx_theme_tint: those two colours as a number, to see a change */
+int sx_pic_stencil(SxApp *app, uint32_t *px, int w, int h);
+unsigned long long sx_theme_tint(SxApp *app);
 uint32_t *sx_svg_pixels(const char *path, int box, const char *css, int *w, int *h);   /* css may be NULL */
 uint32_t *sx_pic_fit(uint32_t *px, int *w, int *h, int box);        /* shrunk, px freed (or kept) */
 uint32_t *sx_pic_media(const char *path, int kind, int box, int timeout_ms, int *w, int *h);
@@ -667,6 +681,7 @@ int sx_code_block_sel(SxWidget *w, SxCodeBlock *b);        /* the one between th
                                                             * (the cursor's column); 2: whole lines, c2 is -1 */
 /* a right click: add() puts the program's own entries first (line: where, from 0) and says how many; the usual ones follow */
 void sx_code_on_menu(SxWidget *w, int (*add)(SxWidget *w, SxMenu *m, int line, void *data), void *data);
+unsigned sx_code_placed(SxWidget *w);   /* goes up when the cursor is put somewhere by hand: a click, the arrows, typing */
 void sx_code_on_pick(SxWidget *w, SxCallback fn, void *data);   /* the mouse selects (at every move, and let go):
                                                             * while a rectangle is shown that is the new one, and no
                                                             * selection is left behind */
@@ -952,6 +967,7 @@ void sx_dropdown_pick(SxWidget *w, int selected);   /* chosen, as a click in its
 
 /* tabs: a row of names, one chosen (accent bar under it); on_change: another was chosen (w_tabs.c) */
 SxWidget *sx_tabs_new(SxWindow *win, const char *const *names, int n, int selected);
+void sx_tabs_name(SxWidget *w, int i, const char *name);     /* tab i's name as it is, not translated: one the user typed */
 int sx_tabs_get(SxWidget *w);                 /* -1: none (only when set so) */
 void sx_tabs_set(SxWidget *w, int selected);
 /* × on each tab (and a middle click): on_close(i), the program decides; marked: ● instead (not saved) */
@@ -983,6 +999,7 @@ typedef struct {
     const char *value;              /* a field with this text (NULL: none) */
     int select_to;                  /* its text selected up to here (-1 all) */
     const char *tick;               /* a tick box under the text (NULL: none) */
+    int ticked;                     /* it's on at first */
     int danger, esc_minus;
     int red;                        /* the last button red, but Enter still on it (Log out, Power off) */
     int secret;                     /* the field is a password: dots, wiped from memory after the answer */
@@ -1286,6 +1303,7 @@ int sx_mkdirs_for(const char *file, int mode);  /* the folders a file will be in
 /* ---- starting programs, the same way everywhere (spawn.c) ---- */
 void sx_spawn(char *const argv[], const char *dir);          /* detached, clean, in dir (else home) */
 void sx_spawn_sh(const char *cmd, const char *dir);          /* through /bin/sh -c */
+int sx_help(int argc, char **argv, const char *page);        /* --help: the Handbook's page opens in slynxsys; 1: main() ends */
 void sx_spawn_terminal(char *const argv[], const char *dir); /* in your terminal; argv NULL: just it */
 const char *sx_terminal(void);      /* slynxsys → Defaults → Terminal, else $TERMINAL, else slynxterm, xterm */
 const char *sx_terminal_run_flag(void);     /* "-e", or the chosen terminal's own ("-x", "--", "") */

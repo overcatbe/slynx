@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
 #define _GNU_SOURCE
-#include "dash.h"
 #include "personas.h"
 #include "llama.h"
 #include <ctype.h>
@@ -318,11 +317,11 @@ static void to_full_sentence(char *s)
 
 static const char *why_not(int code)
 {
-    return code == 7 ? "No chat model is running."
-         : code == 22 ? "The chat model refused the request."
-         : code == 28 ? "No answer in time."
-         : code == 52 || code == 56 || code == 18 ? "The chat model stopped mid-answer."
-         : "The chat model cannot be reached.";
+    return code == 7 ? N_("No chat model is running.")
+         : code == 22 ? N_("The chat model refused the request.")
+         : code == 28 ? N_("No answer in time.")
+         : code == 52 || code == 56 || code == 18 ? N_("The chat model stopped mid-answer.")
+         : N_("The chat model cannot be reached.");
 }
 
 static char *without_head(char *s)
@@ -358,11 +357,11 @@ static void answered(SxApp *a, int code, const char *out, void *d)
         if (all && all[strspn(all, " \t\r\n")])
             done(&WHOSE, all, cut, NULL);
         else
-            done(&WHOSE, NULL, cut, code ? why_not(code) : "The chat model gave no answer.");
+            done(&WHOSE, NULL, cut, code ? why_not(code) : N_("The chat model gave no answer."));
         sx_json_free(j);
         return;
     }
-    char *say = dashes_all(after ? after + 8 : t);     /* no long dashes */
+    char *say = t ? strdup(after ? after + 8 : t) : NULL;
     if (say && !strcmp(sx_json_str_or(sx_json_get(one, "finish_reason"), ""), "length"))
         to_full_sentence(say);
     if (say)
@@ -371,7 +370,7 @@ static void answered(SxApp *a, int code, const char *out, void *d)
     if (words && *words)
         DONE(&WHOSE, words, NULL);
     else
-        DONE(&WHOSE, NULL, code ? why_not(code) : "The chat model gave no answer.");
+        DONE(&WHOSE, NULL, code ? why_not(code) : N_("The chat model gave no answer."));
     free(say);
     sx_json_free(j);
 }
@@ -484,7 +483,7 @@ static int ask(SxApp *app, const ChatPersona *p, const char *rules, const char *
     return ok;
 }
 
-#define NOT_ASKED "persona.txt or curl is missing."
+#define NOT_ASKED N_("persona.txt or curl is missing.")
 
 int persona_ask(SxApp *app, const ChatPersona *p, const char *chat,
                 void (*done)(const ChatPersona *p, const char *answer, const char *why))

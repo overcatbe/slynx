@@ -15,6 +15,6 @@ void face_state(SxWidget *w, int state);                /* FACE_*: the ring */
 void face_badge(SxWidget *w, int on);
 int face_has_badge(SxWidget *w);
 /* a picture cut round, d pixels across (the corners see-through); NULL: not one we read */
-SxImage *face_round_image(SxApp *a, const char *path, int d);
+SxImage *face_round_image(SxApp *a, const char *path, int d);     /* a stencil in the theme's colours */
 
 #endif

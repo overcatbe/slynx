@@ -83,7 +83,7 @@ int sx_notify_full(const SxNotify *n)
     dbus_message_iter_close_container(&it, &d);
     dbus_message_iter_append_basic(&it, DBUS_TYPE_INT32, &timeout);
 
-    if (!n->click || n->wait <= 0) {    /* sent and forgotten */
+    if (n->wait <= 0) {    /* sent and forgotten */
         dbus_message_set_no_reply(m, TRUE);
         dbus_connection_send(c, m, NULL);
         dbus_connection_flush(c);
@@ -104,6 +104,8 @@ int sx_notify_full(const SxNotify *n)
         dbus_message_unref(r);
     dbus_error_free(&err);
     int result = id ? 1 : 0;
+    if (!n->click)                      /* only: did somebody show it */
+        id = 0;
     time_t until = time(NULL) + n->wait;
     while (id && time(NULL) < until && dbus_connection_read_write(c, 1000)) {
         DBusMessage *s;

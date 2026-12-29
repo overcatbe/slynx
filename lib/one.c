@@ -36,11 +36,19 @@ static int one_path(const char *name, struct sockaddr_un *a)
                        : sx_fits(a->sun_path, "/tmp/%s-%u.sock", name, (unsigned) getuid());
 }
 
+/* the other end is a program of the same user: without a runtime folder of your own the socket is in /tmp, for all */
+static int same_user(int fd)
+{
+    struct ucred who;
+    socklen_t l = sizeof who;
+    return getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &who, &l) == 0 && who.uid == getuid();
+}
+
 static int reach(const char *name)      /* the one that runs; -1 none */
 {
     struct sockaddr_un a;
     int fd = one_path(name, &a) ? socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0) : -1;
-    if (fd >= 0 && connect(fd, (struct sockaddr *) &a, sizeof a) != 0) {
+    if (fd >= 0 && (connect(fd, (struct sockaddr *) &a, sizeof a) != 0 || !same_user(fd))) {
         close(fd);
         fd = -1;
     }
@@ -70,6 +78,10 @@ static void asked(SxApp *app, void *data)
     int fd = accept4(o->fd, NULL, NULL, SOCK_CLOEXEC);
     if (fd < 0)
         return;
+    if (!same_user(fd)) {
+        close(fd);
+        return;
+    }
     struct timeval tv = { 1, 0 };       /* a line, at once; never waited for long */
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     static char line[70000];            /* (a mailto: can be long) */

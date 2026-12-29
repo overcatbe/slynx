@@ -856,7 +856,7 @@ static void open_dirs_left(void)
             continue;
         char *end;
         long pid = strtol(e->d_name + 10, &end, 10);
-        if (*end || pid <= 0 || (kill((pid_t) pid, 0) != 0 && errno == ESRCH)) {
+        if ((*end && *end != '-') || pid <= 0 || (kill((pid_t) pid, 0) != 0 && errno == ESRCH)) {
             char p[700];
             struct stat st;
             snprintf(p, sizeof p, "%s/%s", base, e->d_name);
@@ -878,8 +878,8 @@ static int open_dir_ready(void)
         mail_copy(base, sizeof base, rt);
     else
         snprintf(base, sizeof base, "/tmp");
-    snprintf(OPEN_DIR, sizeof OPEN_DIR, "%s/slynxmail-%d", base, (int) getpid());
-    if (mkdir(OPEN_DIR, 0700) && errno != EEXIST) {
+    snprintf(OPEN_DIR, sizeof OPEN_DIR, "%s/slynxmail-%d-XXXXXX", base, (int) getpid());
+    if (!mkdtemp(OPEN_DIR)) {           /* always a new one, 0700: never a folder somebody put there */
         *OPEN_DIR = 0;
         return 0;
     }
@@ -1473,7 +1473,7 @@ static void sl_fill(void)
     const char *TIP[] = { _("Off the list") };
     for (int i = 0; i < SL.ns; i++)
         sx_list_row_actions(SL.list, i, ICON, TIP, 1);
-    char t[200];
+    char t[400];
     snprintf(t, sizeof t, ngettext("%d entry. Spam (⊘) puts a sender here: the address, and its domain for Junk.",
                                    "%d entries. Spam (⊘) puts a sender here: the address, and its domain for Junk.",
                                    (unsigned long) SL.n), SL.n);
@@ -3331,6 +3331,8 @@ static void asked(char *line)               /* by a second slynxmail */
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxmail"))
+        return 0;
     /* a server that hangs up while we write (IMAP, SMTP): the write fails and the sync says so;
      * without this the kernel's SIGPIPE ended slynxmail on the spot. Programs we start get it
      * back (sx_spawn, sx_run) */

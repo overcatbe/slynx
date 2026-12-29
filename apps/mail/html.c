@@ -103,7 +103,7 @@ static void plain_value(const char *v, char *out, size_t n)
 }
 
 /* styles: no url() to the outside, no expression(), no @import */
-static void style_clean(Buf *b, const char *s, size_t n)
+static void style_pass(Buf *b, const char *s, size_t n)
 {
     for (size_t i = 0; i < n;) {
         if (n - i >= 4 && !strncasecmp(s + i, "url(", 4)) {
@@ -119,9 +119,9 @@ static void style_clean(Buf *b, const char *s, size_t n)
             i += 4;
             continue;
         }
-        if (n - i >= 11 && !strncasecmp(s + i, "expression(", 11)) {
-            puts_(b, "x-gone(");
-            i += 11;
+        if (n - i >= 11 && (!strncasecmp(s + i, "expression(", 11) || !strncasecmp(s + i, "image-set(", 10))) {
+            puts_(b, "x-gone(");        /* image-set("https://…") loads without url( */
+            i += tolower((unsigned char) s[i]) == 'e' ? 11 : 10;
             continue;
         }
         if (n - i >= 7 && !strncasecmp(s + i, "@import", 7)) {
@@ -132,6 +132,51 @@ static void style_clean(Buf *b, const char *s, size_t n)
         put(b, s + i, 1);
         i++;
     }
+}
+
+/* CSS may write a letter as \75 or \u: a browser reads \75rl( as url(. So these letters first, then the pass above.
+ * Only letters & the - of image-set: any other character written so (a quote, a bracket) stays as it is, there it means itself */
+static void style_clean(Buf *b, const char *s, size_t n)
+{
+    char *t = malloc(2 * n + 1);
+    size_t k = 0;
+    if (!t)
+        return;                         /* no style rather than an unread one */
+    for (size_t i = 0; i < n;) {
+        if (s[i] == '\\' && i + 1 < n) {
+            size_t j = i + 1, hex;
+            unsigned c = 0;
+            while (j < n && j < i + 7 && isxdigit((unsigned char) s[j])) {
+                c = c * 16 + (unsigned) (isdigit((unsigned char) s[j]) ? s[j] - '0' : tolower((unsigned char) s[j]) - 'a' + 10);
+                j++;
+            }
+            hex = j;
+            if (j == i + 1)             /* \ and the character itself */
+                c = (unsigned char) s[j++];
+            else if (j < n && s[j] == '\r' && j + 1 < n && s[j + 1] == '\n')
+                j += 2;                 /* one space after the number belongs to it */
+            else if (j < n && isspace((unsigned char) s[j]))
+                j++;
+            if (c < 128 && (isalpha((int) c) || c == '-')) {
+                t[k++] = (char) c;
+                i = j;
+                continue;
+            }
+            if (hex > i + 1) {          /* a number stays one: with its space, or a letter undone after it would join it */
+                memcpy(t + k, s + i, hex - i);
+                k += hex - i;
+                t[k++] = ' ';
+                i = j;
+                continue;
+            }
+            t[k++] = s[i++];            /* as it is, both: \\ isn't the start of another one */
+            t[k++] = s[i++];
+            continue;
+        }
+        t[k++] = s[i++];
+    }
+    style_pass(b, t, k);
+    free(t);
 }
 
 static void attr_put(Buf *b, const char *name, const char *val)

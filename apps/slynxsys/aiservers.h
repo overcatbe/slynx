@@ -30,6 +30,8 @@ extern const AiTested TESTED_LLAMA, TESTED_SD, TESTED_WHISPER;
 int ai_server_line(const char *program, const AiTested *tested, char *out, size_t n);
 /* the same in two halves: the version (out, "" when not known) & what it's built for (Vulkan, CUDA, ROCm, CPU, "") */
 int ai_server_parts(const char *program, const AiTested *tested, char *out, size_t n, char *built_out, size_t bn);
+/* only what it's built for ("" not known): nothing is started, for gpufit.c */
+void ai_built_for(const char *program, char *out, size_t n);
 /* all three as a text to read & copy: version, date, address, the commands that build it (AI → Check → Tested versions) */
 void ai_tested_text(char *out, size_t n);
 /* 1 older than the tested one, 0 not, -1 not known (no source folder beside it) */

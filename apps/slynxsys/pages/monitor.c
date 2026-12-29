@@ -152,7 +152,7 @@ static void graphs_paint(SxWidget *w, SxCanvas *c)
         case 1:
             sys_bytes(l->mem_total - l->mem_avail, b1, sizeof b1);
             sys_bytes(l->mem_total, b2, sizeof b2);
-            snprintf(now, sizeof now, "%s of %s", b1, b2);
+            snprintf(now, sizeof now, _("%s of %s"), b1, b2);
             panel(c, a, x, y, pw, ph, _("MEMORY"), now, P.mem, NULL, 100);
             break;
         case 2:
@@ -262,7 +262,7 @@ static void read_now(void)
     if (P.n_hist < HIST)
         P.n_hist++;
     P.n_procs = hw_procs(P.procs, MAX_PROCS);
-    char h[200], root[32];
+    char h[400], root[32];
     sys_bytes(l->root_free, root, sizeof root);
     snprintf(h, sizeof h, _("%d processes   ·   %d threads   ·   %s free on /   ·   read every second while this tab is open"),
              P.n_procs, l->cores, root);

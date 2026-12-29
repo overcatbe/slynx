@@ -231,6 +231,20 @@ void sx_spawn(char *const argv[], const char *dir)
         waitpid(p, NULL, 0);
 }
 
+int sx_help(int argc, char **argv, const char *page)
+{
+    if (argc < 2 || (strcmp(argv[1], "--help") && strcmp(argv[1], "-h")))
+        return 0;
+    const char *d = getenv("DISPLAY");
+    char to[80];
+    snprintf(to, sizeof to, "doc/%s", page);
+    if (d && *d)
+        sx_spawn((char *const[]) { "slynxsys", "--page", to, NULL }, NULL);
+    else
+        fprintf(stderr, "%s: no X display\n", argv[0]);
+    return 1;
+}
+
 void sx_spawn_sh(const char *cmd, const char *dir)
 {
     char *argv[] = { "/bin/sh", "-c", (char *) cmd, NULL };

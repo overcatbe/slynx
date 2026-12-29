@@ -7,6 +7,7 @@
 #define _GNU_SOURCE
 #include "cal.h"
 #include <errno.h>
+#include <ctype.h>
 #include <langinfo.h>
 #include <limits.h>
 #include <stdio.h>
@@ -14,12 +15,12 @@
 #include <string.h>
 #include <time.h>
 
-enum { L_TITLE, L_LIST, L_DATE, L_FROM, L_LAST, L_REPEAT, L_NOTE, N_LAB };
+enum { L_TITLE, L_LIST, L_DATE, L_FROM, L_LAST, L_REPEAT, L_REMIND, L_CAT, L_NOTE, N_LAB };
 
 static struct {
     SxApp *a;
     SxWindow *win, *parent;
-    SxWidget *lab[N_LAB], *title, *list, *date, *b_date, *wday, *allday, *from, *dash, *to, *last, *b_last, *lwday, *repeat, *count, *note;
+    SxWidget *lab[N_LAB], *title, *list, *date, *b_date, *wday, *allday, *from, *dash, *to, *last, *b_last, *lwday, *every, *times, *repeat, *count, *remind, *rdays, *rtext, *cat, *note;
     SxWidget *err, *b_del, *b_cancel, *b_save;
     int li;                                 /* the list it's in now (-1 new) */
     CalKey key;                             /* the date being edited */
@@ -27,6 +28,8 @@ static struct {
     char (*files)[1024];                    /* the lists as the dropdown shows them (they move on a reload) */
     int n_files;
     int odd;                                /* its rule: as imported */
+    SxSuggest *cats;                        /* the categories used before, under the field */
+    char *cat_was, *times_was;              /* these two as their fields showed them: untouched, the date's own stays */
     char *was;                              /* what its fields said when it opened */
 } E;
 
@@ -91,10 +94,32 @@ static int parse_date(const char *s, long *day)
     return read_date(s, day) == 1;
 }
 
-static int parse_time(const char *s, int *min)      /* 14:00, 14.00, 1400, 14 */
+static int parse_time(const char *text, int *min)   /* 14:00, 14.00, 1400, 14; 2:00 PM, 2pm, 2 p.m. */
 {
-    int h = 0, m = 0;
-    char extra;
+    int h = 0, m = 0, half = 0;             /* half: 1 AM, 2 PM */
+    char extra, s[32];
+    size_t k = 0;
+    for (const char *p = text; *p; p++) {
+        if (isalpha((unsigned char) *p)) {
+            int c = tolower((unsigned char) *p);
+            if (half ? c != 'm' : c != 'a' && c != 'p')
+                return 0;
+            if (half) {                     /* its m: nothing more after it */
+                p += 1 + (p[1] == '.');
+                if (p[strspn(p, " ")])
+                    return 0;
+                break;
+            }
+            half = c == 'a' ? 1 : 2;
+            if (p[1] == '.')
+                p++;
+        } else if (half ? *p != ' ' : k + 1 < sizeof s) {
+            if (half)
+                return 0;
+            s[k++] = *p;
+        }
+    }
+    s[k] = 0;
     if (sscanf(s, " %d:%d %c", &h, &m, &extra) != 2 && sscanf(s, " %d.%d %c", &h, &m, &extra) != 2) {
         int v;
         if (sscanf(s, " %d %c", &v, &extra) != 1)
@@ -103,6 +128,11 @@ static int parse_time(const char *s, int *min)      /* 14:00, 14.00, 1400, 14 */
             h = v / 100, m = v % 100;
         else
             h = v, m = 0;
+    }
+    if (half) {
+        if (h < 1 || h > 12)
+            return 0;
+        h = h % 12 + (half == 2 ? 12 : 0);
     }
     if (h < 0 || h > 24 || m < 0 || m > 59 || (h == 24 && m))
         return 0;
@@ -231,16 +261,57 @@ static void gone(SxWindow *w, void *d)
 {
     (void) w, (void) d;
     free(E.files);
-    free(E.was);
+    free(E.was), free(E.cat_was), free(E.times_was);
+    E.cat_was = E.times_was = NULL;
+    if (E.cats)
+        sx_suggest_free(E.cats);
+    E.cats = NULL;
     E.was = NULL;
     E.files = NULL, E.n_files = 0;
     E.win = NULL;
+}
+
+/* the categories used in any list, each once, offered under the field */
+static void cats_offer(const CalList *L, int n)
+{
+    char **w = NULL;
+    int nw = 0;
+    for (int i = 0; i < n; i++)
+        for (int k = 0; k < L[i].n; k++)
+            for (const char *p = L[i].ev[k].cat; p && *p;) {
+                p += strspn(p, " ,");
+                size_t l = strcspn(p, ",");
+                int there = !l;
+                for (int j = 0; j < nw && !there; j++)
+                    there = strlen(w[j]) == l && !strncmp(w[j], p, l);
+                char **m = there ? NULL : realloc(w, sizeof *w * (size_t) (nw + 1));
+                if (m) {
+                    w = m;
+                    if ((w[nw] = strndup(p, l)))
+                        nw++;
+                }
+                p += l;
+            }
+    E.cats = sx_suggest_new(E.win, (const char *const *) w, nw);
+    if (E.cats) {
+        sx_suggest_list(E.cats, ',');
+        sx_suggest_attach(E.cats, E.cat, NULL, NULL);
+    }
+    for (int j = 0; j < nw; j++)
+        free(w[j]);
+    free(w);
 }
 
 static void on_cancel(SxWidget *w, void *d)
 {
     (void) w, (void) d;
     close_now();
+}
+
+static int every_now(void)                  /* every so many days, weeks … */
+{
+    int v = atoi(sx_entry_get(E.times));
+    return v < 1 ? 1 : v > 999 ? 999 : v;
 }
 
 /* the fields into e (a copy): 0 and a word in the window when something doesn't fit */
@@ -267,7 +338,7 @@ static int fields_into(CalEvent *e, const CalEvent *was)
         const char *to = sx_entry_get(E.to);
         int no_end = last == start && !to[strspn(to, " ")];     /* left empty: no end */
         if (!parse_time(sx_entry_get(E.from), &smin) || (!no_end && !parse_time(to, &emin))) {
-            say(_("The times: as 14:00."));
+            say(sx_hours12() ? _("The times: as 2:00 PM.") : _("The times: as 14:00."));
             return 0;
         }
         if (no_end)
@@ -281,24 +352,52 @@ static int fields_into(CalEvent *e, const CalEvent *was)
     e->title = strdup(title);
     free(e->note);
     e->note = strdup(sx_textbox_get(E.note));
+    char cat[1024];                         /* (picked from the list it ends with ", ") */
+    snprintf(cat, sizeof cat, "%s", sx_entry_get(E.cat) + strspn(sx_entry_get(E.cat), " ,"));
+    for (size_t k = strlen(cat); k && strchr(" ,", cat[k - 1]); k--)
+        cat[k - 1] = 0;
+    if (!E.cat_was || strcmp(sx_entry_get(E.cat), E.cat_was)) {
+        free(e->cat), free(e->cat_as);
+        e->cat = *cat ? strdup(cat) : NULL;
+        e->cat_as = NULL;
+    }
     int rep = sx_dropdown_get(E.repeat), freq = rep >= 0 && rep <= 4 ? rep : 0;
     int changed = !was || was->start != start || was->end != last || was->allday != allday ||
                   (!allday && (was->smin != smin || was->emin != emin));
     if (rep == 5 && E.odd) {
         ;                                   /* as imported: its rule stays */
     } else if (!was || was->odd || was->freq != freq) {
-        e->freq = freq, e->odd = 0, e->interval = 1, e->count = 0, e->until = 0;
+        e->freq = freq, e->odd = 0, e->interval = freq ? every_now() : 1, e->count = 0, e->until = 0;
         e->wdays = 0, e->nth = 0, e->monthday = 0, e->month = 0;
         changed = 1;
     } else if (changed && freq == REP_WEEKLY && e->wdays == 1u << cal_weekday(was->start)) {
         e->wdays = 0;                       /* moved to another weekday: that one */
     }
+    if (e->freq && !e->odd && e->interval != every_now() && (!E.times_was || strcmp(sx_entry_get(E.times), E.times_was))) {     /* the rest of its rule stays */
+        e->interval = every_now();
+        changed = 1;
+    }
     e->start = start, e->end = last, e->allday = allday;
     e->smin = allday ? 0 : smin, e->emin = allday ? 0 : emin;
     e->count_years = sx_check_get(E.count);
+    int rd = atoi(sx_entry_get(E.rdays));
+    e->remind = sx_check_get(E.remind) ? (rd < 0 ? 0 : rd > 365 ? 365 : rd) + 1 : 0;
     if (changed)
         e->touched = 1;
     return 1;
+}
+
+static void repeat_changed(SxWidget *w, void *d)     /* never, or as in the file: no number */
+{
+    (void) w, (void) d;
+    int rep = sx_dropdown_get(E.repeat);
+    sx_widget_disable(E.times, rep < 1 || rep > 4);
+}
+
+static void remind_changed(SxWidget *w, void *d)
+{
+    (void) w, (void) d;
+    sx_widget_disable(E.rdays, !sx_check_get(E.remind));
 }
 
 static void on_save(SxWidget *w, void *d)
@@ -447,9 +546,9 @@ static void on_delete(SxWidget *w, void *d)
 static char *fields_now(void)                /* all of them in one text (malloc'd) */
 {
     char *t = NULL;
-    if (asprintf(&t, "%s\n%d\n%s\n%d\n%s\n%s\n%s\n%d\n%d\n%s", sx_entry_get(E.title), sx_dropdown_get(E.list),
+    if (asprintf(&t, "%s\n%d\n%s\n%d\n%s\n%s\n%s\n%d\n%s\n%d\n%d\n%s\n%s\n%s", sx_entry_get(E.title), sx_dropdown_get(E.list),
                  sx_entry_get(E.date), sx_check_get(E.allday), sx_entry_get(E.from), sx_entry_get(E.to),
-                 sx_entry_get(E.last), sx_dropdown_get(E.repeat), sx_check_get(E.count), sx_textbox_get(E.note)) < 0)
+                 sx_entry_get(E.last), sx_dropdown_get(E.repeat), sx_entry_get(E.times), sx_check_get(E.count), sx_check_get(E.remind), sx_entry_get(E.rdays), sx_entry_get(E.cat), sx_textbox_get(E.note)) < 0)
         return NULL;
     return t;
 }
@@ -545,10 +644,30 @@ static void layout(SxWindow *w, void *d)
     sx_widget_place(E.lwday, px + ch + pad, y + (ch - bh) / 2, w->w - pad - px - ch - pad, bh);
     y += ch + pad / 2;
     ROW(L_REPEAT);
-    sx_widget_place(E.repeat, fx, y, sx_pt(a, 165) < fw ? sx_pt(a, 165) : fw, ch);
+    sx_widget_size(E.every, &bw, &bh);      /* every [2] [weeks] */
+    sx_widget_place(E.every, fx, y + (ch - bh) / 2, bw, bh);
+    int nx = fx + bw + pad;
+    sx_widget_size(E.times, &bw, &bh);
+    sx_widget_place(E.times, nx, y, bw, ch);
+    nx += bw + pad / 2;
+    int rw = w->w - pad - nx, most = sx_pt(a, E.odd ? 165 : 97.5);
+    sx_widget_place(E.repeat, nx, y, most < rw ? most : rw, ch);
     sx_widget_size(E.count, &bw, &bh);
     y += ch + pad / 2;
     sx_widget_place(E.count, fx, y + (ch - bh) / 2, bw, bh);
+    y += ch + pad / 2;
+    ROW(L_REMIND);                          /* [x] [10] days before and on the day */
+    sx_widget_size(E.remind, &bw, &bh);
+    sx_widget_place(E.remind, fx, y + (ch - bh) / 2, bw, bh);
+    nx = fx + bw + pad / 2;
+    sx_widget_size(E.rdays, &bw, &bh);
+    sx_widget_place(E.rdays, nx, y, bw, ch);
+    nx += bw + pad / 2;
+    sx_widget_size(E.rtext, &bw, &bh);
+    sx_widget_place(E.rtext, nx, y + (ch - bh) / 2, w->w - pad - nx, bh);
+    y += ch + pad / 2;
+    ROW(L_CAT);
+    sx_widget_place(E.cat, fx, y, fw < sx_pt(a, 195) ? fw : sx_pt(a, 195), ch);
     y += ch + pad / 2;
     ROW(L_NOTE);
     int by = w->h - pad - ch, eh;
@@ -610,15 +729,15 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day
     }
     E.li = from;
     E.odd = e && e->odd;
-    E.win = sx_window_new(a, e ? _("A date") : _("A new date"), 420, 420, 345,
-                          345, paint, NULL, NULL);
+    E.win = sx_window_new(a, e ? _("A date") : _("A new date"), 420, 480, 345,
+                          405, paint, NULL, NULL);
     if (!E.win)
         return;
     E.win->on_destroy = gone;
     E.win->on_key = on_key;
     E.win->on_close = on_close;
     static const char *const LAB[] = { N_("Title"), N_("List"), N_("Day"), N_("Time"), N_("Last day"), N_("Repeats"),
-                                       N_("Note") };
+                                       N_("Reminder"), N_("Category"), N_("Note") };
     for (int i = 0; i < N_LAB; i++)
         E.lab[i] = sx_label_new(E.win, _(LAB[i]), SX_LABEL_NORMAL);
     E.title = sx_entry_new(E.win, e ? e->title : "", _("Anna's birthday, the dentist …"));
@@ -639,15 +758,17 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day
     E.wday = sx_label_new(E.win, "", SX_LABEL_DIM);
     E.allday = sx_check_new(E.win, _("All day"), e ? e->allday : 1);
     sx_widget_on_change(E.allday, allday_changed, NULL);
-    char f1[16] = "09:00", f2[16] = "10:00";
+    char f1[16], f2[16];
+    cal_time_text(9 * 60, f1, sizeof f1);
+    cal_time_text(10 * 60, f2, sizeof f2);
     if (e && !e->allday) {
-        snprintf(f1, sizeof f1, "%02d:%02d", e->smin / 60, e->smin % 60);
+        cal_time_text(e->smin, f1, sizeof f1);
         if (e->end == e->start && e->emin == e->smin)
             f2[0] = 0;                      /* no end */
         else
-            snprintf(f2, sizeof f2, "%02d:%02d", e->emin / 60 % 25, e->emin % 60);
+            cal_time_text(e->emin, f2, sizeof f2);
     }
-    E.from = sx_entry_new(E.win, f1, "14:00");
+    E.from = sx_entry_new(E.win, f1, sx_hours12() ? "2:00 PM" : "14:00");
     E.dash = sx_label_new(E.win, "–", SX_LABEL_NORMAL);
     E.to = sx_entry_new(E.win, f2, "");
     char lt[32] = "";
@@ -660,14 +781,34 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day
     sx_widget_on_change(E.last, date_typed, NULL);
     E.b_last = month_button();
     E.lwday = sx_label_new(E.win, "", SX_LABEL_DIM);
-    rep_names[0] = _("Never");
-    rep_names[1] = _("Every day");
-    rep_names[2] = _("Every week");
-    rep_names[3] = _("Every month");
-    rep_names[4] = _("Every year");
+    rep_names[0] = _("never");
+    rep_names[1] = _("days");
+    rep_names[2] = _("weeks");
+    rep_names[3] = _("months");
+    rep_names[4] = _("years");
     rep_names[5] = _("As in the file (shown once)");
+    /* TRANSLATORS: before a number and a word from the list: every [2] [weeks] */
+    E.every = sx_label_new(E.win, _("every"), SX_LABEL_NORMAL);
+    char iv[16];
+    snprintf(iv, sizeof iv, "%d", e && e->freq && !e->odd && e->interval > 0 ? e->interval : 1);
+    E.times = sx_entry_new(E.win, iv, "1");
+    sx_entry_digits(E.times, 1);
+    sx_entry_spin(E.times, 1, 999);
+    sx_entry_chars(E.times, 3);
     E.repeat = sx_dropdown_new(E.win, rep_names, E.odd ? 6 : 5, E.odd ? 5 : e ? e->freq : REP_NONE);
+    sx_widget_on_change(E.repeat, repeat_changed, NULL);
     E.count = sx_check_new(E.win, _("Show age: “Anna (36)”"), e && e->count_years);
+    E.remind = sx_check_new(E.win, "", e && e->remind);
+    sx_widget_on_change(E.remind, remind_changed, NULL);
+    snprintf(iv, sizeof iv, "%d", e && e->remind ? e->remind - 1 : 1);
+    E.rdays = sx_entry_new(E.win, iv, "0");
+    sx_entry_digits(E.rdays, 1);
+    sx_entry_spin(E.rdays, 0, 365);
+    sx_entry_chars(E.rdays, 3);
+    /* TRANSLATORS: behind a number: [10] days before and on the day */
+    E.rtext = sx_label_new(E.win, _("days before & on the day"), SX_LABEL_NORMAL);
+    E.cat = sx_entry_new(E.win, e && e->cat ? e->cat : "", "");
+    cats_offer(L, n);
     E.note = sx_textbox_new(E.win, e && e->note ? e->note : "", 3);
     sx_textbox_wrap(E.note, 1);
     sx_textbox_links(E.note, 1);
@@ -682,7 +823,10 @@ void edit_open(SxApp *a, SxWindow *parent, int list, const CalKey *key, long day
     sx_widget_tip(E.b_save, _("Ctrl+Enter"));
     E.win->layout = layout;
     allday_changed(NULL, NULL);
+    repeat_changed(NULL, NULL);
+    remind_changed(NULL, NULL);
     E.was = fields_now();
+    E.cat_was = strdup(sx_entry_get(E.cat)), E.times_was = strdup(sx_entry_get(E.times));
     sx_window_focus(E.win, E.title);
     E.win->on_focus = on_focus;
     show_days();

@@ -1191,13 +1191,9 @@ static void open_look(const char *path)     /* <home>/looks/<name>.txt */
 
 int main(int argc, char **argv)
 {
-    sx_language_init();
-    if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        printf("usage: slynxart [look file | --for persona folder]\n"
-               "       pictures with your own AI; a look file opens that look, --for: Save as… starts on\n"
-               "       that persona\n");
+    if (sx_help(argc, argv, "slynxart"))
         return 0;
-    }
+    sx_language_init();
     if (argc > 1 && !strcmp(argv[1], "--version")) {
         char v[600];
         sx_version_text(v, sizeof v);

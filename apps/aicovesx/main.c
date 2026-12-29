@@ -965,6 +965,7 @@ static void start_now(int i)
         ok = llama_start(&A.l[i], msg, sizeof msg);
     }
     if (ok) {
+        *A.running = 0;                 /* the one before is gone: your next message waits for this one */
         A.starting = i;
         A.ticks = 0;
         if (A.log && !is_remote(i))
@@ -1082,7 +1083,7 @@ static int model_wanted(void)
         return 1;
     if (running_index() == sel)
         return 1;
-    if (A.pic_of >= 0 || voice_say_busy()) {   /* the answer's picture or voice is being made: the model
+    if (A.pic_of >= 0 || voice_say_making()) { /* the answer's picture or voice is being made: the model
                                                 * comes after them (model_back), never cutting them off */
         A.bring_back = 1;
         return 1;
@@ -1409,7 +1410,7 @@ static void end_answer(const char *error)
 }
 
 /* Voice on: an answer read aloud by itself (after its picture, when it gets one) */
-/* the answer's steps are done (its picture, its voice): the chat model back, when one of them made it
+/* the answer's steps are done (its picture, its voice made, not yet heard): the chat model back, when one of them made it
  * step aside on this machine's GPU and you didn't stop it yourself; the next message doesn't wait */
 static void model_back(void)
 {
@@ -1647,39 +1648,56 @@ static void speak_off(void)
     show_model();                       /* the ring, the voice's part */
 }
 
+/* a sound that is made: its message has its ▶, and what it is in its "made". As soon as it plays, so a Stop or the next
+ * answer can't lose it; at the end once more (no player: then only here) */
+static void keep_sound(const char *file)
+{
+    if (!SPEAK.chat)
+        return;
+    chat_set_sound(SPEAK.chat, SPEAK.i, 1);
+    int who = -1;
+    for (int k = 0; k < A.np && who < 0; k++)
+        if (A.chats[k] == SPEAK.chat)
+            who = k;
+    if (who >= 0) {
+        char where[1300];
+        chat_folder(who, where, sizeof where);
+        size_t wl = strlen(where);
+        char *rec = voice_take_record();    /* a new take: what it was made from (only played: none) */
+        SxJson *snd = rec ? sx_json_parse(rec, (size_t) -1, NULL) : NULL;
+        free(rec);
+        if (snd) {
+            sx_json_set(snd, "file", sx_json_new_string(!strncmp(file, where, wl) && file[wl] == '/'
+                                                            ? file + wl + 1 : file));
+            made_put(SPEAK.chat, SPEAK.i, "sound", snd);
+            history_save(&A.p[who], A.files[who], SPEAK.chat, A.tools[who]);
+        }
+    }
+}
+
+static void voice_made(const char *file, void *data)
+{
+    if ((int) (intptr_t) data == SPEAK.token)
+        keep_sound(file);
+    model_back();                       /* the voice server is free */
+}
+
 /* the voice heard to the end (voice_say plays it itself), stopped (both NULL), or not made (why) */
 static void spoken(const char *file, const char *why, void *data)
 {
     int token = (int) (intptr_t) data;
     if (token != SPEAK.token) {     /* stopped, or another one since: the sound stays for later */
         show_model();               /* the ring and the voice's part: as it is now */
+        if (!voice_say_making() && A.pic_of < 0)
+            model_back();           /* stopped while it was made: the chat model all the same */
         return;
     }
     if (!file && why)
         tell("%s", why);
-    if (file && SPEAK.chat) {           /* made: its ▶ is there now, and what it is in its "made" */
-        chat_set_sound(SPEAK.chat, SPEAK.i, 1);
-        int who = -1;
-        for (int k = 0; k < A.np && who < 0; k++)
-            if (A.chats[k] == SPEAK.chat)
-                who = k;
-        if (who >= 0) {
-            char where[1300];
-            chat_folder(who, where, sizeof where);
-            size_t wl = strlen(where);
-            char *rec = voice_take_record();    /* a new take: what it was made from (only played: none) */
-            SxJson *snd = rec ? sx_json_parse(rec, (size_t) -1, NULL) : NULL;
-            free(rec);
-            if (snd) {
-                sx_json_set(snd, "file", sx_json_new_string(!strncmp(file, where, wl) && file[wl] == '/'
-                                                                ? file + wl + 1 : file));
-                made_put(SPEAK.chat, SPEAK.i, "sound", snd);
-                history_save(&A.p[who], A.files[who], SPEAK.chat, A.tools[who]);
-            }
-        }
-    }
+    if (file)
+        keep_sound(file);
     speak_off();
-    model_back();                       /* the voice is done: the chat model back if it stepped aside */
+    model_back();                       /* not made, or no player: the chat model back if it stepped aside */
 }
 
 static void speak_progress(int at, int n, void *data)
@@ -4575,7 +4593,7 @@ static void know_tip(int who)
 {
     long tokens = 0;
     int n = knowledge_count(&A.p[who], &tokens);
-    char how[300], num[32];
+    char how[500], num[32];
     if (!n)
         snprintf(how, sizeof how, "%s", _("None yet: Add… text, Markdown, PDF, EPUB or Word files in the window this opens."));
     else {
@@ -5520,14 +5538,9 @@ int app_start_for(const Persona *p, char *why, size_t n)
 
 int main(int argc, char **argv)
 {
-    sx_language_init();
-    if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        printf("usage: aicovesx                 chat with your personas (~/AIcoveSX/personas)\n"
-               "       aicovesx --job P/J       run persona P's job J now, without a window (cron does)\n"
-               "       aicovesx --open P/CHAT   open persona P's saved chat (in the AIcoveSX that runs)\n"
-               "       aicovesx --cron-sync     write the jobs into your crontab again\n");
+    if (sx_help(argc, argv, "aicovesx"))
         return 0;
-    }
+    sx_language_init();
     if (argc > 2 && !strcmp(argv[1], "--job")) {     /* no window: cron runs this */
         char pj[300];
         snprintf(pj, sizeof pj, "%s", argv[2]);
@@ -5555,6 +5568,7 @@ int main(int argc, char **argv)
     if (!A.app)
         return 1;
     aitools_on_say(picture_says);
+    voice_on_made(voice_made);
     move_in();                      /* once: a persona's voice and LoRA into its own folder */
     A.pic_of = A.web_for = -1;          /* no picture, no search under way */
     A.np = personas_load(&A.p);

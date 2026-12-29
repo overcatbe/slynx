@@ -172,6 +172,9 @@ static int fill(Conn *c)
     }
 }
 
+/* the longest real lines are lists of all a folder's mails, about 8 bytes for each; mails themselves aren't lines */
+#define LINE_MAX_BYTES ((size_t) 16 << 20)
+
 int conn_line(Conn *c, char **line, size_t *cap)
 {
     size_t n = 0;
@@ -180,6 +183,8 @@ int conn_line(Conn *c, char **line, size_t *cap)
             return -1;
         char *nl = memchr(c->buf + c->at, '\n', c->len - c->at);
         size_t take = nl ? (size_t) (nl - (c->buf + c->at)) + 1 : c->len - c->at;
+        if (n + take > LINE_MAX_BYTES)
+            return -1;                  /* no server's line is that long: it would fill the memory */
         if (n + take + 1 > *cap) {
             size_t nc = *cap ? *cap : 1024;
             while (nc < n + take + 1)

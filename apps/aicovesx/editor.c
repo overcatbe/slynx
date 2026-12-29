@@ -140,14 +140,30 @@ int editor_is_open(const char *id)
 typedef struct {
     SxWidget base;
     SxImage *im;
-    char letter[8];
+    char letter[8], *path;
+    unsigned long long tint;        /* the theme's colours it was made in */
 } Face;
+
+static void face_load(SxApp *a, Face *f)
+{
+    int w, h;
+    uint32_t *px = f->path && *f->path ? sx_pic_pixels(f->path, sx_pt(a, 72), &w, &h) : NULL;
+    if (f->im)
+        sx_image_free(f->im);
+    if (px)
+        sx_pic_stencil(a, px, w, h);
+    f->im = px ? sx_image_new(a, px, w, h) : NULL;
+    f->tint = sx_theme_tint(a);
+    free(px);
+}
 
 static void face_paint(SxWidget *w, SxCanvas *c)
 {
     Face *f = (Face *) w;
     SxTheme *t = &w->win->app->theme;
     int r = sx_pt(w->win->app, 4.5);
+    if (f->im && f->tint != sx_theme_tint(w->win->app))
+        face_load(w->win->app, f);
     if (f->im) {
         sx_image_draw(c, f->im, w->x, w->y, w->w, w->h);
         return;
@@ -166,6 +182,7 @@ static void face_size(SxWidget *w, int *width, int *height)
 static void face_destroy(SxWidget *w)
 {
     Face *f = (Face *) w;
+    free(f->path);
     if (f->im)
         sx_image_free(f->im);
 }
@@ -187,9 +204,10 @@ static SxWidget *face_new(SxWindow *win)
 static void face_set(SxWidget *w, const char *path, const char *name)
 {
     Face *f = (Face *) w;
-    if (f->im)
-        sx_image_free(f->im);
-    f->im = path && *path ? sx_pic_load(w->win->app, path, sx_pt(w->win->app, 72)) : NULL;
+    char *was = f->path;
+    f->path = strdup(path ? path : "");
+    free(was);
+    face_load(w->win->app, f);
     *f->letter = 0;
     if (name && *name) {            /* the whole first character (UTF-8) */
         int n = 1;
@@ -1705,7 +1723,7 @@ static void build(Editor *e)
         SxWidget *own = sx_button_new(win, _("Its own folder…"), SX_BUTTON_NORMAL);
         sx_widget_on_change(own, own_open, e);
         SxWidget *line[] = { access, own };
-        form_line(f, "", line, 2);
+        form_line(f, NULL, line, 2);
         form_text(f, N_("Reading and writing happen through the chat's file tools. It can never run commands. "
                         "Its own folder: put files for it into \"knowledge\"; it keeps what it should remember "
                         "in \"notes\"."));
@@ -1750,7 +1768,7 @@ static void build(Editor *e)
         e->lora_remove = sx_button_new(win, _("Remove"), SX_BUTTON_NORMAL);
         sx_widget_on_change(e->lora_remove, lora_remove, e);
         SxWidget *bline[] = { e->lora_add, e->lora_remove };
-        form_line(f, "", bline, 2);
+        form_line(f, NULL, bline, 2);
         loras_fill(e, NULL);
         e->srv[SRV_PICTURES] = server_drop(e, win, SRV_PICTURES, TOOL_KIND_PICTURES, e->p.pictures_server);
         form_row(f, _("Pictures with"), e->srv[SRV_PICTURES]);

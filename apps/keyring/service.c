@@ -235,23 +235,36 @@ static int matches(const KrItem *item, const Attrs *a)
     return 1;
 }
 
-/* (oayays) → session and the secret itself; 1 ok */
+/* the bytes of an ay; 0 another type (libdbus ends the program that reads the wrong one) */
+static int read_bytes(DBusMessageIter *it, const unsigned char **b, int *n)
+{
+    DBusMessageIter a;
+    if (dbus_message_iter_get_arg_type(it) != DBUS_TYPE_ARRAY || dbus_message_iter_get_element_type(it) != DBUS_TYPE_BYTE)
+        return 0;
+    dbus_message_iter_recurse(it, &a);
+    dbus_message_iter_get_fixed_array(&a, b, n);
+    return 1;
+}
+
+/* (oayays) → session and the secret itself; 1 ok, 0 not that, -1 no such session */
 static int read_secret(DBusMessageIter *it, unsigned char **secret, size_t *len, char **ctype)
 {
     if (dbus_message_iter_get_arg_type(it) != DBUS_TYPE_STRUCT)
         return 0;
-    DBusMessageIter st, a;
+    DBusMessageIter st;
     const char *sess, *ct = "";
     const unsigned char *params = NULL, *value = NULL;
     int pl = 0, vl = 0;
     dbus_message_iter_recurse(it, &st);
+    if (dbus_message_iter_get_arg_type(&st) != DBUS_TYPE_OBJECT_PATH)
+        return 0;
     dbus_message_iter_get_basic(&st, &sess);
     dbus_message_iter_next(&st);
-    dbus_message_iter_recurse(&st, &a);
-    dbus_message_iter_get_fixed_array(&a, &params, &pl);
+    if (!read_bytes(&st, &params, &pl))
+        return 0;
     dbus_message_iter_next(&st);
-    dbus_message_iter_recurse(&st, &a);
-    dbus_message_iter_get_fixed_array(&a, &value, &vl);
+    if (!read_bytes(&st, &value, &vl))
+        return 0;
     dbus_message_iter_next(&st);
     if (dbus_message_iter_get_arg_type(&st) == DBUS_TYPE_STRING)
         dbus_message_iter_get_basic(&st, &ct);
@@ -650,18 +663,21 @@ static void read_props(DBusMessageIter *it, const char **label, Attrs *a)
         return;
     DBusMessageIter arr, e, v;
     dbus_message_iter_recurse(it, &arr);
-    while (dbus_message_iter_get_arg_type(&arr) == DBUS_TYPE_DICT_ENTRY) {
+    for (; dbus_message_iter_get_arg_type(&arr) == DBUS_TYPE_DICT_ENTRY; dbus_message_iter_next(&arr)) {
         const char *k;
         dbus_message_iter_recurse(&arr, &e);
+        if (dbus_message_iter_get_arg_type(&e) != DBUS_TYPE_STRING)
+            return;                     /* another kind of dictionary: all its entries are */
         dbus_message_iter_get_basic(&e, &k);
         dbus_message_iter_next(&e);
+        if (dbus_message_iter_get_arg_type(&e) != DBUS_TYPE_VARIANT)
+            return;
         dbus_message_iter_recurse(&e, &v);
         size_t kl = strlen(k);
         if (kl >= 6 && !strcmp(k + kl - 6, ".Label") && dbus_message_iter_get_arg_type(&v) == DBUS_TYPE_STRING)
             dbus_message_iter_get_basic(&v, label);
         else if (!strcmp(k, I_ITEM ".Attributes"))
             read_attrs(&v, a);
-        dbus_message_iter_next(&arr);
     }
 }
 

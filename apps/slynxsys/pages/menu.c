@@ -686,7 +686,7 @@ static void fill_fold(void)
     for (int c = 0; c < SX_N_CATEGORIES; c++)       /* sections in the usual order, only with programs */
         for (int i = 0; i < M.n_apps; i++)
             if (M.apps[i]->cat == c) {
-                section[c] = sx_fold_section(M.fold, SX_CATEGORIES[c]);
+                section[c] = sx_fold_section(M.fold, _(SX_CATEGORIES[c]));
                 break;
             }
     for (int i = 0; i < M.n_apps; i++) {

@@ -183,7 +183,8 @@ static HolYear *hol_year(int year)
     char lang[32], loc[64] = "";
     sx_language_resolved(lang, sizeof lang);
     sx_locale_chosen(loc, sizeof loc);
-    int local = *lang && !strncmp(lang, loc, strlen(lang)) && strcmp(lang, "en");
+    size_t ll = strcspn(lang, "_");     /* the same language, in any country (de_DE, de_AT); English: the English names */
+    int local = ll && !strncmp(lang, loc, ll) && !isalpha((unsigned char) loc[ll]) && strncmp(lang, "en", 2);
     /* each holiday: {"date":"2027-05-02","localName":"…","name":"…",…} */
     for (const char *p = buf; (p = strstr(p, "\"date\"")) && Y->n < MAX_HOL;) {
         char date[16], ln[96], en[96];
@@ -527,9 +528,11 @@ static int own_tip_hit(long day, long first, void *d)
         snprintf(title, sizeof title, "%s (%d)", e->title, y - y0);
     } else
         snprintf(title, sizeof title, "%s", e->title);
-    if (!e->allday && day == first)
-        snprintf(line, sizeof line, "%02d:%02d %s", e->smin / 60, e->smin % 60, title);
-    else
+    if (!e->allday && day == first) {
+        char at[16];
+        cal_time_text(e->smin, at, sizeof at);
+        snprintf(line, sizeof line, "%s %s", at, title);
+    } else
         snprintf(line, sizeof line, "%s", title);
     int w = snprintf(o->tip + *o->k, o->n - *o->k, "%s%s", *o->k ? "\n" : "", line);
     *o->k = w > 0 && (size_t) w < o->n - *o->k ? *o->k + (size_t) w : o->n - 1;
@@ -736,6 +739,10 @@ static int close_other(void)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxcal"))
+        return 0;
+    if (argc == 2 && !strcmp(argv[1], "--today"))
+        return cal_today_main();            /* the reminders, no window */
     int at_x = -1, at_y = -1;
     const char *edge = "bottom", *file = NULL;
     for (int i = 1; i < argc; i++) {
@@ -749,7 +756,7 @@ int main(int argc, char **argv)
             if (!strncmp(file, "file://", 7))
                 file += 7;
         } else {
-            printf("usage: slynxcal [FILE.ics] | --at X Y --edge bottom|top|left|right\n");
+            printf("usage: slynxcal [FILE.ics] | --today | --at X Y --edge bottom|top|left|right\n");
             return 2;
         }
     }

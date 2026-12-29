@@ -3723,7 +3723,7 @@ static void strip_paint(SxWidget *w, SxCanvas *c)
 static void strip_motion(SxWidget *w, int x, int y)
 {
     (void) x; (void) y;
-    char tip[120];
+    char tip[300];
     snprintf(tip, sizeof tip, ngettext("%d folder on the way here, folded (F9). Click: all back",
                                        "%d folders on the way here, folded (F9). Click: all back",
                                        (unsigned long) folded_n()), folded_n());
@@ -4380,7 +4380,7 @@ static void menu_about(SxMenu *m, int item, void *d)
     (void) m; (void) item; (void) d;
     const char *const B[] = { _("Close") };
     sx_ask(M.app, M.win, _("About millerSX"),
-           _("millerSX: the file manager of slynx, Miller columns from / to where you are. millerX's way, "
+           _("millerSX: the file manager of slynx, Miller columns from / to where you are, "
            "on slynx's own toolkit, without GTK.\n\nGPL-3.0-or-later · overcatbe"), B, 1, about_answer, NULL);
 }
 
@@ -4755,12 +4755,9 @@ static void dropped(SxWindow *w, char **paths, int n, void *data)
 
 int main(int argc, char **argv)
 {
-    sx_language_init();
-    if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        printf("%s", _("usage: millersx [FOLDER | FILE]\n  the slynx file manager: Miller columns from / to there\n"
-               "       millersx --choose file|folder|any [FOLDER]\n  choose one for another program: its path on stdout\n"));
+    if (sx_help(argc, argv, "millersx"))
         return 0;
-    }
+    sx_language_init();
     if (argc > 1 && !strcmp(argv[1], "--dbus"))     /* "Show in folder" for other programs: fm1.c */
         return fm1_serve(argv[0][0] == '/' ? argv[0] : "millersx");
     const char *start = argc > 1 ? argv[1] : NULL;

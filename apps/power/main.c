@@ -850,7 +850,8 @@ static DBusHandlerResult sys_filter(DBusConnection *c, DBusMessage *m, void *dat
         dbus_message_get_args(m, NULL, DBUS_TYPE_BOOLEAN, &going, DBUS_TYPE_INVALID);
         if (going) {
             if (C.lock_sleep)
-                lock_and_wait(2000);    /* locked for real before it goes dark */
+                lock_and_wait(4000);    /* locked for real before it goes dark. Longer than slynxlock waits (2.5 s) when another
+                                         * program says it is the lock; elogind gives 5 */
             if (DELAY_FD >= 0) {
                 close(DELAY_FD);        /* we're ready: elogind may go on */
                 DELAY_FD = -1;
@@ -969,6 +970,8 @@ static void start_buses(void)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynx-power"))
+        return 0;
     struct sigaction sq = { .sa_handler = on_quit };   /* no SA_RESTART: the wait wakes up */
     sigaction(SIGTERM, &sq, NULL);
     sigaction(SIGINT, &sq, NULL);

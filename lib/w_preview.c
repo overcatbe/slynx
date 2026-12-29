@@ -17,7 +17,7 @@ typedef struct {
     SxImage *wall;                  /* its wallpaper, read for this size; again when path or size change */
     char wall_path[1024];
     int wall_w, wall_h;
-    unsigned long wall_tint;        /* in the theme's colours: accent and focus packed; 0 its own */
+    uint64_t wall_tint;             /* in the theme's colours: accent and focus packed; 0 its own */
     SxImage *icon;                  /* slynxsys's, for the title bar */
 } Preview;
 
@@ -81,11 +81,11 @@ static void paint(SxWidget *w, SxCanvas *c)
             wp = "";
         /* in the theme's colours (desktop-picture-tint): accent → focus, as slynx-wm does it */
         const char *tv = get(pv, "desktop-picture-tint");
-        unsigned long tint = 0;
+        uint64_t tint = 0;
         if (tv && (!strcmp(tv, "on") || !strcmp(tv, "yes") || !strcmp(tv, "true")))
-            tint = 1ul | (unsigned long) (accent.color.red >> 8) << 8 | (unsigned long) (accent.color.green >> 8) << 16 |
-                   (unsigned long) (accent.color.blue >> 8) << 24 | (unsigned long) (focus.color.red >> 8) << 32 |
-                   (unsigned long) (focus.color.green >> 8) << 40 | (unsigned long) (focus.color.blue >> 8) << 48;
+            tint = 1 | (uint64_t) (accent.color.red >> 8) << 8 | (uint64_t) (accent.color.green >> 8) << 16 |
+                   (uint64_t) (accent.color.blue >> 8) << 24 | (uint64_t) (focus.color.red >> 8) << 32 |
+                   (uint64_t) (focus.color.green >> 8) << 40 | (uint64_t) (focus.color.blue >> 8) << 48;
         if (strcmp(wp, pv->wall_path) || pv->wall_w != w->w || pv->wall_h != w->h || pv->wall_tint != tint) {
             if (pv->wall)
                 sx_image_free(pv->wall);

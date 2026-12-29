@@ -140,6 +140,43 @@ static int nvidia(Gpu *g, int max)
     return n;
 }
 
+/* an AMD GPU's compute memory: its node in /sys/class/kfd, found by its render device; 0 not known */
+static long long kfd_memory(const char *dev)
+{
+    char p[300], l[200];
+    glob_t gr, gn;
+    int minor = -1;
+    long long best = 0;
+    snprintf(p, sizeof p, "%s/drm/renderD*", dev);
+    if (glob(p, 0, NULL, &gr) == 0) {
+        minor = atoi(strrchr(gr.gl_pathv[0], 'D') + 1);
+        globfree(&gr);
+    }
+    if (minor < 0 || glob("/sys/class/kfd/kfd/topology/nodes/*", 0, NULL, &gn) != 0)
+        return 0;
+    for (size_t i = 0; i < gn.gl_pathc && !best; i++) {
+        long long is = -1;
+        snprintf(p, sizeof p, "%.200s/properties", gn.gl_pathv[i]);
+        FILE *f = fopen(p, "re");
+        while (f && fgets(l, sizeof l, f))
+            if (!strncmp(l, "drm_render_minor ", 17))
+                is = atoll(l + 17);
+        if (f)
+            fclose(f);
+        if (is != minor)
+            continue;
+        snprintf(p, sizeof p, "%.200s/mem_banks/0/properties", gn.gl_pathv[i]);
+        f = fopen(p, "re");
+        while (f && fgets(l, sizeof l, f))
+            if (!strncmp(l, "size_in_bytes ", 14))
+                best = atoll(l + 14);
+        if (f)
+            fclose(f);
+    }
+    globfree(&gn);
+    return best;
+}
+
 /* live: the names (lspci) once per card, then remembered; nvidia-smi at most every 2 s */
 static int read_cards(Gpu *g, int max, int live);
 
@@ -226,6 +263,14 @@ static int read_cards(Gpu *g, int max, int live)
             x->gtt_total = read_ll(p) > 0 ? read_ll(p) : 0;
             snprintf(p, sizeof p, "%s/mem_info_gtt_used", d);
             x->gtt_used = read_ll(p) > 0 ? read_ll(p) : 0;
+            /* in the processor: far more compute memory than memory of its own */
+            long long kfd = vendor == 0x1002 ? kfd_memory(d) : 0;
+            x->shared = kfd > 0 ? kfd > x->vram_total * 3 / 2 : x->gtt_total > 4 * x->vram_total;
+            if (vendor == 0x8086) {         /* Intel's in the processor is always this device; elsewhere: a card */
+                char *real = realpath(d, NULL), *last = real ? strrchr(real, '/') : NULL;
+                x->shared = !last || !strcmp(last, "/0000:00:02.0");   /* the device itself: a slot may have this number too */
+                free(real);
+            }
             snprintf(p, sizeof p, "%s/gpu_busy_percent", d);
             long long b = read_ll(p);
             x->busy = b >= 0 ? (int) b : -1;

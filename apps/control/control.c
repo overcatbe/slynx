@@ -680,7 +680,11 @@ static void read_status(void)
         read_first_line(path, cap, sizeof cap);
         snprintf(path, sizeof path, "/sys/class/power_supply/%s/status", e->d_name);
         read_first_line(path, st, sizeof st);
-        snprintf(text, sizeof text, _("Battery %s %%, %s"), cap, *st ? st : "?");
+        /* the kernel's words, as in slynxsys → Power */
+        const char *say = !strcmp(st, "Full") ? _("full") : !strcmp(st, "Charging") ? _("charging")
+                          : !strcmp(st, "Not charging") ? _("plugged in, not charging")
+                          : !strcmp(st, "Discharging") ? _("on battery") : "?";
+        snprintf(text, sizeof text, _("Battery %s %%, %s"), cap, say);
         break;
     }
     if (d)
@@ -860,10 +864,16 @@ static void meters_paint(SxWidget *w, SxCanvas *c)
                     sx_line_px(a, t->radius), 1);
     int rows = C.has_gpu ? 5 : 4;
     int pad = sx_pt(a, 7.5), lh = sx_font_height(a->font_small), row = (w->h - 2 * pad) / rows;
-    int labw = sx_text_width(a, a->font_small, _("Memory")) + pad, valw = sx_text_width(a, a->font_small, "100 %") + pad;
+    const char *const LABEL[] = { _("CPU"), _("Memory"), _("Disk"), _("Heat"), _("GPU") };
+    int labw = 0;
+    for (int i = 0; i < rows; i++) {
+        int tw = sx_text_width(a, a->font_small, LABEL[i]) + pad;
+        labw = tw > labw ? tw : labw;
+    }
+    int valw = sx_text_width(a, a->font_small, "100 %") + pad;
     char val[32];
     for (int i = 0; i < rows; i++) {
-        const char *name = i == 0 ? _("CPU") : i == 1 ? _("Memory") : i == 2 ? _("Disk") : i == 3 ? _("Heat") : _("GPU");
+        const char *name = LABEL[i];
         double frac = -1;
         if (i == 0 && l->cpu >= 0)
             frac = l->cpu / 100.0;
@@ -1173,8 +1183,10 @@ static void on_theme(SxApp *app, void *data)
     sx_window_redraw(C.win);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxcontrol"))
+        return 0;
     signal(SIGPIPE, SIG_IGN);
     C.app = sx_open();
     if (!C.app)

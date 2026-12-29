@@ -21,6 +21,14 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.6.2:**
+> - **Mostly repairs**: the persona window in AIcoveSX had no fields in German, Greek, Spanish & US English; pictures, chat & voice on graphics cards with 8 GB; the screen lock before sleep
+> - **Languages**: every text in German, Greek & Spanish, AIchatSX too
+> - **slynxcal**: reminders, categories, repeats every N days, weeks, months or years, 12 hours
+> - **slynxshot**: Back works, a frame to point something out
+> - **slynxterm, slynxclip**: what you copied is no longer lost
+> - **AIcoveSX**: Ada, Balthazar, Buddy & Scotty in the colours of your theme
+>
 > **New in 0.6.1:**
 > - **slynxedit, AI mode**: personas with a model on your own machine write & check code too, no account, no cloud. Ada, a persona for code, is included
 > - **slynxedit**: block comments, the number of selected lines (thanks, random_guy)

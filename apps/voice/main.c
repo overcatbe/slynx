@@ -179,6 +179,7 @@ static struct {
     char said[1100];                    /* the last take, "" none */
     pid_t player;
     int playing;                        /* 1 the clip, 2 the take */
+    int play_no;                        /* which sound plays: the end of an earlier one changes nothing (played) */
     int choosing;
 } W;
 
@@ -534,7 +535,8 @@ static void played(SxApp *app, int code, const char *out, void *data)
     (void) app;
     (void) code;
     (void) out;
-    (void) data;
+    if ((int) (intptr_t) data != W.play_no)
+        return;                         /* the end of one stopped for the next: that one plays */
     W.player = 0;
     W.playing = 0;
     if (W.win)
@@ -556,8 +558,8 @@ static void play(const char *file, int which)
     char *ffplay[] = { "ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", (char *) file, NULL };
     char *pw[] = { "pw-play", (char *) file, NULL };
     char *pa[] = { "paplay", (char *) file, NULL };
-    char *const *use = sx_in_path("mpv") ? mpv : sx_in_path("ffplay") ? ffplay : sx_in_path("pw-play") ? pw : pa;
-    W.player = sx_run_async(W.app, use, NULL, NULL, SX_RUN_QUIET, played, NULL);
+    char *const *use = sx_in_path("ffplay") ? ffplay : sx_in_path("mpv") ? mpv : sx_in_path("pw-play") ? pw : pa;
+    W.player = sx_run_async(W.app, use, NULL, NULL, SX_RUN_QUIET, played, (void *) (intptr_t) ++W.play_no);
     if (W.player <= 0) {
         W.player = 0;
         say(_("Nothing here can play it (mpv, ffplay, pw-play, paplay)."));
@@ -2089,14 +2091,9 @@ static SxWidget *button(const char *t, SxCallback cb, void *d, int kind)
 
 int main(int argc, char **argv)
 {
-    sx_language_init();
-    if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        printf("usage: slynxvoice [voice folder | sound file | name.voice.zip | --for persona folder]\n"
-               "       try a voice on any text, with moods, breaths and pauses; a voice folder opens that\n"
-               "       voice with its own settings, a sound file is used as Other clip, a .voice.zip is\n"
-               "       imported, --for: Save as… starts on that persona\n");
+    if (sx_help(argc, argv, "slynxvoice"))
         return 0;
-    }
+    sx_language_init();
     if (argc > 1 && !strcmp(argv[1], "--version")) {
         char v[600];
         sx_version_text(v, sizeof v);

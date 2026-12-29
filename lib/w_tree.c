@@ -833,7 +833,7 @@ static void paint(SxWidget *w, SxCanvas *c)
                 sx_line(c, &th->dim, cx, cy + k / 2, cx + k, cy - k / 2, lw);
             }
             tx += arrow_w(a);
-            char count[48];
+            char count[128];
             snprintf(count, sizeof count, "%s", size ? "" : _("empty: drag programs here"));
             if (size)
                 snprintf(count, sizeof count, "%d", size);

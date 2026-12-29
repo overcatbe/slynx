@@ -781,7 +781,7 @@ static Plain plain(const char *t)
         }
         size_t out = as ? strlen(as) : n;
         if (as && *as == '-' && p.n && p.s[p.n - 1] == ' ')
-            p.n--;                      /* a quote's dashes come with other spaces (dash.c) */
+            p.n--;                      /* a quote's dashes can come with other spaces */
         for (size_t k = 0; k < out; k++) {
             p.s[p.n] = as ? as[k] : t[i + k];
             p.from[p.n] = i;

@@ -40,8 +40,8 @@ for a in "$@"; do
     case "$a" in
         --do) DO=1 ;;
         --own) OWN=1 ;;
-        -h|--help) sed -n '5,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "slynx-clean: unknown: $a (--do, --own, --help)"; exit 2 ;;
+        -h|--help) exec slynxsys --page doc/files ;;
+        *) echo "slynx-clean: unknown: $a (--do, --own)"; exit 2 ;;
     esac
 done
 

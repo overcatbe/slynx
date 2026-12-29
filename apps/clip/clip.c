@@ -317,6 +317,18 @@ static void hist_load(void)
 /* ---- fetching a new copy ---- */
 static void fetch_next(void);
 
+/* asked under another name each time: with two copies right after each other, the answer about the first one came as
+ * if it were about the second, & nothing was kept */
+static void ask(Atom target)
+{
+    static unsigned turn;
+    char name[24];
+    snprintf(name, sizeof name, "SLYNXCLIP%u", turn++ % 16);
+    PROP = XInternAtom(D, name, False);
+    XDeleteProperty(D, WIN, PROP);
+    XConvertSelection(D, CLIPBOARD, target, PROP, WIN, FETCH.time);
+}
+
 static void fetch_done(void)
 {
     SAY("fetched, %d form(s)\n", NEXT.n);
@@ -343,8 +355,7 @@ static void fetch_start(Time t)
     FETCH.time = t;
     FETCH.at = -1;                      /* -1: the targets */
     FETCH.started = sx_now_ms();
-    XDeleteProperty(D, WIN, PROP);
-    XConvertSelection(D, CLIPBOARD, TARGETS, PROP, WIN, t);
+    ask(TARGETS);
 }
 
 static void fetch_next(void)
@@ -356,8 +367,7 @@ static void fetch_next(void)
     }
     FETCH.incr = 0;
     FETCH.started = sx_now_ms();
-    XDeleteProperty(D, WIN, PROP);
-    XConvertSelection(D, CLIPBOARD, FETCH.want[FETCH.at], PROP, WIN, FETCH.time);
+    ask(FETCH.want[FETCH.at]);
 }
 
 /* the targets came: is it a secret; which of ours does it have */
@@ -584,6 +594,8 @@ static void pick(int i)
 /* ---- the loop ---- */
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxclip"))
+        return 0;
     (void) argv;
     if (argc > 1) {
         printf("usage: slynxclip\n  keeps what you copied when the program you copied from closes\n");
@@ -608,7 +620,6 @@ int main(int argc, char **argv)
     TEXT = XInternAtom(D, "TEXT", False);
     SAVE_TARGETS = XInternAtom(D, "SAVE_TARGETS", False);
     SECRET = XInternAtom(D, "x-kde-passwordManagerHint", False);
-    PROP = XInternAtom(D, "SLYNXCLIP", False);
     ATOM_PAIR = XInternAtom(D, "ATOM_PAIR", False);
     HISTORY = XInternAtom(D, "_SLYNX_CLIP_HISTORY", False);
     PICK = XInternAtom(D, "_SLYNX_CLIP_PICK", False);
@@ -673,9 +684,13 @@ int main(int argc, char **argv)
             }
         } else if (ev.type == SelectionNotify && ev.xselection.requestor == WIN) {
             SAY("answer for %s: %s\n", XGetAtomName(D, ev.xselection.target), ev.xselection.property ? "yes" : "none");
-            if (!FETCH.on)
+            Atom came = ev.xselection.property, asked = FETCH.at < 0 ? TARGETS : FETCH.want[FETCH.at];
+            if (!FETCH.on || (came ? came != PROP : ev.xselection.target != asked || ev.xselection.time != FETCH.time)) {
+                if (came)               /* an answer to an earlier question */
+                    XDeleteProperty(D, WIN, came);
                 continue;
-            if (ev.xselection.property == None) {
+            }
+            if (came == None) {
                 if (FETCH.at < 0)
                     FETCH.on = 0;
                 else

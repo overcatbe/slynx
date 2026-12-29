@@ -3936,21 +3936,21 @@ static struct {
     char path[1024];
     time_t mtime;
     int w, h;
-    unsigned long tint;                 /* 0 its own colours; else accent and focus, packed */
+    uint64_t tint;                      /* 0 its own colours; else accent and focus, packed */
     SxImage *im;
 } WALLS[MAX_MONS];
 static unsigned long PAINTED;          /* which picture on which monitor the desktop has (a hash) */
 
 /* in the theme's colours: accent → focus, packed into one number to see a change; 0 off */
-static unsigned long wall_tint(void)
+static uint64_t wall_tint(void)
 {
     const char *v = sx_theme_get("desktop-picture-tint");
     if (!v || (strcmp(v, "on") && strcmp(v, "yes") && strcmp(v, "true")))
         return 0;
     XRenderColor a = A->theme.accent.color, f = A->theme.focus.color;
-    return 1ul | (unsigned long) (a.red >> 8) << 8 | (unsigned long) (a.green >> 8) << 16 |
-           (unsigned long) (a.blue >> 8) << 24 | (unsigned long) (f.red >> 8) << 32 |
-           (unsigned long) (f.green >> 8) << 40 | (unsigned long) (f.blue >> 8) << 48;
+    return 1 | (uint64_t) (a.red >> 8) << 8 | (uint64_t) (a.green >> 8) << 16 |
+           (uint64_t) (a.blue >> 8) << 24 | (uint64_t) (f.red >> 8) << 32 |
+           (uint64_t) (f.green >> 8) << 40 | (uint64_t) (f.blue >> 8) << 48;
 }
 
 /* ---- the slideshow (slynxsys → Appearance → Edit → Wallpaper: Slideshow): a folder's pictures, one
@@ -4131,7 +4131,7 @@ static void paint_wallpaper(Picture pic, int sw, int sh)
     char name[MAX_MONS][32], path[MAX_MONS][1024];  /* a name only ("slynx.svg"): from a wallpapers folder */
     int n = monitors(mon, name, sw, sh), strength[MAX_MONS], tinted[MAX_MONS];
     PAINTED = monitor_pictures(n, name, path, strength, tinted);
-    unsigned long theme_tint = wall_tint(), tint[MAX_MONS];
+    uint64_t theme_tint = wall_tint(), tint[MAX_MONS];
     for (int i = 0; i < n; i++)
         tint[i] = tinted[i] ? theme_tint : 0;
     /* one per different picture, read for the biggest monitor showing it; smaller ones shrink it
@@ -4666,6 +4666,8 @@ static void pointers(void)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynx-wm"))
+        return 0;
     srand((unsigned) time(NULL) ^ (unsigned) getpid());   /* the slideshow's pictures: another order each login */
     if (argc > 1 && !strcmp(argv[1], "--version")) {   /* which slynx: for a bug report */
         char v[512];

@@ -659,11 +659,14 @@ static int likeness(const Lines *file, const char *s, size_t n)
     return sum;
 }
 
+#ifndef N_
+#define N_(s) (s)                   /* for xgettext; main.c shows them translated (this file is tested without libslynx) */
+#endif
 enum { CUT, PARTS, SAME, N_WHY };
 static const char *const WHY[N_WHY] = {
-    "No proposal: the answer was cut off. Select fewer lines, or give the model more context.",
-    "No proposal: only parts of the text came back. Select the lines to change & click the pencil again.",
-    "No proposal: the answer changes nothing.",
+    N_("No proposal: the answer was cut off. Select fewer lines, or give the model more context."),
+    N_("No proposal: only parts of the text came back. Select the lines to change & click the pencil again."),
+    N_("No proposal: the answer changes nothing."),
 };
 
 char *code_answer(const CodeAsk *a, const char *answer, int cut, char **words, const char **why)

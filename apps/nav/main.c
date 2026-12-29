@@ -966,7 +966,7 @@ static void window_menu(Window w, int x, int y, int bar, const char *edge)
     if (desks > 1 || any_tiles) {
         SxMenu *sub = sx_menu_new(A);
         for (long d = 0; d < desks && d < 16; d++) {
-            char label[32];
+            char label[64];
             snprintf(label, sizeof label, _("Workspace %ld"), d + 1);
             int nz = tiling_zones((int) d);
             if (nz) {                   /* Zone 1 (slynxterm) … */
@@ -1020,6 +1020,8 @@ static void window_menu(Window w, int x, int y, int bar, const char *edge)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxnav"))
+        return 0;
     /* --at X Y EDGE: the menu from a bar's S button, beside the bar (x y: the bar's inner edge by the
      * button; edge: which side the bar is on), not at the mouse over the bar */
     int at = argc == 5 && !strcmp(argv[1], "--at");

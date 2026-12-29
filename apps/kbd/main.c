@@ -261,8 +261,10 @@ static void on_theme(SxApp *a, void *data)
     sx_widget_redraw(K.pad);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxkbd"))
+        return 0;
     K.a = sx_open();
     if (!K.a)
         return 1;

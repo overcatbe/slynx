@@ -29,6 +29,7 @@
  *   Voice: Fish Audio S2 Pro through llama-server, one tool per s2-pro-*.gguf that has its
  *   mmproj-s2-pro*.gguf beside it ("voice-slynx-<file>", 127.0.0.1:7874, one at a time).
  *     voice-llama-server the program (else Chat's llama-server)
+ *     voice-mmproj       its audio part: auto (RAM on cards up to 8 GB, gpufit.c), card, ram
  *     voice-models       the folder, and its subfolders (else Chat's models folder: AI → Voice's
  *                        Download puts S2 Pro there)
  *
@@ -42,6 +43,7 @@
 #define _GNU_SOURCE
 #include "tools.h"
 #include "aiservers.h"
+#include "gpufit.h"
 #include "llama.h"
 #include "slynx.h"
 #include <dirent.h>
@@ -389,6 +391,29 @@ static const Known *known(const char *program)
         built_for(real, tree, K[k].built, sizeof K[k].built);
     }
     return &K[k];
+}
+
+void ai_built_for(const char *program, char *out, size_t n)
+{
+    static struct { char path[PATH_MAX], built[40]; time_t mtime; } K[6];
+    static int next;
+    char real[PATH_MAX], tree[PATH_MAX];
+    struct stat st;
+    *out = 0;
+    if (!program || !*program || !realpath(program, real) || stat(real, &st) != 0)
+        return;
+    int k = 0;
+    while (k < 6 && strcmp(K[k].path, real))
+        k++;
+    if (k == 6)
+        k = next, next = (next + 1) % 6;
+    if (strcmp(K[k].path, real) || K[k].mtime != st.st_mtime) {
+        snprintf(K[k].path, sizeof K[k].path, "%s", real);
+        K[k].mtime = st.st_mtime;
+        tree_of(real, tree, sizeof tree);
+        built_for(real, tree, K[k].built, sizeof K[k].built);
+    }
+    snprintf(out, n, "%s", K[k].built);
 }
 
 static int same_commit(const char *a, const char *b)    /* one may be longer */
@@ -845,6 +870,15 @@ void voice_models_dir(char *out, size_t n)
         llama_models_dir(out, n);
 }
 
+#define VOICE_CTX 4096          /* a clip of 30 s and the longest piece of text; without it the server takes what is free */
+
+/* the mmproj, the audio part (it reads the clip and makes the sound), in RAM: 8 GB are too small for both files */
+static int voice_mmproj_ram(void)
+{
+    const char *v = sx_setting_get("ai", "voice-mmproj");
+    return v && !strcmp(v, "ram") ? 1 : v && !strcmp(v, "card") ? 0 : fit_small_card();
+}
+
 static int voice_tools(Tool *t, int max)
 {
     char server[1024], dir[1024];
@@ -876,8 +910,8 @@ static int voice_tools(Tool *t, int max)
         stem[l - 5] = 0;
         if (!sx_fitsn(x->id, sizeof x->id, "voice-slynx-%s", stem) || !quoted(qs, sizeof qs, server) ||
             !quoted(qm, sizeof qm, f.path[i]) || !quoted(qp, sizeof qp, mm) ||
-            !sx_fitsn(x->start, sizeof x->start, "exec %s -m %s -mm %s --host 127.0.0.1 --port %d -ngl 999", qs, qm, qp,
-                      VOICE_PORT))
+            !sx_fitsn(x->start, sizeof x->start, "exec %s -m %s -mm %s --host 127.0.0.1 --port %d -ngl 999 -c %d%s", qs, qm, qp,
+                      VOICE_PORT, VOICE_CTX, voice_mmproj_ram() ? " --no-mmproj-offload" : ""))
             continue;
         snprintf(x->title, sizeof x->title, "S2 Pro %.100s", strncasecmp(stem, "s2-pro-", 7) ? stem : stem + 7);
         /* TRANSLATORS: S2 Pro's description when slynxsys built it (AI → Voice) */

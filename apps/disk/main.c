@@ -467,10 +467,8 @@ static void gone(SxWindow *w, void *d)
 
 int main(int argc, char **argv)
 {
-    if (argc > 1 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
-        printf("usage: slynxdisk [IMAGE]   an ISO or a .img onto a USB stick or an SD card\n");
+    if (sx_help(argc, argv, "slynxdisk"))
         return 0;
-    }
     D.a = sx_open();
     if (!D.a)
         return 1;

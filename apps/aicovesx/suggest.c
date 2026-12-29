@@ -7,7 +7,6 @@
  * writes it (bytes here, turned at reading and writing), so the files go both ways. */
 #define _GNU_SOURCE
 #include "suggest.h"
-#include "dash.h"
 #include <ctype.h>
 #include <wchar.h>
 #include <wctype.h>
@@ -704,8 +703,7 @@ int sug_load(const WrProject *p, const char *file, const char *text, Sug **out)
             continue;
         v[n].at = chars_to_bytes(text, (size_t) at);
         v[n].old = strdup(old);
-        size_t ol = strlen(old);
-        v[n].new_ = dashes_between(text, v[n].at, nw, strncmp(text + v[n].at, old, ol) ? "" : text + v[n].at + ol);
+        v[n].new_ = strdup(nw);
         snprintf(v[n].by, sizeof v[n].by, "%s", sx_json_str_or(sx_json_get(s, "by"), ""));
         v[n].time = sx_json_double(sx_json_get(s, "time"), 0);
         n++;
@@ -1005,14 +1003,14 @@ static int by_paragraph(const Sug *s, int n, Sug **out)
             } else {
                 ol = strlen(o), wl = strlen(w);
             }
-            if (ol != wl || memcmp(o, w, ol)) {     /* (only the dashes differ: no change, see below) */
+            if (ol != wl || memcmp(o, w, ol)) {
                 v[k].at = s[i].at + (size_t) (o - s[i].old);
                 v[k].old = strndup(o, ol);
                 v[k].new_ = strndup(w, wl);
                 snprintf(v[k].by, sizeof v[k].by, "%s", s[i].by);
                 v[k].time = s[i].time;
                 v[k].flip = s[i].flip;
-                if (v[k].old && v[k].new_ && (dashes_wanted() || !dashes_only(v[k].old, v[k].new_)))
+                if (v[k].old && v[k].new_)
                     k++;
                 else
                     free(v[k].old), free(v[k].new_);

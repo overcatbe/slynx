@@ -29,6 +29,8 @@ static DBusHandlerResult agent_lost(DBusConnection *bus, DBusMessage *m, void *d
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynx-keyring"))
+        return 0;
     if (argc == 2 && strcmp(argv[1], "--polkit-only") && strcmp(argv[1], "--replace")) {
         fprintf(stderr, "slynx-keyring: this slynx was built without the keyring (-Dkeyring=disabled): "
                         "only polkit's agent is here\n");

@@ -344,7 +344,27 @@ void sx_locale_chosen(char *out, size_t n)
     snprintf(out, n, "%s", code);
 }
 
-/* the language slynx speaks: the one chosen, or (auto) the locale's if slynx has it, else English */
+/* a language's main country: its file serves the countries without one (de_AT: de_DE, es_MX: es_ES, en_AU: en_GB) */
+static const char *const MAIN[][2] = { { "de", "de_DE" }, { "el", "el_GR" }, { "es", "es_ES" }, { "en", "en_GB" } };
+#define N_MAIN (int) (sizeof MAIN / sizeof MAIN[0])
+
+const char *sx_language_file(const char *code)
+{
+    for (int i = 0; code && i < N_MAIN; i++)
+        if (!strcmp(code, MAIN[i][0]))
+            return MAIN[i][1];
+    return code;
+}
+
+void sx_language_chain(const char *code, char *out, size_t n)
+{
+    int own = !strcmp(code, "en_US");
+    for (int i = 0; i < N_MAIN; i++)
+        own |= !strcmp(code, MAIN[i][1]);
+    snprintf(out, n, "%s%s", code, own ? "" : ":en_GB");
+}
+
+/* the language slynx speaks: the one chosen, or (auto) the locale's if slynx has it, else English (UK) */
 void sx_language_resolved(char *out, size_t n)
 {
     const char *l = sx_setting_get("language", "lang");
@@ -352,7 +372,14 @@ void sx_language_resolved(char *out, size_t n)
     for (const char *c = l; ok && *c; c++)          /* de, de_AT, el, sr@latin, pirate-salty: nothing else */
         ok = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '_' || *c == '@' || *c == '-';
     if (ok) {
-        snprintf(out, n, "%s", !strcmp(l, "en") ? "en_GB" : l);
+        char have[64][32];
+        int nh = sx_languages(have, 64);
+        for (int i = 0; i < nh; i++)
+            if (!strcmp(have[i], sx_language_file(l))) {
+                snprintf(out, n, "%s", have[i]);
+                return;
+            }
+        snprintf(out, n, "en_GB");      /* chosen, but its file is gone */
         return;
     }
     char loc[64];
@@ -374,9 +401,17 @@ void sx_language_resolved(char *out, size_t n)
             snprintf(out, n, "%s", full);
             return;
         }
-    for (int i = 0; i < nf; i++)
-        if (*want && !strcmp(found[i], want))
-            snprintf(out, n, "%s", want);
+    const char *file = sx_language_file(want);      /* another country's: the language's main one, else any of it */
+    size_t wl = strlen(want);
+    int have = 0;
+    for (int i = 0; i < nf && *want; i++)
+        if (!strcmp(found[i], file)) {
+            snprintf(out, n, "%s", file);
+            return;
+        } else if (!have && !strncmp(found[i], want, wl) && found[i][wl] == '_') {
+            snprintf(out, n, "%s", found[i]);
+            have = 1;
+        }
 }
 
 const char *sx_language(void)
@@ -404,7 +439,9 @@ void sx_language_init(void)
         /* gettext takes LANGUAGE before LANG, but not in the C locale, and glibc counts C.UTF-8 as
          * C too (millerX, rizitis #5): then the messages need a real locale. Programs started from
          * slynx get LANGUAGE too, so they speak the same language */
-        setenv("LANGUAGE", LANG_CHOSEN, 1);
+        char chain[80];
+        sx_language_chain(LANG_CHOSEN, chain, sizeof chain);
+        setenv("LANGUAGE", chain, 1);
         const char *m = setlocale(LC_MESSAGES, NULL);
         if (!m || !strcmp(m, "C") || !strcmp(m, "POSIX") || !strncasecmp(m, "C.", 2)) {
             static const char *const REAL[] = { "en_US.UTF-8", "en_GB.UTF-8", "C.UTF-8" };
@@ -425,20 +462,20 @@ void sx_language_init(void)
     textdomain("slynx");
 }
 
-/* the languages installed for slynx (de, el, es, and the fun ones if they were installed): the folders
- * of SLYNX_LOCALEDIR that hold LC_MESSAGES/slynx.mo, sorted; how many */
+/* the languages installed for slynx (de_DE, en_GB …, and the fun ones if they were installed): the folders of
+ * SLYNX_LOCALEDIR that hold LC_MESSAGES/slynx.mo, sorted; how many. A "de" left over from 0.6.1 isn't one */
 static int by_name(const void *a, const void *b)
 {
     return strcmp((const char *) a, (const char *) b);
 }
 
-/* the language slynx speaks now, as a folder name: the one chosen in slynxsys (de, pirate …), else
+/* the language slynx speaks now, as a folder name: the one chosen in slynxsys (de_DE, pirate …), else
  * the system's (de_AT.UTF-8 → de_AT; the caller tries de after it); "" for English/C */
 const char *sx_language_code(void)
 {
     static char code[32];
     sx_language_init();
-    if (*LANG_CHOSEN && strcmp(LANG_CHOSEN, "en") && strcmp(LANG_CHOSEN, "en_GB") && strcmp(LANG_CHOSEN, "en_US"))
+    if (*LANG_CHOSEN && strcmp(LANG_CHOSEN, "en_GB") && strcmp(LANG_CHOSEN, "en_US"))
         snprintf(code, sizeof code, "%s", LANG_CHOSEN);
     else if (*LANG_CHOSEN)
         code[0] = 0;
@@ -477,7 +514,7 @@ int sx_languages(char (*out)[32], int max)
         struct dirent *e;
         while (d && n < max && (e = readdir(d))) {
             char mo[PATH_MAX];
-            if (e->d_name[0] == '.' || strlen(e->d_name) >= 32)
+            if (e->d_name[0] == '.' || strlen(e->d_name) >= 32 || sx_language_file(e->d_name) != e->d_name)
                 continue;
             snprintf(mo, sizeof mo, "%s/%s/LC_MESSAGES/slynx.mo", dirs[k], e->d_name);
             int have = 0;

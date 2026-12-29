@@ -592,6 +592,8 @@ static void paint(SxWindow *w, SxCanvas *c, void *d)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxtraffic"))
+        return 0;
     unsigned long into = 0;             /* --into WINDOW: inside slynxsys → Security → Traffic */
     for (int i = 1; i < argc; i++)
         if (!strcmp(argv[i], "--into") && i + 1 < argc)

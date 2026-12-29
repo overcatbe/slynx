@@ -1008,6 +1008,8 @@ static int icon_main(const char *cls, const char *name, const char *id)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxsys"))
+        return 0;
     int start = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--version")) {      /* which slynx: for a bug report */

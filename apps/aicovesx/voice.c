@@ -13,8 +13,8 @@
  *   its gap between them, its piece length; one seed for all parts (the voice's, else a new one)
  *
  * What was said is kept in chats/audio/<key>.mp3 (MP3 through ffmpeg, else the WAV), the key from
- * the server, the voice, its mood and the words, so listening again is instant. Played with mpv
- * (else ffplay, else pw-play/paplay for a WAV). */
+ * the server, the voice, its mood and the words, so listening again is instant. Played with ffplay
+ * (else mpv, else pw-play/paplay for a WAV). */
 #define _GNU_SOURCE
 #include "../voice/voiceset.h"
 #include "persona.h"
@@ -109,6 +109,7 @@ typedef struct {
 } Say;
 
 static Say *CURRENT;                /* the one voice_say is making (voice_say_cancel) */
+static void (*ON_MADE)(const char *file, void *data);
 static char *LAST_RECORD;           /* the record of the take that ended last (voice_take_record) */
 
 char *voice_take_record(void)
@@ -129,19 +130,25 @@ static void part_file(const Say *s, int i, char *out, size_t n)
     snprintf(out, n, "%s.%d.wav", s->file, i);
 }
 
+/* its record is complete: for whoever asked for the take (voice_take_record) */
+static void record_end(Say *s, const char *file, const char *why)
+{
+    if (!s->rec)
+        return;
+    sx_json_set(s->rec, "ended", sx_json_new_string(file ? "made" : why ? why : "stopped"));
+    free(LAST_RECORD);
+    LAST_RECORD = sx_json_write(s->rec, 0);
+    sx_json_free(s->rec);
+    s->rec = NULL;
+}
+
 static void really_end(Say *s, const char *file, const char *why)
 {
     if (CURRENT == s)
         CURRENT = NULL;
     if (s->marked)
         tool_busy(&s->tool, 0);
-    if (s->rec) {                       /* its record, for whoever asked for the take */
-        sx_json_set(s->rec, "ended", sx_json_new_string(file ? "made" : why ? why : "stopped"));
-        free(LAST_RECORD);
-        LAST_RECORD = sx_json_write(s->rec, 0);
-        sx_json_free(s->rec);
-        s->rec = NULL;
-    }
+    record_end(s, file, why);
     free(s->pend);
     for (int i = 0; i < s->nparts; i++) {
         char p[1400], raw[1500];
@@ -160,12 +167,15 @@ static void really_end(Say *s, const char *file, const char *why)
     free(s->try_rest);
     void (*done)(const char *, const char *, void *) = s->done;
     void *data = s->data;
+    done(file, why, data);              /* first: file and why are in s */
     free(s);
-    done(file, why, data);
 }
 
-/* ---- heard when it's all made: in one go, no gaps while a next part is still being made ---- */
+/* ---- heard when it's all made: in one go, no gaps while a next part is still being made. From then on the
+ * server isn't needed: its room is free for the chat model while you listen (voice_on_made) ---- */
 static void play_next(Say *s);
+
+void voice_on_made(void (*made)(const char *file, void *data)) { ON_MADE = made; }
 
 static void final_played(void *data)
 {
@@ -181,6 +191,12 @@ static void play_next(Say *s)
         return;
     if (!s->cancelled && *s->final && s->next_play == 0 && voice_play(s->app, s->final, final_played, s)) {
         s->playing = 1;
+        if (s->marked)
+            tool_busy(&s->tool, 0);
+        s->marked = 0;
+        record_end(s, s->final, NULL);
+        if (ON_MADE)
+            ON_MADE(s->final, s->data);
         return;
     }
     really_end(s, *s->final ? s->final : NULL, s->cancelled ? NULL : *s->why ? s->why : NULL);
@@ -215,6 +231,11 @@ void voice_say_cancel(void)
 int voice_say_busy(void)
 {
     return CURRENT != NULL;
+}
+
+int voice_say_making(void)
+{
+    return CURRENT && !CURRENT->made_all;
 }
 
 static uint64_t fnv(const char *a, const char *b)
@@ -902,6 +923,7 @@ static void say_as(SxApp *app, const char *dir, const char *where, const char *p
         return;
     }
     voice_say_cancel();                 /* one at a time */
+    free(voice_take_record());          /* a stopped take's, never asked for: not this one's */
     char have[1400];
     int kept = voice_said(dir, where, profile, mood_of, tags, text, have, sizeof have);
     if (kept && anew)
@@ -963,21 +985,24 @@ void voice_try(SxApp *app, const char *clip, const char *mood, const char *words
 }
 
 /* ---- playing ---- */
+typedef struct {
+    void (*end)(void *data);
+    void *data;
+} Play;                             /* one sound: its own end, also when the next one plays already */
 static pid_t PLAYER;
-static void (*PLAY_END)(void *data);
-static void *PLAY_DATA;
+static Play *PLAYING;               /* the one PLAYER plays */
 
 static void played(SxApp *app, int code, const char *out, void *data)
 {
     (void) app;
     (void) code;
     (void) out;
-    (void) data;
-    PLAYER = 0;
-    void (*end)(void *) = PLAY_END;
-    PLAY_END = NULL;
-    if (end)
-        end(PLAY_DATA);
+    Play *p = data;
+    if (PLAYING == p)
+        PLAYING = NULL, PLAYER = 0;
+    if (p->end)
+        p->end(p->data);
+    free(p);
 }
 
 static int have(const char *prog)
@@ -996,24 +1021,26 @@ int voice_play(SxApp *app, const char *file, void (*end)(void *data), void *data
     char *ffplay[] = { "ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", f, NULL };
     char *pw[] = { "pw-play", f, NULL };
     char *pa[] = { "paplay", f, NULL };
-    char **argv = have("mpv") ? mpv : have("ffplay") ? ffplay : wav && have("pw-play") ? pw : wav ? pa : NULL;
+    char **argv = have("ffplay") ? ffplay : have("mpv") ? mpv : wav && have("pw-play") ? pw : wav ? pa : NULL;
     if (!argv)
         return 0;
-    PLAY_END = end;
-    PLAY_DATA = data;
-    PLAYER = sx_run_async(app, argv, NULL, NULL, SX_RUN_QUIET, played, NULL);
-    if (PLAYER <= 0) {
-        PLAYER = 0;
-        PLAY_END = NULL;
+    Play *p = calloc(1, sizeof *p);
+    if (!p)
+        return 0;
+    p->end = end, p->data = data;
+    pid_t pid = sx_run_async(app, argv, NULL, NULL, SX_RUN_QUIET, played, p);
+    if (pid <= 0) {
+        free(p);
         return 0;
     }
+    PLAYER = pid, PLAYING = p;
     return 1;
 }
 
 void voice_stop(void)
 {
     if (PLAYER > 0)
-        kill(PLAYER, SIGTERM);      /* played() comes when it's gone */
+        kill(-PLAYER, SIGTERM);     /* its group (sx_run_async): the player too; played() comes when it's gone */
 }
 
 int voice_playing(void) { return PLAYER > 0; }

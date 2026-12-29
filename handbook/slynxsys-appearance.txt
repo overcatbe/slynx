@@ -49,7 +49,7 @@ set: Locale | English (UK), English (US), German, Greek, Spanish; the system's t
 set: slynx speaks | As the locale, or a language of slynx | As the locale, else English
 set: Dates | In the locale's language, In slynx's language; only if they differ | In the locale's language
 
-slynx comes in English (UK), English (US), German, Greek, Spanish. As the locale, an American system gets English (US), every other English one English (UK). More languages… downloads the fun languages from GitHub: Pirate, Pirate salty, Wizard, Wienerisch, LOLCAT, USS Enterprise. Import… takes a .po or .mo file. Both are checked with msgfmt before they are used.
+slynx comes in English (UK), English (US), German, Greek, Spanish. The language files: en_GB, en_US, de_DE, el_GR, es_ES. As the locale, other countries get their language's file: Austria de_DE, Mexico es_ES, Australia en_GB. A language slynx doesn't have: English (UK). More languages… downloads the fun languages from GitHub: Pirate, Pirate salty, Wizard, Wienerisch, LOLCAT, USS Enterprise. A text missing in one of them appears in English (UK). Import… takes a .po or .mo file. Both are checked with msgfmt before they are used.
 
 Time zone: the zone of the whole computer, such as Europe/Athens. The open list has a search field. The time there is shown below. Apply needs the root password. Open slynx programs change at once, others after a restart.
 

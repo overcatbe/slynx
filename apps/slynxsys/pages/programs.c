@@ -120,7 +120,7 @@ static void on_cache_clear(SxWidget *w, void *d)
     const char *const B[] = { _("Cancel"), _("Clear") };
     sx_ask(w->win->app, w->win, _("Clear the thumbnails"),
            _("Delete every thumbnail in ~/.cache/thumbnails? They're made again when folders are shown "
-           "(millerX, Thunar and the file dialogs use them too)."), B, 2, cache_answer, NULL);
+           "(Thunar, other file managers & the file dialogs use them too)."), B, 2, cache_answer, NULL);
 }
 
 /* folders sorted or shown their own way: millerSX's list (~/.config/slynx/miller-sorting.conf, a line
@@ -585,7 +585,7 @@ static void build_miller(SysForm *f)
     const char *bp = sx_pic_blender_path();
     snprintf(bl, sizeof bl, "%s", bp ? _("blender-thumbnailer (.blend pictures)") : _("blender-thumbnailer (.blend): not installed"));
     form_setting_check(f, bl, "miller", "use-blender", 1);
-    form_text(f, N_("Shared with millerX, Thunar"));
+    form_text(f, N_("Shared with Thunar & other file managers"));
     form_setting_check(f, N_("Tidy the cache once a day"), "miller", "cache-clean", 1);
     form_setting_number(f, N_("Largest"), "miller", "cache-max-mb", 50, 100000, N_("MB"), 1024);
     form_setting_number(f, N_("Unused for"), "miller", "cache-max-days", 7, 3650, N_("days, then it goes"), 180);
@@ -1320,7 +1320,7 @@ static void hol_next(SxApp *a)
 {
     if (HF.step == 3) {                 /* last year, this one and the next: done */
         HF.busy = 0;
-        char msg[160];
+        char msg[300];
         snprintf(msg, sizeof msg, _("Holidays for %s fetched: %d to %d. The calendar shows them from when it opens next."),
                  HF.cc, HF.year, HF.year + 2);
         sys_status(msg);
@@ -2323,7 +2323,7 @@ static void load_bar(SysForm *f)
         section[c] = -1;
         for (int i = 0; i < BP.n_apps; i++)
             if (BP.apps[i]->cat == c) {
-                section[c] = sx_fold_section(BP.fold, SX_CATEGORIES[c]);
+                section[c] = sx_fold_section(BP.fold, _(SX_CATEGORIES[c]));
                 break;
             }
     }

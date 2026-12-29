@@ -787,6 +787,8 @@ static void grab(SxApp *app, void *data)
     static int tries;
     GRABBED = take();
     if (!GRABBED) {
+        XUngrabKeyboard(A->dpy, CurrentTime);       /* only one of the two: let go, or two of us hold one each */
+        XUngrabPointer(A->dpy, CurrentTime);
         if (++tries >= 20) {
             fprintf(stderr, "slynxlock: another program holds the keyboard or the mouse: not locked\n");
             exit(3);
@@ -1420,20 +1422,58 @@ static void fortune_ask(void)
         sx_fortune_ask(A, lock_take, NULL);
 }
 
+/* _SLYNX_LOCKED: a slynxlock that runs has keyboard and mouse */
+static int locked_already(void)
+{
+    Atom type;
+    int format;
+    unsigned long n, after;
+    unsigned char *data = NULL;
+    long pid = 0;
+    if (XGetWindowProperty(A->dpy, A->root, XInternAtom(A->dpy, "_SLYNX_LOCKED", False), 0, 1, False, XA_CARDINAL,
+                           &type, &format, &n, &after, &data) == Success && data && n == 1 && format == 32)
+        pid = *(long *) data;
+    if (data)
+        XFree(data);
+    if (pid <= 0)
+        return 0;
+    char p[64], comm[32] = "";
+    snprintf(p, sizeof p, "/proc/%ld/comm", pid);       /* by name too: a dead one's number may be another program's */
+    FILE *f = fopen(p, "re");
+    if (f && !fgets(comm, sizeof comm, f))
+        *comm = 0;
+    if (f)
+        fclose(f);
+    return !strcmp(comm, "slynxlock\n");
+}
+
 /* one per screen: Super+L held down starts us again with every repeat, and several of us take the keyboard and the
- * mouse from each other until nobody locks. A selection says who's first; the server drops it when that one ends */
+ * mouse from each other until nobody locks. A selection says who's first; the server drops it when that one ends.
+ * Any program can have it, so it alone proves nothing: 0 only once the screen is locked. Not locked after 2.5 seconds
+ * (grab gives up after 2): we take it over and lock. A new owner gets its own 2.5 seconds, three times at most */
 static int first_one(void)
 {
     Display *d = A->dpy;
     Atom sel = XInternAtom(d, "_SLYNX_LOCK_ONE", False);
-    Window w = XCreateSimpleWindow(d, A->root, -1, -1, 1, 1, 0, 0, 0);
-    XGrabServer(d);
-    int first = XGetSelectionOwner(d, sel) == None;
-    if (first)
-        XSetSelectionOwner(d, sel, w, CurrentTime);
-    XUngrabServer(d);
-    XSync(d, False);
-    return first;
+    Window w = XCreateSimpleWindow(d, A->root, -1, -1, 1, 1, 0, 0, 0), was = None;
+    for (int t = 0, news = 0;; t += 50) {
+        XGrabServer(d);
+        Window owner = XGetSelectionOwner(d, sel);
+        if (owner != was && news++ < 3)
+            was = owner, t = 0;
+        int ours = owner == None || t >= 2500;
+        if (ours)
+            XSetSelectionOwner(d, sel, w, CurrentTime);
+        XUngrabServer(d);
+        XSync(d, False);
+        if (ours && owner != None)
+            fprintf(stderr, "slynxlock: another program says it is the lock, but the screen isn't locked: locking\n");
+        if (ours)
+            return 1;
+        if (locked_already())
+            return 0;
+        usleep(50000);
+    }
 }
 
 /* locked by hand: the screensaver at once? Its time says that there is one, for mains or battery apart */
@@ -1448,6 +1488,8 @@ static int saver_at_once(void)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxlock"))
+        return 0;
     WITH_SAVER = argc > 1 && !strcmp(argv[1], "--saver");
     BY_HAND = argc < 2 && saver_at_once();
     WITH_SAVER |= BY_HAND;

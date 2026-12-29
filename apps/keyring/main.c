@@ -522,6 +522,8 @@ static int switched_off(void)
 /* ---- the bus ---- */
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynx-keyring"))
+        return 0;
     int replace = 0, import = 0, listing = 0;
     if (argc == 2 && (!strcmp(argv[1], "--enable") || !strcmp(argv[1], "--disable")))
         return enable(!strcmp(argv[1], "--enable")) ? 0 : 1;

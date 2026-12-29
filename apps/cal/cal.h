@@ -13,11 +13,13 @@ void cal_ymd(long day, int *y, int *m, int *d);
 int cal_weekday(long day);                          /* 0 Sunday … 6 Saturday */
 int cal_days_in(int y, int m);                      /* m 1 … 12 */
 long cal_today(void);
+void cal_time_text(int min, char *out, size_t n);   /* 14:00, or 2:00 PM (sx_hours12) */
 
 enum { REP_NONE, REP_DAILY, REP_WEEKLY, REP_MONTHLY, REP_YEARLY };
 
 typedef struct {
     char *uid, *title, *note;
+    char *cat;                      /* its category; several: "Health, Family" (CATEGORIES). NULL: none */
     int allday;
     long start, end;                /* the first day and the last (whole days: inclusive) */
     int smin, emin;                 /* with times: minutes after midnight, local; the same: no end */
@@ -34,9 +36,11 @@ typedef struct {
     long *over;                     /* days of the series that have a date of their own (RECURRENCE-ID): shown there */
     int n_over;
     int odd;                        /* a rule slynxcal can't show fully: only its first day is shown */
+    int remind;                     /* a reminder: days before + 1 (1: only on the day); 0 none */
     int count_years;                /* "Anna (36)": the years since its first day */
     /* as it was in the file, written back unchanged unless the date was edited here */
     char *when;                     /* DTSTART, DTEND, DURATION, RRULE, EXDATE, RDATE lines */
+    char *cat_as;                   /* CATEGORIES as the file has them, until the field is changed here */
     char *extra;                    /* every other line of the VEVENT (VALARM blocks too) */
     int touched;                    /* edited here: its times are written anew */
 } CalEvent;
@@ -78,6 +82,7 @@ char *cal_uid(void);                                /* a new UID (malloc'd) */
  * birthdays and anniversaries as a list of their own (path CAL_CONTACTS, read only) */
 #define CAL_CONTACTS "contacts"
 void cal_dir(char *out, size_t n);
+void cal_without_contacts(void);                    /* cal_load leaves the contact book closed from now on */
 int cal_load(CalList **out);                        /* every list, sorted by name; how many */
 const char *cal_unread(void);                       /* a list the last cal_load couldn't read ("" none) */
 void cal_free(CalList *l, int n);
@@ -88,6 +93,10 @@ int cal_new_list(const char *name, const char *colour, char *path, size_t pn);  
 void cal_hidden_set(const CalList *l, int n);       /* ~/.config/slynx/cal: hidden = a.ics,b.ics */
 void cal_next_colour(int i, char out[8]);           /* the theme's accent turned round the colour wheel */
 void cal_colours_from(SxApp *a);                   /* the theme those colours come from */
+
+/* remind.c: slynxcal --today */
+int cal_today_main(void);
+char *cal_remind_text(const CalList *L, int n, long today, int now);
 
 /* main.c: the holidays (slynxsys → Fetch now) */
 int cal_holidays_on(void);

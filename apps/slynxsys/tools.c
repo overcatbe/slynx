@@ -274,14 +274,12 @@ int tool_state(const Tool *t)
             return TOOL_STOPPED;
         if (!answers(t))
             return TOOL_STARTING;
-        fit_settle(t->id);              /* just started: what it took is learned (gpufit.c) */
         return TOOL_RUNNING;
     }
     int has_port = *t->address != 0;
     if (kept(t) && tool_pid(t)) {
         if (has_port && !answers(t))
             return TOOL_STARTING;
-        fit_settle(t->id);
         return TOOL_RUNNING;
     }
     if (has_port)
@@ -652,17 +650,15 @@ int tool_start(const Tool *all, int n, const Tool *t, char *msg, int len)
                 char m[200];
                 tool_stop(&all[i], m, sizeof m);
             }
-    /* room on this machine's GPU (gpufit.c): what's in the way steps aside, then its start is
-     * measured. Another machine's model takes nothing here. */
+    /* room on this machine's GPU (gpufit.c): what's in the way steps aside. Another
+     * machine's model takes nothing here. */
     if (gpu_user(t) && tool_state(t) < TOOL_STARTING) {
-        long long need = fit_need(t->id, t->start);
         char busy[128];
-        if (!tools_make_room(all, n, t, need, t->not_with_model, busy, sizeof busy)) {
+        if (!tools_make_room(all, n, t, fit_need(t->start), t->not_with_model, busy, sizeof busy)) {
             tool_was_busy = 1;
             snprintf(msg, (size_t) len, _("%s waits: %s is busy, and both don't fit."), t->title, busy);
             return 0;
         }
-        fit_before(t->id, need);
     }
     if (kept(t)) {
         if (tool_state(t) >= TOOL_STARTING) {
@@ -713,40 +709,51 @@ static void stop_and_wait(const Tool *t)
 }
 
 /* room for one that starts (self, NULL the chat model) needing need bytes, by the choice (gpufit.c):
- * together: nothing; one at a time: every other GPU user here goes, the chat model too; Auto: the
- * other helpers step aside until it fits, the chat model last. One marked never-together (turns)
- * always takes turns with the chat model. A busy helper (tool_busy) is never stopped: when one is in
- * the way, nothing more is stopped, 0, and busy says which. */
+ * together: nothing; one at a time: every other GPU user here goes, the chat model too; Auto: on a small
+ * card the same, on a bigger one the other helpers step aside until all that's left fits, the chat model last.
+ * What runs on the processor beside a card (0 bytes) isn't in the way, and needs no room. One marked
+ * never-together (turns) always takes turns with the chat model. A busy helper (tool_busy) is never stopped:
+ * when one is in the way, nothing more is stopped, 0, and busy says which. */
 int tools_make_room(const Tool *all, int n, const Tool *self, long long need, int turns, char *busy, size_t bn)
 {
-    int mode = fit_mode();
-    int every = mode == FIT_TURNS;
+    static long long takes[TOOL_MAX];   /* each running one's; -1: not here, or not running */
+    static char works[TOOL_MAX];        /* busy */
+    static char line[LLAMA_OPTIONS + 6000];
+    int mode = fit_mode(), model = self && llama_running_line(line, sizeof line);
+    int every = mode == FIT_TURNS || (mode == FIT_AUTO && fit_auto_turns(NULL, 0));
+    long long model_takes = model ? fit_need(line) : 0, sum = need + model_takes, idle = 0;
     if (busy && bn)
         *busy = 0;
-    for (int i = 0; i < n; i++) {       /* a busy one that would have to go: wait for it */
+    for (int i = 0; i < n && i < TOOL_MAX; i++) {
         const Tool *o = &all[i];
-        if ((self && !strcmp(o->id, self->id)) || !gpu_user(o) || tool_state(o) < TOOL_STARTING || !tool_is_busy(o))
-            continue;
-        int forced = !self && o->not_with_model;
-        if (!forced && (mode == FIT_TOGETHER || (!every && fit_room(need))))
-            continue;
-        if (busy && bn)
-            snprintf(busy, bn, "%s", o->title);
-        return 0;
+        int here = !(self && !strcmp(o->id, self->id)) && gpu_user(o) && tool_state(o) >= TOOL_STARTING;
+        takes[i] = here ? fit_need(o->start) : -1;
+        works[i] = here && tool_is_busy(o);
+        sum += here ? takes[i] : 0;
+        idle += here && !works[i] ? takes[i] : 0;
     }
-    for (int i = 0; i < n; i++) {
-        const Tool *o = &all[i];
-        if ((self && !strcmp(o->id, self->id)) || !gpu_user(o) || tool_state(o) < TOOL_STARTING)
-            continue;
-        int forced = !self && o->not_with_model;    /* the chat model loads: never-together ones go */
-        if (!forced && (mode == FIT_TOGETHER || (!every && fit_room(need))))
-            continue;
-        stop_and_wait(o);
-    }
-    if (self && llama_running(NULL, 0) && (turns || (mode != FIT_TOGETHER && (every || !fit_room(need))))) {
+    /* left: what stays when those that may go have gone. A busy one is only waited for when that isn't enough */
+#define IN_THE_WAY(bytes, left) \
+    (need > 0 && (bytes) > 0 && (mode == FIT_TURNS || (mode == FIT_AUTO && (every || !fit_room(left)))))
+    for (int pass = 0; pass < 2; pass++)        /* first the busy ones: one that would have to go is waited for */
+        for (int i = 0; i < n && i < TOOL_MAX; i++) {
+            const Tool *o = &all[i];
+            int forced = !self && o->not_with_model;    /* the chat model loads: never-together ones go */
+            if (takes[i] < 0 || works[i] != !pass || !(forced || IN_THE_WAY(takes[i], pass ? sum : sum - idle)))
+                continue;
+            if (!pass) {
+                if (busy && bn)
+                    snprintf(busy, bn, "%s", o->title);
+                return 0;
+            }
+            stop_and_wait(o);
+            sum -= takes[i];
+        }
+    if (model && (turns || IN_THE_WAY(model_takes, sum))) {
         char m[200];
         llama_stop_wait(m, sizeof m);
     }
+#undef IN_THE_WAY
     return 1;
 }
 

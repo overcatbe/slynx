@@ -41,6 +41,29 @@ int sx_secret_there(void)
     return c && dbus_bus_name_has_owner(c, SS_DEST, NULL) == TRUE;
 }
 
+/* a keyring runs and is open. Only asked, never a window: "Locked" is told without a password. 0 too when it doesn't say */
+int sx_secret_unlocked(void)
+{
+    if (!sx_secret_there())
+        return 0;
+    DBusMessage *m = dbus_message_new_method_call(SS_DEST, SS_PATH "/aliases/default", "org.freedesktop.DBus.Properties", "Get");
+    const char *iface = "org.freedesktop.Secret.Collection", *name = "Locked";
+    dbus_message_append_args(m, DBUS_TYPE_STRING, &iface, DBUS_TYPE_STRING, &name, DBUS_TYPE_INVALID);
+    dbus_message_set_auto_start(m, FALSE);
+    DBusMessage *r = dbus_connection_send_with_reply_and_block(bus(), m, 5000, NULL);
+    dbus_message_unref(m);
+    DBusMessageIter it, v;
+    dbus_bool_t locked = TRUE;
+    if (r && dbus_message_iter_init(r, &it) && dbus_message_iter_get_arg_type(&it) == DBUS_TYPE_VARIANT) {
+        dbus_message_iter_recurse(&it, &v);
+        if (dbus_message_iter_get_arg_type(&v) == DBUS_TYPE_BOOLEAN)
+            dbus_message_iter_get_basic(&v, &locked);
+    }
+    if (r)
+        dbus_message_unref(r);
+    return !locked;
+}
+
 /* a plain session; its path into sess, 0 if nothing answers */
 static int open_session(DBusConnection *c, char *sess, size_t n)
 {

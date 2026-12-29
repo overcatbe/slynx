@@ -166,6 +166,8 @@ static struct {
     SxWidget *col[4], *ins;             /* the Columns bar: from, to, line from, to; the text for Insert before */
     SxWidget *col_text[5], *col_all;    /* its words; All lines */
     SxWidget *b_col[7];                 /* Copy, Cut, Delete, Insert, Sort up, down, Paste */
+    SxWidget *col_typed;                /* the text whose first column or line was typed into the bar, */
+    unsigned col_placed;                /* & its sx_code_placed then: the same still, Paste goes by the numbers */
     char save_armed[PATH_MAX];      /* save as onto a file that's there: asked once */
     SxWidget *folder, *b_open, *b_reload;   /* folder: its name, over the tree; Reload: at the right, usable when needed */
     SxWidget *menubar;              /* File, Text */
@@ -2690,9 +2692,17 @@ static void cols_show(void)
         sx_code_block(E.doc[i].code, on && i == E.cur ? &b : NULL);
 }
 
+static void cols_typed(void)                    /* Paste goes by the numbers, until the text is clicked */
+{
+    E.col_typed = E.doc[E.cur].code;
+    E.col_placed = sx_code_placed(E.col_typed);
+}
+
 static void on_cols(SxWidget *w, void *d)       /* a number, or All lines */
 {
-    (void) w; (void) d;
+    (void) d;
+    if (w && E.n_doc && (w == E.col[0] || w == E.col[2]))
+        cols_typed();
     int all = sx_check_get(E.col_all);
     sx_widget_disable(E.col[2], all);
     sx_widget_disable(E.col[3], all);
@@ -2749,6 +2759,9 @@ static void cols_fill(void)
     if (sel == 2)                       /* whole lines: to their ends */
         sx_entry_set(E.col[1], "");
     sx_check_set(E.col_all, !several);
+    E.col_typed = NULL;
+    if (sel && several)                 /* its top left corner, wherever it was begun */
+        cols_typed();
     if (sel) {                          /* the rectangle is what's coloured now, not the selection */
         size_t from, to;
         sx_code_selection(code, &from, &to);
@@ -2759,7 +2772,8 @@ static void cols_fill(void)
     on_cols(NULL, NULL);
 }
 
-/* Paste in the bar: the copied block before the first column, from the first line on; the second numbers don't matter */
+/* Paste in the bar: as Ctrl+V, where the text was clicked, or at the corner of the rectangle drawn. Numbers typed after
+ * that count instead: before the first column, from the first line on; the second numbers don't matter */
 static void cols_paste(const char *text, const char *block, void *data)
 {
     (void) text;
@@ -2767,12 +2781,13 @@ static void cols_paste(const char *text, const char *block, void *data)
     char m[160];
     if (!E.n_doc || E.doc[E.cur].code != data)
         return;                         /* another file meanwhile */
-    if (col < 1 || line < 1 || line > sx_code_lines(data)) {
+    int typed = E.col_typed == data && E.col_placed == sx_code_placed(data);
+    if (typed && (col < 1 || line < 1 || line > sx_code_lines(data))) {
         status(_("These numbers don't fit: from 1 on, the smaller one first."));
         return;
     }
     if (block)
-        n = sx_code_block_put(data, block, line - 1, col - 1);
+        n = sx_code_block_put(data, block, typed ? line - 1 : -1, typed ? col - 1 : 0);
     if (n)
         snprintf(m, sizeof m, ngettext("%d line changed (Ctrl+Z takes it back).",
                                        "%d lines changed (Ctrl+Z takes them back).", (unsigned long) n), n);
@@ -5867,14 +5882,20 @@ static void win_gone(SxWindow *w, void *d)      /* while the window is still the
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxedit"))
+        return 0;
     /* --new-window: a window of its own; --compare A B: one with those two side by side, compared; --text COPY ENC CRLF PATH: a file moved here with its text */
     int new_win = 0, compare = 0, suggest = 0;
     char prop[2][PATH_MAX];                 /* --suggest FILE NEW BASE: private copies of NEW and BASE */
     char *moved[4] = { NULL, NULL, NULL, NULL };
     {
-        int k = 1;
+        int k = 1, names = 0;               /* names: after "--" only files */
         for (int i = 1; i < argc; i++) {
-            if (!strcmp(argv[i], "--new-window"))
+            if (names)
+                argv[k++] = argv[i];
+            else if (!strcmp(argv[i], "--"))
+                names = 1;
+            else if (!strcmp(argv[i], "--new-window"))
                 new_win = 1;
             else if (!strcmp(argv[i], "--compare"))
                 new_win = compare = 1;
@@ -5884,6 +5905,9 @@ int main(int argc, char **argv)
                 for (int j = 0; j < 4; j++)
                     moved[j] = argv[i + 1 + j];
                 i += 4;
+            } else if (argv[i][0] == '-' && argv[i][1]) {
+                fprintf(stderr, "slynxedit: unknown option %s\n", argv[i]);
+                return 1;
             } else
                 argv[k++] = argv[i];
         }
@@ -6089,7 +6113,7 @@ int main(int argc, char **argv)
     static const int FIRST[] = { 0, 1, 6, 2 };          /* made in the order Tab goes through them */
     for (int i = 0; i < 4; i++)
         E.b_col[FIRST[i]] = sx_button_new(E.win, dos[FIRST[i]], SX_BUTTON_NORMAL);
-    sx_widget_tip(E.b_col[6], _("The copied block in front of the first column, from the first line on"));
+    sx_widget_tip(E.b_col[6], _("The copied block at the cursor, as Ctrl+V; at the numbers when they were typed last"));
     E.ins = sx_entry_new(E.win, "", "");
     sx_entry_chars(E.ins, 18);
     sx_widget_show(E.ins, 0);

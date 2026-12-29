@@ -130,6 +130,7 @@ typedef struct {
     pid_t child;
     /* selection, in screen rows counted from the top of the scrollback (absolute) */
     int sel_active, sel_x0, sel_y0, sel_x1, sel_y1, selecting;
+    int slip, press_x, press_y;     /* the button is down & the mouse hasn't moved a character yet: only a click */
     char *clip_primary;             /* what we offer when someone pastes the selection (middle click) */
     char *clip_clipboard;           /* … or the clipboard (Ctrl+V somewhere else) */
     Atom a_clipboard, a_utf8, a_targets, a_paste;
@@ -2140,9 +2141,13 @@ static char *selection_text(void)
 
 static void own(Atom which)
 {
-    char **buf = which == XA_PRIMARY ? &T.clip_primary : &T.clip_clipboard;
+    char **buf = which == XA_PRIMARY ? &T.clip_primary : &T.clip_clipboard, *text = selection_text();
+    if (which != XA_PRIMARY && !text[strspn(text, " \n")]) {     /* nothing in it: what was copied elsewhere stays */
+        free(text);
+        return;
+    }
     free(*buf);
-    *buf = selection_text();
+    *buf = text;
     XSetSelectionOwner(T.app->dpy, which, T.win->win, CurrentTime);
 }
 
@@ -2766,6 +2771,7 @@ static void view_press(SxWidget *wd, int x, int y, int button)
         T.sel_x1 = cx, T.sel_y1 = ay;
         T.sel_active = T.sel_x1 != T.sel_x0 || T.sel_y1 != T.sel_y0;
         T.selecting = 1;                    /* dragging on moves it further */
+        T.slip = 0;
         T.drag_x = x, T.drag_y = y;
         own(XA_PRIMARY);
         if (T.copy_on_select)
@@ -2794,6 +2800,8 @@ static void view_press(SxWidget *wd, int x, int y, int button)
     } else {
         T.sel_active = 0;
         T.selecting = 1;
+        T.slip = 1;
+        T.press_x = x, T.press_y = y;
         T.anchor = 1;                       /* where a Shift + click later ends it */
         T.sel_x0 = T.sel_x1 = cx;
         T.sel_y0 = T.sel_y1 = ay;
@@ -2862,6 +2870,9 @@ static void view_drag(SxWidget *wd, int x, int y)
     }
     if (!T.selecting)
         return;
+    if (T.slip && abs(x - T.press_x) < T.cw && abs(y - T.press_y) < T.ch / 2)
+        return;                         /* a click, the hand moved a little: nothing is selected, nothing copied */
+    T.slip = 0;
     T.drag_x = x, T.drag_y = y;
     sel_end_at(x, y);
     sx_window_redraw(T.win);
@@ -3249,6 +3260,8 @@ static void start_folder(char *out, size_t n)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxterm"))
+        return 0;
     char **cmd = NULL;
     const char *dir = NULL;
     unsigned long into = 0;             /* --into WINDOW: inside another program's window (slynxedit) */
@@ -3263,9 +3276,8 @@ int main(int argc, char **argv)
         } else if (!strcmp(argv[i], "--hold")) {
             HOLD = 1;
         } else {
-            printf("usage: slynxterm [-d dir] [--into window] [--hold] [-e command args …]\n"
-                   "  --hold   when the command ends, the window stays (Enter or Esc closes it)\n");
-            return strcmp(argv[i], "-h") && strcmp(argv[i], "--help") ? 2 : 0;
+            fprintf(stderr, "slynxterm: unknown option %s\n", argv[i]);
+            return 2;
         }
     }
     signal(SIGPIPE, SIG_IGN);

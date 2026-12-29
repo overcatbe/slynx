@@ -45,6 +45,19 @@ typedef struct {
     char key_mgmt[32];                      /* 802-11-wireless-security.key-mgmt */
 } Conn;
 
+/* an entry of a{ss}; 0 another type */
+static int two_strings(DBusMessageIter *e, const char **k, const char **v)
+{
+    if (dbus_message_iter_get_arg_type(e) != DBUS_TYPE_STRING)
+        return 0;
+    dbus_message_iter_get_basic(e, k);
+    dbus_message_iter_next(e);
+    if (dbus_message_iter_get_arg_type(e) != DBUS_TYPE_STRING)
+        return 0;
+    dbus_message_iter_get_basic(e, v);
+    return 1;
+}
+
 static void read_conn(DBusMessageIter *arr, Conn *c)
 {
     memset(c, 0, sizeof *c);
@@ -83,9 +96,8 @@ static void read_conn(DBusMessageIter *arr, Conn *c)
                 while (c->n_vpn < 32 && dbus_message_iter_get_arg_type(&d) == DBUS_TYPE_DICT_ENTRY) {
                     const char *k, *val;
                     dbus_message_iter_recurse(&d, &de);
-                    dbus_message_iter_get_basic(&de, &k);
-                    dbus_message_iter_next(&de);
-                    dbus_message_iter_get_basic(&de, &val);
+                    if (!two_strings(&de, &k, &val))
+                        break;
                     snprintf(c->vpn_data[c->n_vpn][0], 128, "%s", k);
                     snprintf(c->vpn_data[c->n_vpn][1], 128, "%s", val);
                     c->n_vpn++;
@@ -394,9 +406,8 @@ static void save_secrets(DBusMessage *m)
                 while (dbus_message_iter_get_arg_type(&d) == DBUS_TYPE_DICT_ENTRY) {
                     const char *k, *val;
                     dbus_message_iter_recurse(&d, &de);
-                    dbus_message_iter_get_basic(&de, &k);
-                    dbus_message_iter_next(&de);
-                    dbus_message_iter_get_basic(&de, &val);
+                    if (!two_strings(&de, &k, &val))
+                        break;
                     keep(&c, "vpn", k, val);
                     dbus_message_iter_next(&d);
                 }
@@ -427,6 +438,10 @@ static DBusHandlerResult handle(DBusConnection *bus, DBusMessage *m, void *data)
     const char *member = dbus_message_get_member(m);
     if (uid != 0) {
         r = dbus_message_new_error(m, DBUS_ERROR_ACCESS_DENIED, "only NetworkManager may ask");
+    } else if ((!strcmp(member, "GetSecrets") && !dbus_message_has_signature(m, "a{sa{sv}}osasu")) ||
+               ((!strcmp(member, "SaveSecrets") || !strcmp(member, "DeleteSecrets")) &&
+                !dbus_message_has_signature(m, "a{sa{sv}}o"))) {
+        r = dbus_message_new_error(m, DBUS_ERROR_INVALID_ARGS, member);
     } else if (!strcmp(member, "GetSecrets")) {
         r = get_secrets(m);
     } else if (!strcmp(member, "SaveSecrets")) {

@@ -552,6 +552,42 @@ static uint32_t *pixels_here(const char *path, int box, int *w, int *h)
     return pixels_ext(path, sx_pic_ext(path), box, w, h);
 }
 
+int sx_pic_stencil(SxApp *app, uint32_t *px, int w, int h)
+{
+    size_t n = px && w > 0 && h > 0 ? (size_t) w * (size_t) h : 0, clear = 0;
+    for (size_t i = 0; i < n; i++) {
+        uint32_t p = px[i], a = p >> 24;
+        clear += a < 128;
+        if (a > 8 && ((p >> 16 & 0xff) < 240 || (p >> 8 & 0xff) < 240 || (p & 0xff) < 240))
+            return 0;
+    }
+    if (clear < n / 20 + 1)             /* a white square isn't one */
+        return 0;
+    XRenderColor f = app->theme.focus.color, t = app->theme.accent.color;
+    int dark[3] = { f.red >> 8, f.green >> 8, f.blue >> 8 }, light[3] = { t.red >> 8, t.green >> 8, t.blue >> 8 };
+    uint32_t to[256];
+    for (int a = 0; a < 256; a++) {
+        double x = a / 255.0, m = x * 1.15 > 1 ? 1 : x * 1.15;
+        uint32_t c = 0xff;
+        for (int k = 0; k < 3; k++) {
+            double v = dark[k] + (light[k] - dark[k]) * m;
+            v = x < 0.8 ? v * x / 0.8 : v + (255 - v) * (x - 0.8) * 1.6;    /* the brightest nearly white */
+            c = c << 8 | (uint32_t) (v + 0.5);
+        }
+        to[a] = c;
+    }
+    for (size_t i = 0; i < n; i++)
+        px[i] = to[px[i] >> 24];
+    return 1;
+}
+
+unsigned long long sx_theme_tint(SxApp *app)
+{
+    XRenderColor a = app->theme.accent.color, f = app->theme.focus.color;
+    return (unsigned long long) (a.red >> 8) << 40 | (unsigned long long) (a.green >> 8) << 32 | (unsigned long long) (a.blue >> 8) << 24 |
+           (unsigned long long) (f.red >> 8) << 16 | (unsigned long long) (f.green >> 8) << 8 | (f.blue >> 8);
+}
+
 SxImage *sx_pic_load(SxApp *app, const char *path, int box)
 {
     int w, h;

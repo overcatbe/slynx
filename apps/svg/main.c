@@ -1886,6 +1886,8 @@ static const SxClass CANVAS_CLASS = { .name = "svg canvas", .paint = canvas_pain
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxsvg"))
+        return 0;
     if (argc > 2) {
         fprintf(stderr, "usage: slynxsvg [FILE.svg]\n");
         return 2;

@@ -56,7 +56,7 @@ key: Drag from empty space, Shift+drag | mark files in columns, Gallery, or Deta
 
 == Toolbar
 
-Up, home folder, / (Computer), bookmarks, path, search, menu, trash. Bookmarks are shared with millerX, Thunar, the GTK file dialogs.
+Up, home folder, / (Computer), bookmarks, path, search, menu, trash. Bookmarks are shared with Thunar, other file managers & the GTK file dialogs.
 
 Computer lists disks, USB sticks, network shares with free space. A click mounts, Safe to remove unmounts & switches off. Connect to server… or an address in the path field (sftp://, smb://, rsh://) opens a network folder through [slynx-mount > doc:slynx-mount].
 

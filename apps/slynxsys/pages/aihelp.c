@@ -577,6 +577,9 @@ static void build_voice(SysForm *f)
     snprintf(found_dir, sizeof found_dir, _("empty: %s (as Chat)"), fp);
     form_setting_path(f, N_("llama-server"), "ai", "voice-llama-server", found_server, "", 1);
     form_setting_path(f, N_("Voice models folder"), "ai", "voice-models", found_dir, "", 0);
+    static const char *const MM[] = { "auto", "card", "ram" }, *const MM_N[] = { N_("Auto"), N_("graphics card"), N_("RAM") };
+    form_setting_choice(f, N_("Audio part (mmproj)"), "ai", "voice-mmproj", MM, MM_N, 3, "auto");
+    form_text(f, N_("In RAM the voice needs less graphics memory, but takes longer. Auto: RAM on cards up to 8 GB."));
     static const char *const IDLE[] = { "1", "5", "10", "defaults" },
                              *const IDLE_N[] = { N_("after 1 minute"), N_("after 5 minutes"), N_("after 10 minutes"),
                                                  N_("as in Defaults") };

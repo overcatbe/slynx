@@ -2,12 +2,13 @@ name: slynxcal
 what: the calendar
 settings: page:desktop/programs/slynxbar/Widgets
 
-Calendar with any number of lists, each a standard .ics file. Two views: the year, the month beside the clock of slynxbar. slynxcal never connects to the internet. There are no reminders, nothing runs while it is closed.
+Calendar with any number of lists, each a standard .ics file. Two views: the year, the month beside the clock of slynxbar. slynxcal never connects to the internet. Nothing runs while it is closed.
 
 == Start
 
 cmd: slynxcal | the year
 cmd: slynxcal file.ics | import the file as a new list
+cmd: slynxcal --today | today's reminders as a notification, once a day
 
 A click on slynxbar's clock opens the month; its button opens the year.
 
@@ -32,7 +33,9 @@ key: Esc | close
 
 == Entries
 
-Title, list, day, time or All day, last day, Repeats (day, week, month, year), Show age for birthdays, a note. Date formats: 2027-03-14, 14.3.2027, 14/3/2027 (3/14/2027 if the locale puts the month first). The button beside the field or Alt+↓ opens a month to select the day. Invalid dates are marked in red. Ctrl+Enter saves. Deleting a repeating entry asks: this day or the whole series. Closing a changed entry, also with Esc, or the main window asks: Cancel, Close without saving, Save.
+Title, list, day, time or All day, last day, Repeats (never, or every 1 to 999 days, weeks, months, years), Show age for birthdays, a reminder, a category, a note. Categories used before are suggested while typing, a comma separates several. Times: 14:00, 1400 or 2:00 PM, 2pm; with 12 hours set they are shown as 2:00 PM. Date formats: 2027-03-14, 14.3.2027, 14/3/2027 (3/14/2027 if the locale puts the month first). The button beside the field or Alt+↓ opens a month to select the day. Invalid dates are marked in red. Ctrl+Enter saves. Deleting a repeating entry asks: this day or the whole series. Closing a changed entry, also with Esc, or the main window asks: Cancel, Close without saving, Save.
+
+Reminder: one notification the given number of days before, one on the day itself. 0 days: only on the day. A notification stays until it is clicked away, until midnight at most. slynxbar checks once a day, at login or when a new day begins; without slynxbar: slynxcal --today. If the computer is off on that day, there is no reminder later. Lists that are hidden remind too.
 
 A series deleted or moved to another list takes its changed dates along.
 
@@ -40,11 +43,11 @@ A series deleted or moved to another list takes its changed dates along.
 
 Import .ics… creates a new list with the name given in the file, existing lists are not changed. Importing the same file again creates a second list. Right click on a list: Export…, Delete…
 
-Details slynxcal doesn't use, such as alarms or time zones, are kept in the file. Repeat rules it can't show, such as the last weekday of the month, are shown once, the rule is kept.
+Details slynxcal doesn't use, such as other programs' alarms or time zones, are kept in the file. Repeat rules it can't show, such as the last weekday of the month, are shown once, the rule is kept.
 
 If another program, such as a sync program, changed a list while slynxcal is open, nothing is written over: slynxcal says so, reads the list anew, the change has to be made again.
 
-Birthdays (contacts) shows the birthdays & anniversaries from slynxmail's contacts. They are edited there. The list appears only when the key of the contacts is in the keyring.
+Birthdays (contacts) shows the birthdays & anniversaries from slynxmail's contacts. They are edited there. Right click, Reminder…: one reminder for all of them, the given number of days before & on the day itself. The daily check never asks for a password: if the keyring is locked, the contacts' reminder comes once the keyring is open, checked every 10 minutes that day. The list appears only when the key of the contacts is in the keyring.
 
 == Holidays
 
@@ -56,7 +59,7 @@ In slynxbar's Clock widget.
 
 set: Shows | Time, Date and time; the date as the locale for dates writes it | Date and time
 set: Seconds | on, off | off
-set: 12 hours | on, off | off
+set: 12 hours | on, off; also for the times in slynxcal | off
 set: The week begins on | From the locale, Monday, Sunday | From the locale
 set: Months | One, Two, Three | One
 set: Button opens | slynxcal's year, The default for calendars, None | slynxcal's year
@@ -68,3 +71,4 @@ set: Country | two letters, e.g. GR | from the locale
 file: ~/.local/share/slynx/calendar/ | the lists, one .ics each
 file: ~/.config/slynx/cal | settings
 file: ~/.cache/slynx/holidays/ | the holidays
+file: ~/.cache/slynx/cal-reminded | the day of the last reminder check

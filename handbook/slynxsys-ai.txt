@@ -12,11 +12,11 @@ Used when the AI persona doesn't specify anything else. Auto takes the running s
 
 set: Chat, Pictures, Voice, Listen, Search | a model or server, also on another machine | Auto
 set: Stop when idle | after 5, 10, 30, 60 minutes, never | after 10 minutes
-set: Models on this machine | Auto: together when they fit; Always together; one at a time | recommended for the machine
+set: Models on this machine | Auto; Always together; One at a time | Auto
 
 Stop when idle applies to the chat model & all servers, on other machines too. The voice on this machine has its own setting. A server that is working counts as used.
 
-With Auto, servers not needed are stopped when the GPU memory isn't sufficient, the chat model last. It is loaded again after the picture or the voice. The memory each server needs is measured when it starts.
+Auto, up to 8 GB of graphics memory, or memory that can't be read: one model at a time. More: models stay loaded together while they fit, else servers not needed are stopped, the chat model last. It is loaded again after the picture or the voice. The need is estimated: model files, context (-c) & a reserve. The card is the one the servers are built for: CUDA NVIDIA, ROCm AMD, Vulkan a graphics card before the GPU in the processor. A server built for the processor takes no graphics memory and is not stopped.
 
 == Chat
 
@@ -49,6 +49,7 @@ Uses llama-server with Fish Audio S2 Pro. Download fetches it (5.9 GB) after the
 
 set: llama-server | the program | the one for Chat
 set: Voice models folder | where the voice models are | the one for Chat
+set: Audio part (mmproj) | graphics card, RAM (less graphics memory, takes longer), Auto: RAM on cards up to 8 GB or if the memory can't be read | Auto
 set: Stop the voice when unused | after 1, 5, 10 minutes, as in Defaults | after 1 minute
 
 == Listen

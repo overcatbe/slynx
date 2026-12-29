@@ -52,7 +52,9 @@
 #include <signal.h>
 #include <sys/stat.h>
 #include <stdio.h>
+#include <fcntl.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <string.h>
 #include <time.h>
 
@@ -591,10 +593,14 @@ static uint32_t *svg_draw(const char *svg, int box, int *w, int *h)
 {
     char p[512];
     const char *run = getenv("XDG_RUNTIME_DIR");
-    snprintf(p, sizeof p, "%s/slynxsaver-%d.svg", run && *run ? run : "/tmp", (int) getpid());
-    FILE *f = fopen(p, "we");
-    if (!f)
+    snprintf(p, sizeof p, "%s/slynxsaver-XXXXXX.svg", run && *run ? run : "/tmp");
+    int fd = mkostemps(p, 4, O_CLOEXEC);    /* a new one, a name nobody can guess */
+    FILE *f = fd >= 0 ? fdopen(fd, "w") : NULL;
+    if (!f) {
+        if (fd >= 0)
+            close(fd), unlink(p);
         return NULL;
+    }
     fputs(svg, f);
     fclose(f);
     uint32_t *px = sx_svg_pixels(p, box, NULL, w, h);
@@ -1070,6 +1076,8 @@ static void on_term(int sig)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxsaver"))
+        return 0;
     Window given = 0;
     const char *env = getenv("XSCREENSAVER_WINDOW");
     if (env && *env)

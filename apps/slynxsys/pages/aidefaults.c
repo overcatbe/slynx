@@ -10,8 +10,8 @@
  *   listen-server
  *   search-server
  *   idle-stop         minutes (5, 10, 30, 60) or never: for the model and every AI helper
- *   fit               models on this machine: auto (together when they fit, by memory), together,
- *                     turns (one at a time); none: recommended for the machine (gpufit.c)
+ *   fit               models on this machine: auto (none: the same; by the card's memory, gpufit.c), together,
+ *                     turns (one at a time)
  *
  * Every row is a dropdown, also with one thing in it. A choice that isn't here now (a machine that
  * didn't answer, a tool gone) stays in the list, marked, so Apply doesn't lose it. */
@@ -136,29 +136,19 @@ static void build(SysForm *f)
     /* models on this machine: by memory (gpufit.c) */
     form_gap(f);
     static const char *const FIT[] = { "auto", "together", "turns" },
-                             *const FIT_N[] = { N_("Auto: together when they fit"), N_("Always together"),
+                             *const FIT_N[] = { N_("Auto"), N_("Always together"),
                                                 N_("One at a time") };
-    char why[160], line[400];
-    int rec = fit_recommended(why, sizeof why);
-    form_setting_choice(f, N_("Models on this machine"), "ai", "fit", FIT, FIT_N, 3, rec == FIT_AUTO ? "auto" : "turns");
-    /* TRANSLATORS: the recommended choice and why: "Auto (AMD, shared memory 44 GB)" */
-    snprintf(line, sizeof line, _("Recommended here: %s (%s)."), rec == FIT_AUTO ? _("Auto") : _("One at a time"), why);
+    char what[160], line[400];
+    int turns = fit_auto_turns(what, sizeof what);
+    form_setting_choice(f, N_("Models on this machine"), "ai", "fit", FIT, FIT_N, 3, "auto");
+    /* TRANSLATORS: %s: the graphics card and its memory, "NVIDIA GeForce RTX 5060, 8 GB" */
+    snprintf(line, sizeof line, turns ? _("Auto here: one at a time (%s).") : _("Auto here: together when they fit (%s)."), what);
     form_text(f, line);
-    form_text(f, N_("Together while they fit in the GPU, else in turns"));
+    form_text(f, N_("Up to 8 GB: one model at a time. More: together, when model files, context & reserve fit."));
     GpuMem m;
     if (gpu_mem(&m)) {
         snprintf(line, sizeof line, _("In use now: %.1f of %.1f GB."), (double) m.used / (1 << 30),
                  (double) m.total / (1 << 30));
-        form_text(f, line);
-    }
-    static char keys[24][300];
-    static long long bytes[24];
-    int nk = fit_learned_list(keys, bytes, 24);
-    for (int i = 0; i < nk; i++) {      /* measured: "s2-pro-Q8_0.gguf: 6.1 GB" */
-        const char *k = keys[i], *slash = strrchr(k, '/');
-        if (!strncmp(k, "model:", 6))
-            k = slash ? slash + 1 : k + 6;
-        snprintf(line, sizeof line, _("%s takes %.1f GB"), k, (double) bytes[i] / (1 << 30));
         form_text(f, line);
     }
 }

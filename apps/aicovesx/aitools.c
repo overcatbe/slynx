@@ -1092,9 +1092,17 @@ static void call_free(Call *c)
         WEB = NULL, WEB_PID = 0;
     if (c == PIC)
         PIC = NULL, PIC_PID = 0;
-    paint_busy(c, 0);
     free(c->body);
     free(c);
+}
+
+/* its answer (taken), then it's gone. The busy mark goes first: what comes next (the voice, the chat model) may
+ * need the picture server's room; and not after, when the next picture may have marked it anew */
+static void call_end(Call *c, char *result, const char *picture)
+{
+    paint_busy(c, 0);
+    c->done(result, c->note, picture, c->data);
+    call_free(c);
 }
 
 /* ---- in the window ---- */
@@ -1111,8 +1119,7 @@ static void fetched(SxApp *app, int code, const char *out, void *data)
     if (c->stopped) {
         size_t l = strlen(c->note);
         snprintf(c->note + l, sizeof c->note - l, " (stopped)");
-        c->done(strdup("Stopped."), c->note, NULL, c->data);
-        call_free(c);
+        call_end(c, strdup("Stopped."), NULL);
         return;
     }
     if (other_address(c, code)) {
@@ -1121,8 +1128,7 @@ static void fetched(SxApp *app, int code, const char *out, void *data)
     }
     char pic[200];
     char *r = only_text(result_of(c, code, out, pic, sizeof pic));
-    c->done(r, c->note, *pic ? pic : NULL, c->data);
-    call_free(c);
+    call_end(c, r, *pic ? pic : NULL);
 }
 
 static void put_done(SxApp *app, int code, const char *out, void *data)
@@ -1224,8 +1230,7 @@ static void dgl_script_got(SxApp *app, int code, const char *out, void *data)
     char why[400] = "";
     char *body = code == 0 ? dgl_body(c, out, why, sizeof why) : NULL;
     if (!body && *why) {
-        c->done(strdup(why), c->note, NULL, c->data);
-        call_free(c);
+        call_end(c, strdup(why), NULL);
         return;
     }
     if (!body) {
@@ -1237,8 +1242,7 @@ static void dgl_script_got(SxApp *app, int code, const char *out, void *data)
     char *argv[] = { "curl", "-s", "--max-time", "60", "-H", "Content-Type: application/json", "--data-binary", "@-",
                      c->url, NULL };
     if (sx_run_async(c->app, argv, c->body, NULL, SX_RUN_QUIET, dgl_posted, c) < 0) {
-        c->done(strdup("The tool couldn't start."), c->note, NULL, c->data);
-        call_free(c);
+        call_end(c, strdup("The tool couldn't start."), NULL);
     }
 }
 
@@ -1271,8 +1275,7 @@ static void go(Call *c)
     if (pid >= 0 && c == PIC)
         PIC_PID = pid;
     if (pid < 0) {
-        c->done(strdup("The tool couldn't start."), c->note, NULL, c->data);
-        call_free(c);
+        call_end(c, strdup("The tool couldn't start."), NULL);
     }
 }
 
@@ -1284,8 +1287,7 @@ static void waited(Call *c, int s, const char *why)
         sx_after(c->app, 1000, wait_server, c);
         return;
     }
-    c->done(strdup(why), c->note, NULL, c->data);
-    call_free(c);
+    call_end(c, strdup(why), NULL);
 }
 
 static void woken(SxApp *app, int code, const char *out, void *data)

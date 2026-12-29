@@ -9,7 +9,6 @@
 #define _GNU_SOURCE
 #include "buf.h"
 #include "files.h"
-#include "dash.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -1238,7 +1237,7 @@ static FilesWrite *prepare_change(const Persona *p, const char *given, const cha
         }
         free(note);
     }
-    char *new = dashes_file(path, old, text);       /* no long dashes in what it writes */
+    char *new = strdup(text);
     if (!new) {
         rules_free(&r);
         free(old);

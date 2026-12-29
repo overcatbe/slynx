@@ -204,8 +204,10 @@ static void on_theme(SxApp *a, void *data)
     place();
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxhandle"))
+        return 0;
     H.a = sx_open();
     if (!H.a)
         return 1;

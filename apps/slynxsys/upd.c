@@ -27,6 +27,7 @@
 #define _GNU_SOURCE
 #include "fits.h"
 #include "upd.h"
+#include "slynx.h"
 #include <dirent.h>
 #include <regex.h>
 #include <stdio.h>
@@ -858,10 +859,11 @@ int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
         int empty = sbo_empty(UPD_SBOPKG);
         compared |= !empty;
         sbo_when(UPD_SBOPKG, when, sizeof when);
+        snprintf(one, sizeof one, "%s %s", name, branch);
         if (empty)
-            snprintf(about, an, "%s %s, its copy is empty (sbopkg -r fetches it)", name, branch);
+            snprintf(about, an, _("%s, its copy is empty (%s fetches it)"), one, "sbopkg -r");
         else
-            snprintf(about, an, "%s %s, synced %s", name, branch, when);
+            snprintf(about, an, _("%s, synced %s"), one, when);
         sbo_compare(UPD_SBOPKG, name, empty, out, max, n);
         any = 1;
     } else {
@@ -872,9 +874,9 @@ int upd_sbo(Upd *out, int max, int *n, char *about, size_t an)
         compared |= !empty;
         sbo_when(UPD_SBOTOOLS, when, sizeof when);
         if (empty)
-            snprintf(one, sizeof one, "sbotools, its copy is empty (sbocheck fetches it)");
+            snprintf(one, sizeof one, _("%s, its copy is empty (%s fetches it)"), "sbotools", "sbocheck");
         else
-            snprintf(one, sizeof one, "sbotools, synced %s", when);
+            snprintf(one, sizeof one, _("%s, synced %s"), "sbotools", when);
         size_t l = strlen(about);
         snprintf(about + l, an - l, "%s%s", l ? "; " : "", one);
         sbo_compare(UPD_SBOTOOLS, "sbotools", empty, out, max, n);

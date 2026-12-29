@@ -361,6 +361,16 @@ SxWidget *sx_tabs_new(SxWindow *win, const char *const *names, int n, int select
     return &t->base;
 }
 
+void sx_tabs_name(SxWidget *w, int i, const char *name)
+{
+    Tabs *t = (Tabs *) w;
+    if (i < 0 || i >= t->n)
+        return;
+    free(t->names[i]);
+    t->names[i] = strdup(name);
+    sx_widget_redraw(w);
+}
+
 int sx_tabs_get(SxWidget *w)
 {
     return ((Tabs *) w)->selected;

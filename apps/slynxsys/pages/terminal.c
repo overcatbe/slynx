@@ -132,7 +132,7 @@ static void scan(void)
             }
     }
     for (int i = 0; i < P.n; i++)
-        P.names[i] = P.name[i];
+        P.names[i] = strcmp(P.name[i], "Theme colours") ? P.name[i] : _("Theme colours");     /* ours; others: their names */
     P.names[P.n] = _("Your own");
     if (P.pick)
         sx_dropdown_set_items(P.pick, P.names, P.n + 1, P.n);

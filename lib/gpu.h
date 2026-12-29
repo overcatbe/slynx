@@ -16,6 +16,8 @@ typedef struct {
     long long vram_total, vram_used;    /* bytes; total 0: not told */
     long long gtt_total, gtt_used;      /* shared memory (AMD's GTT) */
     int busy, temp;                 /* percent, °C; -1 not told */
+    int shared;                     /* 1: in the processor, it works in the computer's memory (AMD: GTT). 0 & vram_total 0:
+                                     * a card whose own memory can't be read (Intel Arc) */
 } Gpu;
 
 typedef struct {

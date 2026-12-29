@@ -305,14 +305,14 @@ void form_knob_set(SxWidget *box, const char *text)
 
 void form_row(SysForm *f, const char *label, SxWidget *control)
 {
-    add(f, R_ROW, label ? sx_label_new(f->win, _(label), SX_LABEL_NORMAL) : NULL, control);
+    add(f, R_ROW, label ? sx_label_new(f->win, sx_tr(label), SX_LABEL_NORMAL) : NULL, control);
 }
 
 void form_line(SysForm *f, const char *label, SxWidget *const *controls, int n)
 {
     if (n > MAX_LINE)
         n = MAX_LINE;
-    Row *r = add(f, R_LINE, label ? sx_label_new(f->win, _(label), SX_LABEL_NORMAL) : NULL, NULL);
+    Row *r = add(f, R_LINE, label ? sx_label_new(f->win, sx_tr(label), SX_LABEL_NORMAL) : NULL, NULL);
     if (!r)
         return;
     for (int k = 0; k < n; k++)

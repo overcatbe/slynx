@@ -402,6 +402,53 @@ static void copy_shipped(const char *dir, int all)
 #endif
 }
 
+/* the pictures shipped up to 0.6.1, from 0.6.2 on stencils in the theme's colours (sx_pic_stencil): one that is still
+ * exactly ours, byte for byte, gives way to the new one. Any other picture stays */
+static void swap_old_pictures(const char *dir)
+{
+#ifdef SLYNX_DATADIR
+    static const struct {
+        const char *id, *file;
+        off_t size;
+        uint64_t sum;                   /* FNV-1a */
+    } OLD[] = {
+        { "ada", "picture.jpg", 88238, 0x9edf1aff08afdc40 },
+        { "buddy", "picture.png", 109860, 0xf950f15114e6dafe },
+        { "scotty", "picture.jpg", 89446, 0x46fe6fa56c9ba46d },
+        { "balthazar-the-unsupervised", "picture.jpg", 45210, 0x8ebbce50505cc916 },
+    };
+    for (size_t i = 0; i < sizeof OLD / sizeof OLD[0]; i++) {
+        char old[1200], new[1200], tmp[1200], to[1200];
+        struct stat st;
+        if (!sx_fits(old, "%s/%s/%s", dir, OLD[i].id, OLD[i].file) || !sx_fits(to, "%s/%s/picture.png", dir, OLD[i].id) ||
+            !sx_fits(tmp, "%s/%s/.picture.new", dir, OLD[i].id) ||
+            !sx_fits(new, "%s/aicovesx/personas/%s/picture.png", SLYNX_DATADIR, OLD[i].id) ||
+            lstat(old, &st) || !S_ISREG(st.st_mode) || st.st_size != OLD[i].size || access(new, R_OK) ||
+            (strcmp(old, to) && access(to, F_OK) == 0))
+            continue;
+        uint64_t sum = 0xcbf29ce484222325;
+        FILE *f = fopen(old, "re");
+        for (int c; f && (c = getc(f)) != EOF;)
+            sum = (sum ^ (unsigned) c) * 0x100000001b3;
+        if (f)
+            fclose(f);
+        if (sum != OLD[i].sum)
+            continue;
+        unlink(tmp);                    /* one a crash left */
+        if (persona_copy_file(new, tmp)) {
+            unlink(tmp);
+            continue;
+        }
+        if (rename(tmp, to))
+            unlink(tmp);
+        else if (strcmp(old, to))
+            unlink(old);
+    }
+#else
+    (void) dir;
+#endif
+}
+
 /* the folder empty or not there: the shipped ones; Buddy with a name only when he isn't among them */
 static void make_buddy(const char *dir)
 {
@@ -434,8 +481,10 @@ static void add_new_ones(const char *dir)
         some = e->d_name[0] != '.';
     if (d)
         closedir(d);
-    if (some)
+    if (some) {
         copy_shipped(dir, 0);
+        swap_old_pictures(dir);
+    }
 }
 
 int personas_load(Persona **out)

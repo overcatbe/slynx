@@ -3537,6 +3537,22 @@ static void read_pins(void)
     }
 }
 
+/* the calendar's reminders, once a day: slynxcal looks, tells and ends */
+static void remind(SxApp *a, void *data);
+
+static void reminded(SxApp *a, int code, const char *out, void *data)
+{
+    (void) out; (void) data;
+    if (code == 3)                      /* the keyring is locked, the contacts' birthdays wait for it */
+        sx_after(a, 600000, remind, NULL);
+}
+
+static void remind(SxApp *a, void *data)
+{
+    (void) data;
+    sx_run_async(a, (char *[]) { "slynxcal", "--today", NULL }, NULL, NULL, SX_RUN_QUIET, reminded, NULL);
+}
+
 static void clock_tick(SxApp *a, void *data)
 {
     (void) data;
@@ -3544,6 +3560,11 @@ static void clock_tick(SxApp *a, void *data)
     clock_gettime(CLOCK_REALTIME, &ts);
     time_t now = ts.tv_sec;
     int ms_in = (int) (ts.tv_nsec / 1000000);
+    static int day_was = -1;
+    int day_now = localtime(&now)->tm_yday;
+    if (day_now != day_was)             /* at login a little later: what shows notifications has to be there first */
+        sx_after(a, day_was < 0 ? 15000 : 1000, remind, NULL);
+    day_was = day_now;
     char s[128];
     int secs = B.clock_secs;
     /* "Fri 27 Nov  14:05", as the locale writes dates (sx_date_format). Standing: the time,
@@ -3922,6 +3943,8 @@ static void on_theme(SxApp *a, void *data)
 
 int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxbar"))
+        return 0;
     signal(SIGCHLD, SIG_IGN);
     B.n = 1;
     for (int i = 1; i < argc; i++)

@@ -85,11 +85,18 @@ static int hidden_has(const char *base)
     return 0;
 }
 
+static int NO_CONTACTS;
+
+void cal_without_contacts(void)
+{
+    NO_CONTACTS = 1;
+}
+
 /* the contact book's dates as a list (read only); 1 made */
 static int contacts_list(CalList *c, int i)
 {
     SxBook b = { 0 };
-    if (sx_book_how(sx_book_path()) != SX_BOOK_KEYRING || !sx_book_open(&b, NULL, NULL))
+    if (NO_CONTACTS || sx_book_how(sx_book_path()) != SX_BOOK_KEYRING || !sx_book_open(&b, NULL, NULL))
         return 0;
     memset(c, 0, sizeof *c);
     snprintf(c->path, sizeof c->path, "%s", CAL_CONTACTS);
@@ -101,6 +108,7 @@ static int contacts_list(CalList *c, int i)
     else
         cal_next_colour(i, c->colour);
     c->hidden = hidden_has(CAL_CONTACTS);
+    int remind = sx_setting_int("cal", "contacts-remind", -1, -1, 365) + 1;     /* one for all of them */
     for (int k = 0; k < b.n; k++) {
         static const char *const WHAT[2] = { "BDAY", "ANNIVERSARY" };
         for (int w = 0; w < 2; w++) {
@@ -133,6 +141,7 @@ static int contacts_list(CalList *c, int i)
             e->allday = 1;
             e->start = e->end = cal_day(y ? y : 1904, m, d);    /* no year: from 1904 on (29 February too) */
             e->freq = REP_YEARLY, e->interval = 1;
+            e->remind = remind;
             e->count_years = y != 0;                            /* "Anna (36)" */
             c->n++;
         }

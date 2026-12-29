@@ -9,9 +9,10 @@ Editor for code & text: tabs, a folder tree, syntax colours, side by side compar
 cmd: slynxedit | a new document
 cmd: slynxedit folder | the folder as a tree on the left
 cmd: slynxedit file … | open files; if slynxedit is open already, as tabs there
-cmd: slynxedit --new-window | a window of its own
+cmd: slynxedit --new-window | open in a second window, even if slynxedit is open already
 cmd: slynxedit --compare file file | compare two files
 cmd: slynxedit --suggest file new base | hand over a proposal, see AI mode
+cmd: slynxedit -- file … | files whose names start with -
 
 == Keys
 
@@ -89,7 +90,7 @@ Text, Columns… (Ctrl+Shift+B): a rectangle of the text, from one column to ano
 Selected before from the top left corner to the bottom right one, the numbers are filled in. A selection within one line gives its columns, for all lines. While the bar is open, the mouse selects the rectangle: within one line only the columns change, over several lines the lines too. Three clicks on a line choose that line, the columns stay. The column of the cursor is in the line below.
 
 - Copy, Cut: the rectangle, also with Ctrl+C, Ctrl+X while the bar is open
-- Paste: the copied block before the first column, from the first line on; the second numbers are ignored
+- Paste: the copied block at the cursor, as Ctrl+V; at the numbers when they were typed last: before the first column, from the first line on, the second numbers are ignored
 - Delete: what is after it moves to the left
 - Sort ↑, Sort ↓: the whole lines in the order of what stands in the rectangle, A to Z and 1 to 9, or the other way round
 - Insert before: puts the text in front of the first column, in each line

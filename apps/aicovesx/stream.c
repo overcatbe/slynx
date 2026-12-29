@@ -12,7 +12,6 @@
  * that isn't one is kept: when nothing came, it's the server's error ({"error":{"message":…}}). */
 #define _GNU_SOURCE
 #include "stream.h"
-#include "dash.h"
 #include "../slynxsys/remote.h"
 #include "../slynxsys/llama.h"
 #include <errno.h>
@@ -39,8 +38,6 @@ struct Stream {
     int out_of_length;              /* the server ended it at max_tokens (finish_reason "length") */
     int limit;                      /* the request's max_tokens (0: none) */
     int in_think;                   /* the text began with <think>: thinking until </think> (-1 not known yet) */
-    Dashes dash;                    /* the text's long dashes become short ones (dash.c) */
-    int long_dashes;                /* they stay (Never write) */
     int busy_timer;                 /* tells the idle stop the model is busy, every 30 s until the end */
     /* tools the model asks for, put together from its pieces */
     struct {
@@ -93,10 +90,7 @@ static void event(Stream *s, const char *json)
         }
         if (t && *t) {
             s->got_text = 1;
-            char *mine = s->long_dashes ? NULL : dashes_short(&s->dash, t);
-            if (!mine || *mine)
-                s->calls.piece(mine ? mine : t, s->calls.data);
-            free(mine);
+            s->calls.piece(t, s->calls.data);
         }
         free(buf);
     }
@@ -283,12 +277,6 @@ static void finish(Stream *s)
     close(s->fd);
     if (s->len)
         line_done(s);
-    if (s->dash.waits) {                /* the text ended with one */
-        char *last = dashes_short(&s->dash, NULL);
-        if (last && *last)
-            s->calls.piece(last, s->calls.data);
-        free(last);
-    }
     int st = 0, code = -1;
     while (waitpid(s->pid, &st, 0) < 0 && errno == EINTR)
         ;
@@ -449,7 +437,6 @@ Stream *stream_start(SxApp *app, const char *request, const StreamCalls *calls)
     }
     s->app = app;
     s->in_think = -1;
-    s->long_dashes = dashes_wanted();
     s->pid = pid;
     s->writer = writer;
     s->fd = out[0];

@@ -28,6 +28,7 @@
 #include <pwd.h>
 #include <signal.h>
 #include <stdio.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -56,13 +57,14 @@ static struct {
     DBusMessage *msg;               /* BeginAuthentication, answered when it's done */
     char cookie[256], user[64];
     SxWindow *win;
-    SxWidget *text, *who, *field, *error, *go, *cancel;
+    SxWidget *text, *by, *who, *field, *error, *go, *cancel;
     pid_t helper;                   /* ours, started; -1: the one behind polkit's socket */
     int to_helper, from_helper;     /* the helper's stdin and stdout (the socket: both ends) */
     int sock;                       /* it's the socket's */
     char got[1024];                 /* what the helper said, not a whole line yet */
     size_t n_got;
     char *password;                 /* only while the helper wants it */
+    int named;                      /* who asks is known: the line by */
     int tries;
     int answered;
 } Q;
@@ -304,6 +306,10 @@ static void layout(SxWindow *w, void *data)
     int th = sx_para_height(Q.text, w->w - 2 * pad);
     sx_widget_place(Q.text, pad, y, w->w - 2 * pad, th);
     y += th + gap;
+    if (Q.named) {
+        sx_widget_place(Q.by, pad, y, w->w - 2 * pad, sx_font_height(A->font) + sx_pt(A, 1.5));
+        y += sx_font_height(A->font) + sx_pt(A, 4.5);
+    }
     sx_widget_place(Q.who, pad, y, w->w - 2 * pad, sx_font_height(A->font_small) + sx_pt(A, 1.5));
     y += sx_font_height(A->font_small) + sx_pt(A, 4.5);
     sx_widget_place(Q.field, pad, y, w->w - 2 * pad, ch);
@@ -349,11 +355,65 @@ static int identities(DBusMessageIter *arr, unsigned *uids, int max)
     return n;
 }
 
+/* the program that asks, by its number in polkit's details (a{ss}: polkit.subject-pid, else the caller's): its file,
+ * the whole path when it isn't one of the system's, or a program could call itself anything. "" not known */
+static void asker(DBusMessageIter *details, char *out, size_t n)
+{
+    static const char *const KEY[] = { "polkit.subject-pid", "polkit.caller-pid" }, *const SYSTEM[] = { "/usr/", "/bin/", "/sbin/", "/opt/" };
+    long pid[2] = { 0, 0 };
+    DBusMessageIter d, e;
+    *out = 0;
+    dbus_message_iter_recurse(details, &d);
+    for (; dbus_message_iter_get_arg_type(&d) == DBUS_TYPE_DICT_ENTRY; dbus_message_iter_next(&d)) {
+        const char *k, *v;
+        dbus_message_iter_recurse(&d, &e);
+        dbus_message_iter_get_basic(&e, &k);
+        dbus_message_iter_next(&e);
+        dbus_message_iter_get_basic(&e, &v);
+        for (int i = 0; i < 2; i++)
+            if (!strcmp(k, KEY[i]))
+                pid[i] = atol(v);
+    }
+    for (int i = 0; i < 2 && !*out; i++) {
+        char p[64], exe[PATH_MAX] = "";
+        if (pid[i] <= 0)
+            continue;
+        snprintf(p, sizeof p, "/proc/%ld/exe", pid[i]);
+        ssize_t k = readlink(p, exe, sizeof exe - 1);
+        if (k > 0) {
+            exe[k] = 0;
+            const char *show = exe;
+            for (size_t s = 0; s < sizeof SYSTEM / sizeof SYSTEM[0]; s++)
+                if (!strncmp(exe, SYSTEM[s], strlen(SYSTEM[s])))
+                    show = strrchr(exe, '/') + 1;
+            snprintf(out, n, "%s", show);
+        } else {                        /* its file isn't ours to see: root's, then its name will do */
+            char l[256];
+            unsigned eff = 1;
+            snprintf(p, sizeof p, "/proc/%ld/status", pid[i]);
+            FILE *f = fopen(p, "re");
+            while (f && fgets(l, sizeof l, f))
+                if (sscanf(l, "Name: %63[^\n]", exe) != 1 && sscanf(l, "Uid: %*u %u", &eff) == 1)
+                    break;
+            if (f) {                    /* not root's: it hides its file, and a name it can give itself */
+                if (eff == 0)
+                    snprintf(out, n, "%s", exe);
+                else
+                    snprintf(out, n, "? (PID %ld)", pid[i]);
+                fclose(f);
+            }
+        }
+        for (char *c = out; *c; c++)
+            if ((unsigned char) *c < 32 || *c == 127)
+                *c = '?';
+    }
+}
+
 static void begin(DBusMessage *m)
 {
     DBusMessageIter it;
     const char *action = "", *message = "", *icon = "", *cookie = "";
-    if (!dbus_message_iter_init(m, &it))
+    if (!dbus_message_has_signature(m, "sssa{ss}sa(sa{sv})") || !dbus_message_iter_init(m, &it))
         goto bad;
     dbus_message_iter_get_basic(&it, &action);
     dbus_message_iter_next(&it);
@@ -361,7 +421,9 @@ static void begin(DBusMessage *m)
     dbus_message_iter_next(&it);
     dbus_message_iter_get_basic(&it, &icon);
     dbus_message_iter_next(&it);
-    dbus_message_iter_next(&it);            /* details a{ss}: not shown */
+    char by[PATH_MAX];
+    asker(&it, by, sizeof by);
+    dbus_message_iter_next(&it);
     if (dbus_message_iter_get_arg_type(&it) != DBUS_TYPE_STRING)
         goto bad;
     dbus_message_iter_get_basic(&it, &cookie);
@@ -391,12 +453,27 @@ static void begin(DBusMessage *m)
     snprintf(Q.cookie, sizeof Q.cookie, "%s", cookie);
     snprintf(Q.user, sizeof Q.user, "%s", pw->pw_name);
 
-    Q.win = sx_window_new(A, uid == 0 ? _("Root password") : pw->pw_name, 345, 180, 300, 165, NULL, NULL, NULL);
+    Q.win = sx_window_new(A, uid == 0 ? _("Root password") : pw->pw_name, 345, 200, 300, 185, NULL, NULL, NULL);
     Q.text = sx_para_new(Q.win, *message ? message : action, SX_LABEL_NORMAL);
     char who[160] = "";                 /* root: the message says it already */
     if (uid != 0)
         snprintf(who, sizeof who, _("The password of %s:"), pw->pw_name);
     Q.who = sx_label_new(Q.win, who, SX_LABEL_DIM);
+    char asks[PATH_MAX + 80] = "";
+    const char *end = by;               /* a long path: its end, the program's name is there; all of it as the tooltip */
+    if (strlen(by) > 44) {
+        end = by + strlen(by) - 42;
+        while (((unsigned char) *end & 0xC0) == 0x80)
+            end++;
+    }
+    char shown[PATH_MAX + 8];
+    snprintf(shown, sizeof shown, "%s%s", end > by ? "…" : "", end);
+    if (*by)
+        snprintf(asks, sizeof asks, _("Asked by: %s"), shown);
+    Q.named = *by != 0;
+    Q.by = sx_label_new(Q.win, asks, SX_LABEL_NORMAL);
+    if (end > by)
+        sx_widget_tip(Q.by, by);
     Q.field = sx_entry_new(Q.win, "", "");
     sx_entry_secret(Q.field, 1);
     sx_widget_on_change(Q.field, on_go, NULL);

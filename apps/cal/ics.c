@@ -141,6 +141,15 @@ static char *text_esc(const char *s)
     return b.s;
 }
 
+void cal_time_text(int min, char *out, size_t n)
+{
+    int h = min / 60, m = min % 60;
+    if (sx_hours12() && min < 1440)
+        snprintf(out, n, "%d:%02d %s", (h + 11) % 12 + 1, m, h < 12 ? "AM" : "PM");
+    else
+        snprintf(out, n, "%02d:%02d", h, m);
+}
+
 static char *text_unesc(const char *s)
 {
     char *o = malloc(strlen(s) + 1), *p = o;
@@ -397,6 +406,49 @@ static void exdate_parse(CalEvent *e, const char *params, const char *v)
 }
 
 /* ---- reading ---- */
+/* our own reminder out of the lines kept (a VALARM with X-SLYNX-DAYS): a field now. Other programs' alarms stay there */
+static void remind_take(CalEvent *e)
+{
+    for (char *b = e->extra; b && *b;) {
+        char *end = strchr(b, '\n');
+        size_t l = end ? (size_t) (end - b) : strlen(b);
+        if (l == 12 && !strncasecmp(b, "BEGIN:VALARM", 12)) {
+            char *stop = strcasestr(b, "\nEND:VALARM"), *x = strcasestr(b, "\nX-SLYNX-DAYS:");
+            if (stop && x && x < stop) {
+                int v = atoi(x + 14);
+                e->remind = (v < 0 ? 0 : v > 365 ? 365 : v) + 1;
+                stop += 11;
+                stop += *stop == '\n';
+                memmove(b, stop, strlen(stop) + 1);
+                continue;
+            }
+        }
+        b += l + (end != NULL);
+    }
+    size_t n = e->extra ? strlen(e->extra) : 0;
+    if (n && e->extra[n - 1] == '\n')
+        e->extra[n - 1] = 0;
+    if (e->extra && !*e->extra)
+        free(e->extra), e->extra = NULL;
+}
+
+/* "Health,Family" behind what is there: "Health, Family" */
+static void cat_parse(char **cat, const char *v)
+{
+    while (*v) {
+        size_t l = 0;
+        while (v[l] && v[l] != ',')
+            l += v[l] == '\\' && v[l + 1] ? 2 : 1;
+        char *one = strndup(v, l), *t = one ? text_unesc(one) : NULL, *all = NULL;
+        if (t && t[strspn(t, " ")] && asprintf(&all, "%s%s%s", *cat ? *cat : "", *cat ? ", " : "", t + strspn(t, " ")) >= 0) {
+            free(*cat);
+            *cat = all;
+        }
+        free(one), free(t);
+        v += l + (v[l] == ',');
+    }
+}
+
 static void add_line(char **to, const char *line)  /* kept as it was (unfolded), one per line */
 {
     size_t o = *to ? strlen(*to) : 0, l = strlen(line);
@@ -683,6 +735,7 @@ int ics_read(const char *text, CalList *l)
             if (!e.allday && e.until && e.until_min < e.smin)
                 e.until--;                  /* UNTIL 02:00, the date at 19:00: that day is past */
             e.end = ed, e.emin = e.allday ? 0 : em;
+            remind_take(&e);
             event_add(l, &e);
             added++;
         } else if (!strcasecmp(name, "UID")) {
@@ -694,6 +747,9 @@ int ics_read(const char *text, CalList *l)
         } else if (!strcasecmp(name, "DESCRIPTION")) {
             free(e.note);
             e.note = text_unesc(val);
+        } else if (!strcasecmp(name, "CATEGORIES")) {
+            add_line(&e.cat_as, line);
+            cat_parse(&e.cat, val);
         } else if (!strcasecmp(name, "X-SLYNX-COUNT-YEARS")) {
             e.count_years = atoi(val) != 0;
         } else if (!strcasecmp(name, "DTSTART")) {
@@ -809,6 +865,28 @@ static void lines_out(Buf *b, const char *kept, int only_rule)    /* kept lines,
     }
 }
 
+static void cat_out(Buf *b, const char *cat)    /* "Health, Family": two, the comma between them isn't text */
+{
+    Buf l = { 0 };
+    int n = 0;
+    for (const char *p = cat; *p;) {
+        p += strspn(p, " ,");
+        size_t k = strcspn(p, ","), end = k;
+        while (end && p[end - 1] == ' ')
+            end--;
+        char *one = end ? strndup(p, end) : NULL, *t = one ? text_esc(one) : NULL;
+        if (t) {
+            puts_(&l, n++ ? "," : "CATEGORIES:");
+            puts_(&l, t);
+        }
+        free(one), free(t);
+        p += k;
+    }
+    if (n)
+        line_out(b, l.s);
+    free(l.s);
+}
+
 char *ics_write(const CalList *l)
 {
     Buf b = { 0 };
@@ -860,8 +938,21 @@ char *ics_write(const CalList *l)
         }
         if (e->note && *e->note)
             text_line(&b, "DESCRIPTION", e->note);
+        if (e->cat_as)
+            lines_out(&b, e->cat_as, 0);
+        else if (e->cat && *e->cat)
+            cat_out(&b, e->cat);
         if (e->count_years)
             puts_(&b, "X-SLYNX-COUNT-YEARS:1\r\n");
+        if (e->remind) {                    /* other programs read the TRIGGER */
+            puts_(&b, "BEGIN:VALARM\r\nACTION:DISPLAY\r\n");
+            text_line(&b, "DESCRIPTION", *e->title ? e->title : "-");
+            if (e->remind > 1)
+                putf(&b, "TRIGGER:-P%dD\r\n", e->remind - 1);
+            else
+                puts_(&b, "TRIGGER:PT0S\r\n");
+            putf(&b, "X-SLYNX-DAYS:%d\r\nEND:VALARM\r\n", e->remind - 1);
+        }
         lines_out(&b, e->extra, 0);
         puts_(&b, "END:VEVENT\r\n");
     }
@@ -873,6 +964,7 @@ char *ics_write(const CalList *l)
 void cal_event_free(CalEvent *e)
 {
     free(e->uid), free(e->title), free(e->note), free(e->ex), free(e->over), free(e->when), free(e->extra);
+    free(e->cat), free(e->cat_as);
     memset(e, 0, sizeof *e);
 }
 
@@ -886,6 +978,7 @@ void cal_event_copy(CalEvent *to, const CalEvent *from)
     *to = *from;
     to->uid = dup_or_null(from->uid), to->title = dup_or_null(from->title), to->note = dup_or_null(from->note);
     to->when = dup_or_null(from->when), to->extra = dup_or_null(from->extra);
+    to->cat = dup_or_null(from->cat), to->cat_as = dup_or_null(from->cat_as);
     to->ex = NULL, to->over = NULL, to->n_over = 0;     /* (over: worked out again by the next reading) */
     if (from->n_ex && (to->ex = malloc(sizeof *to->ex * (size_t) from->n_ex)))
         memcpy(to->ex, from->ex, sizeof *to->ex * (size_t) from->n_ex);

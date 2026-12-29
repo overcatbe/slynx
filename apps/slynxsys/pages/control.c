@@ -37,7 +37,7 @@ static int section_for(const char *name)
     if (K.n_names == 64)
         return K.section[63];
     snprintf(K.names[K.n_names], sizeof K.names[0], "%s", name);
-    K.section[K.n_names] = sx_fold_section(K.fold, name);
+    K.section[K.n_names] = sx_fold_section(K.fold, _(name));
     return K.section[K.n_names++];
 }
 

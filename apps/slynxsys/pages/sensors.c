@@ -180,7 +180,7 @@ static void read_now(void)
     for (int i = 0; i < P.n; i++)
         if (!P.s[i].fan && P.s[i].value > hottest)
             hottest = P.s[i].value;
-    char h[160];
+    char h[320];
     if (hottest > -1000)
         snprintf(h, sizeof h, ngettext("%d sensors   ·   the warmest %d °C   ·   read every %d s while this tab is open",
                                        "%d sensors   ·   the warmest %d °C   ·   read every %d s while this tab is open",

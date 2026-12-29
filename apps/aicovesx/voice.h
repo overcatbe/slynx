@@ -24,7 +24,7 @@ int voice_said(const char *dir, const char *where, const char *voice, const char
 void voice_say(SxApp *app, const char *dir, const char *where, const char *voice, const char *mood, int tags, int anew,
                const char *text, void (*done)(const char *file, const char *why, void *data),
                void (*progress)(int at, int n, void *data), void *data);
-/* voice_say plays it itself, part after part while the rest is made: done comes when it has been
+/* voice_say plays it itself, in one go once all of it is made: done comes when it has been
  * heard (file: made and kept; NULL and why NULL: stopped); progress(at, n): part at of n is being
  * made. voice_say_cancel stops it (the making and the playing); busy: one is going */
 void voice_say_cancel(void);
@@ -37,6 +37,9 @@ void voice_say_as(SxApp *app, const char *dir, const char *where, const char *vo
                   const char *spoken, const char *mood, void (*done)(const char *file, const char *why, void *data),
                   void (*progress)(int at, int n, void *data), void *data);
 int voice_say_busy(void);
+int voice_say_making(void);     /* its sound is still being made: the voice server needs its room */
+/* called when a sound of voice_say is made and starts to play (data: voice_say's): it can be kept, the server is free */
+void voice_on_made(void (*made)(const char *file, void *data));
 /* Voices' "Speak": this clip, mood and words, through S2 Pro, nothing kept (one file in the cache);
  * rest: the voice's saved lines, its settings among them (NULL none) */
 void voice_try(SxApp *app, const char *clip, const char *mood, const char *words, const char *rest, const char *text,

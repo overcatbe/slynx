@@ -30,7 +30,7 @@ int llama_launchers_load(Launcher *l, int max); /* this machine's first, by name
  * helper, such as the voice server, never the model) */
 pid_t llama_running(char *model, size_t n);
 void llama_log(char *out, size_t n);                    /* what the running one says (or the last one) */
-void fit_settle_model(const char *model);   /* just started and answering: what it took is learned */
+int llama_running_line(char *out, size_t n);    /* its command line, a word a line; 0 none */
 /* started on its own (no shell), its output into ~/.cache/slynx/llama-server.log; 1 started, else msg */
 int llama_start(const Launcher *l, char *msg, int len);
 int llama_start_file(const char *path, char *msg, int len);

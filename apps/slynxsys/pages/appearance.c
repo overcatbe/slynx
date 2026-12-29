@@ -2172,7 +2172,7 @@ void language_again(void)
     char now[32];
     sx_language_resolved(now, sizeof now);
     const char *was = sx_language();
-    if (strcmp(now, was ? was : "en"))
+    if (strcmp(now, was ? was : "en_GB"))
         sys_restart("desktop/appearance/language", "language");
 }
 
@@ -2622,14 +2622,12 @@ static void build(SysForm *f)
         static const char *langs[36], *names[36];
         int n = 0;
         langs[n] = "auto", names[n++] = N_("As the locale (else English)");
-        const char *speaks = sx_setting_get("language", "lang");        /* "en": English (UK), as kept before 0.5.4 */
-        langs[n] = speaks && !strcmp(speaks, "en") ? "en" : "en_GB", names[n++] = "English (UK)";
         int nf = sx_languages(found, 32);
+        static char kept[32];           /* saved up to 0.6.1 as de, el, es, en: that language's value, as it is */
+        const char *speaks = sx_setting_get("language", "lang");
+        snprintf(kept, sizeof kept, "%s", speaks ? speaks : "");
         for (int i = 0; i < nf && n < 36; i++)
-            if (strcmp(found[i], "en") && strcmp(found[i], "en_GB")) {
-                langs[n] = found[i];
-                names[n++] = language_name(found[i]);
-            }
+            langs[n] = strcmp(sx_language_file(kept), found[i]) ? found[i] : kept, names[n++] = language_name(found[i]);
         form_setting_dropdown(f, N_("slynx speaks"), "language", "lang", langs, names, n, "auto");
         form_group(f, G_DATES);
         static const char *const DATES[] = { "locale", "lang" },
@@ -2654,9 +2652,6 @@ static void build(SysForm *f)
 static void load(SysForm *f)
 {
     effects_note(f, 0);                 /* the saved theme again (opened, reverted, left, saved) */
-    const char *old_lang = sx_setting_get("language", "lang");
-    if (old_lang && !strcmp(old_lang, "en"))
-        sx_setting_put("language", "lang", "en_GB");
     form_theme_load(f);
     show_mode(f);
     work_out(f, 0);                 /* the three colours shown; the theme stays as saved */

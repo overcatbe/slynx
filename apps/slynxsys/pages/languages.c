@@ -26,8 +26,8 @@
 #define MAX_GET 16
 
 static const struct { const char *code, *name; } KNOWN[] = {
-    { "en_GB", "English (UK)" }, { "en", "English (UK)" }, { "en_US", "English (US)" },
-    { "de", "Deutsch" }, { "el", "Ελληνικά" }, { "es", "Español" },
+    { "en_GB", "English (UK)" }, { "en_US", "English (US)" },
+    { "de_DE", "Deutsch" }, { "el_GR", "Ελληνικά" }, { "es_ES", "Español" },
     { "pirate", "Pirate" },
     { "pirate-salty", "Pirate (salty)" }, { "wizard", "Wizard" }, { "wienerisch", "Wienerisch" },
     { "lolcat", "LOLCAT" }, { "enterprise", "USS Enterprise" },
@@ -83,7 +83,7 @@ static int have_language(const char *code)
     for (int i = 0; i < n; i++)
         if (!strcmp(found[i], code))
             return 1;
-    return !strcmp(code, "en");
+    return 0;
 }
 
 /* the .po in L.tmp checked and made into the .mo of L.code in your folder; then chosen and saved */
@@ -203,7 +203,9 @@ static void import_chosen(SxApp *a, int code, const char *out, void *data)
     const char *base = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
     const char *dot = strrchr(base, '.');
     int is_po = dot && !strcmp(dot, ".po"), is_mo = dot && !strcmp(dot, ".mo");
-    snprintf(L.code, sizeof L.code, "%.*s", dot ? (int) (dot - base) : 0, base);
+    char stem[32];
+    snprintf(stem, sizeof stem, "%.*s", dot ? (int) (dot - base) : 0, base);
+    snprintf(L.code, sizeof L.code, "%s", sx_language_file(stem));      /* de.po: de_DE */
     if ((!is_po && !is_mo) || !valid_code(L.code)) {
         sys_status(_("A language is a .po or .mo file named after it (pirate.po)."));
         return;
@@ -272,8 +274,8 @@ static void locale_label(const char *code, char *out, size_t n)
  * label before ("Greek, Greece (el_GR.UTF-8)") stays as it is. *dflt: the system's. values, names: 7 */
 int locales_list(const char **values, const char **names, const char **dflt)
 {
-    static const char *const OWN[][2] = { { "en_GB.UTF-8", "en_GB" }, { "en_US.UTF-8", "en_US" }, { "de_DE.UTF-8", "de" },
-                                          { "el_GR.UTF-8", "el" }, { "es_ES.UTF-8", "es" } };
+    static const char *const OWN[][2] = { { "en_GB.UTF-8", "en_GB" }, { "en_US.UTF-8", "en_US" }, { "de_DE.UTF-8", "de_DE" },
+                                          { "el_GR.UTF-8", "el_GR" }, { "es_ES.UTF-8", "es_ES" } };
     static char kept[160], code[2][128], label[2][512];
     const char *set = sx_setting_get("language", "locale"), *sys = getenv("LANG");
     int n = 0, at[2] = { -1, -1 };
@@ -352,11 +354,11 @@ static int first_locale_for(const char *lang, char *out, size_t n)
 }
 
 /* the locale for dates when they're in slynx's language: that language in the locale's country if
- * there is one (de_AT), en/en_GB → en_GB (European order), en_US → en_US, wienerisch → de_AT,
+ * there is one, one with a country as it is (de_DE, en_GB), wienerisch → de_AT,
  * else the language's first installed UTF-8 locale. 1: found a glibc locale for lang; 0: none */
 static int dates_locale(const char *lang, const char *loc, char *out, size_t n)
 {
-    const char *eff = !strcmp(lang, "en") ? "en_GB" : !strcmp(lang, "wienerisch") ? "de_AT" : lang;
+    const char *eff = !strcmp(lang, "wienerisch") ? "de_AT" : lang;
     char terr[16] = "", try[64];
     const char *u = strchr(loc, '_');
     if (u)
@@ -404,7 +406,9 @@ int languages_env(void)
     char lang[32], loc[64], base[64], target[64];
     sx_language_resolved(lang, sizeof lang);
     sx_locale_chosen(loc, sizeof loc);
-    printf("export LANGUAGE='%s'\n", lang);
+    char chain[80];
+    sx_language_chain(lang, chain, sizeof chain);
+    printf("export LANGUAGE='%s'\n", chain);
     int have = *loc && locale_exists(loc);
     if (have) {
         static const char *const CATS[] = { "LC_NUMERIC", "LC_MONETARY", "LC_PAPER", "LC_NAME", "LC_ADDRESS",

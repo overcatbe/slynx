@@ -119,7 +119,7 @@ static void fetch_done(SxApp *a, int code, const char *out, void *d)
         DONE(j.room, j.who.name, FETCH_FILE, NULL, NULL, 0);    /* no rel: not ours to announce */
     else {
         unlink(FETCH_FILE);
-        DONE(j.room, j.who.name, NULL, NULL, "Could not fetch the picture from the other machine.", 0);
+        DONE(j.room, j.who.name, NULL, NULL, N_("Could not fetch the picture from the other machine."), 0);
     }
     next_one();
 }
@@ -134,7 +134,7 @@ static void fetch_done(SxApp *a, int code, const char *out, void *d)
 #define START_MAX 300                   /* s */
 #define WAKE_EVERY 20
 #define BUSY_EVERY 10
-#define NOT_RUNNING "No picture server is running (start one in slynxsys → AI → Pictures)."
+#define NOT_RUNNING N_("No picture server is running (start one in slynxsys → AI → Pictures).")
 static struct {
     int on, picked;                     /* on: waited for; picked: it's ready for the first picture */
     int hold, busy;                     /* hold: not started yet, a persona is answering; busy: marked so */
@@ -237,15 +237,15 @@ static int server_start(void)
     if (ok) {
         W.ticks = 0;
         if (remote)
-            snprintf(t, sizeof t, "Starting the picture server on %s …", W.tool.remote);
+            snprintf(t, sizeof t, _("Starting the picture server on %s …"), W.tool.remote);
         else
-            snprintf(t, sizeof t, "Starting the picture server …");
+            snprintf(t, sizeof t, _("Starting the picture server …"));
         tell(t);
         return 1;
     }
     if (W.later) {
         if (!W.told_busy++) {
-            snprintf(t, sizeof t, "%s is busy with another picture, waiting …", W.tool.remote);
+            snprintf(t, sizeof t, _("%s is busy with another picture, waiting …"), W.tool.remote);
             tell(remote ? t : msg);
         }
         return 1;
@@ -255,13 +255,13 @@ static int server_start(void)
         snprintf(host, sizeof host, "%s", W.tool.remote);
         mark(0);
         if (tool_here(&W.tool)) {
-            snprintf(t, sizeof t, "%s can't be reached, painting here.", host);
+            snprintf(t, sizeof t, _("%s can't be reached, painting here."), host);
             tell(t);
             return server_start();
         }
-        snprintf(t, sizeof t, "No picture: %s can't be reached.", host);
+        snprintf(t, sizeof t, _("No picture: %s can't be reached."), host);
     } else {
-        snprintf(t, sizeof t, *msg ? "No picture: %s" : NOT_RUNNING, msg);
+        snprintf(t, sizeof t, *msg ? _("No picture: %s") : _(NOT_RUNNING), msg);
     }
     give_up(t);
     return 0;
@@ -271,8 +271,8 @@ static int server_died(void)
 {
     if (++W.deaths < DEATHS)
         return server_start();
-    char t[120];
-    snprintf(t, sizeof t, "No picture: the server stopped while starting, %d times.", DEATHS);
+    char t[400];
+    snprintf(t, sizeof t, _("No picture: the server stopped while starting, %d times."), DEATHS);
     give_up(t);
     return 0;
 }
@@ -305,9 +305,9 @@ static void server_woken(SxApp *a, int code, const char *out, void *d)
         W.later = 1;
     } else if (code != 255 || ++W.lost > 1) {           /* once is the network */
         if (code == 255)
-            snprintf(t, sizeof t, "No picture: %s can't be reached.", W.tool.remote);
+            snprintf(t, sizeof t, _("No picture: %s can't be reached."), W.tool.remote);
         else
-            snprintf(t, sizeof t, *said ? "No picture: %s" : NOT_RUNNING, said);
+            snprintf(t, sizeof t, *said ? _("No picture: %s") : _(NOT_RUNNING), said);
         give_up(t);
         return;
     }
@@ -338,13 +338,13 @@ static void server_wait(SxApp *a, void *d)
         if (W.secs % BUSY_EVERY == 0 && !server_start())
             return;
     } else if (++W.ticks > START_MAX) {
-        give_up("No picture: the server didn't answer for 5 minutes.");
+        give_up(N_("No picture: the server didn't answer for 5 minutes."));
         return;
     } else {
         char host[64], line[900];
         int gone = tool_gone(&W.tool), wake = *W.tool.remote ? remote_wake(&W.tool, host, sizeof host, line, sizeof line) : -1;
         if (gone == 2 || wake == -2) {
-            give_up("No picture: the server was stopped.");
+            give_up(N_("No picture: the server was stopped."));
             return;
         }
         if (gone || wake == 0) {        /* its program ended, or the tunnel */
@@ -362,7 +362,7 @@ static void server_wait(SxApp *a, void *d)
 /* 1: W.tool paints the first picture now; 0: waited for, or given up */
 static int server_for(const Job *j)
 {
-    char dir[PATH_MAX], want[160] = "", host[160] = "", t[240];
+    char dir[PATH_MAX], want[160] = "", host[160] = "", t[500];
     int ordered = j->ordered;
     memset(&W, 0, sizeof W);
     persona_dir(&j->who, dir, sizeof dir);
@@ -383,11 +383,11 @@ static int server_for(const Job *j)
         snprintf(host, sizeof host, "%s", *want == '@' ? want + 1 : "");
         have = tool_here(&W.tool);
         if (*host && have)
-            snprintf(t, sizeof t, "%s can't be reached, painting here.", host);
+            snprintf(t, sizeof t, _("%s can't be reached, painting here."), host);
         else if (*host)
-            snprintf(t, sizeof t, "No picture: %s can't be reached.", host);
+            snprintf(t, sizeof t, _("No picture: %s can't be reached."), host);
         else
-            snprintf(t, sizeof t, "No picture server is installed (slynxsys → AI → Pictures).");
+            snprintf(t, sizeof t, _("No picture server is installed (slynxsys → AI → Pictures)."));
         if (!have) {
             give_up(t);
             return 0;
@@ -431,7 +431,7 @@ static void paint_done(SxApp *a, int code, const char *out, void *d)
         snprintf(full, sizeof full, "%s/%s", DIR_, rel);
         DONE(j.room, j.who.name, full, rel, NULL, j.ordered);
     } else {
-        DONE(j.room, j.who.name, NULL, NULL, *err ? err : "Picture server returned an error.", j.ordered);
+        DONE(j.room, j.who.name, NULL, NULL, *err ? err : N_("Picture server returned an error."), j.ordered);
     }
     next_one();
 }
@@ -516,7 +516,7 @@ static void next_one(void)
     P.n_put = P.at_put = 0;
     P.body = paint_request(&ask, &W.tool, W.tool.address, home, PAINT_PLAIN, P.url, sizeof P.url, P.put, &P.n_put);
     if (!P.body) {
-        give_up("Could not prepare picture request.");
+        give_up(N_("Could not prepare picture request."));
         return;
     }
     BUSY = PAINTING = 1;

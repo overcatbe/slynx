@@ -19,7 +19,9 @@
 #include "slynx.h"
 #include <dbus/dbus.h>
 #include <stdio.h>
+#include <fcntl.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -38,6 +40,7 @@ typedef struct {
     char app[96], summary[256], body[1024];
     char action_key[MAX_ACTIONS][64], action_label[MAX_ACTIONS][64];
     int n_actions, has_default, critical, timer;
+    long long until;                /* when it goes (now_ms) */
     SxWidget *l_app, *l_summary, *l_body, *b_x, *buttons[MAX_ACTIONS];
 } Bubble;
 
@@ -112,11 +115,22 @@ static void forget(Bubble *b, unsigned reason)
     place_all();
 }
 
+static long long now_ms(void)          /* goes on while the computer sleeps, a timer doesn't */
+{
+    struct timespec t;
+    clock_gettime(CLOCK_BOOTTIME, &t);
+    return (long long) t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
 static void expired(SxApp *app, void *data)
 {
-    (void) app;
     Bubble *b = data;
+    long long left = b->until - now_ms();
     b->timer = 0;
+    if (left > 0) {                     /* a long one: looked at once a minute */
+        b->timer = sx_after(app, left < 60000 ? (int) left : 60000, expired, b);
+        return;
+    }
     forget(b, CLOSED_EXPIRED);
 }
 
@@ -253,9 +267,14 @@ static void keep(const Bubble *b)
         fclose(f);
     char tmp[1200];
     snprintf(tmp, sizeof tmp, "%s.new", path);
-    f = fopen(tmp, "w");
-    if (!f)
+    unlink(tmp);                        /* only its owner reads it: mail subjects, lines of a chat */
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    f = fd >= 0 ? fdopen(fd, "w") : NULL;
+    if (!f) {
+        if (fd >= 0)
+            close(fd);
         return;
+    }
     int from = n > 49 ? n - 49 : 0;
     for (int i = from; i < n; i++)
         fputs(lines[i % 50], f);
@@ -407,8 +426,10 @@ static unsigned notify(DBusMessage *msg)
     place_all();
     sx_window_relayout(b->win);
     int ms = timeout > 0 ? timeout : DEFAULT_MS;
-    if (!critical && timeout != 0)
-        b->timer = sx_after(A, ms, expired, b);
+    if (!critical && timeout != 0) {
+        b->until = now_ms() + ms;
+        b->timer = sx_after(A, ms < 60000 ? ms : 60000, expired, b);
+    }
     return b->id;
 bad:
     free(b);
@@ -484,8 +505,10 @@ static void bus_lost(SxApp *app)
     app->quit = 1;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (sx_help(argc, argv, "slynxnote"))
+        return 0;
     A = sx_open();
     if (!A)
         return 1;

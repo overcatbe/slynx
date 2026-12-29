@@ -20,8 +20,14 @@ msgstr "Color…"
 
 #: apps/aicovesx/main.c:428
 #, c-format
-msgid "The next message takes about %s of the model's %s tokens of context: the persona's prompt, its memories and tools, and this chat. From %.0f%% on the oldest messages are summarised (\"Story so far\" above the chat)."
-msgstr "The next message takes about %s of the model's %s tokens of context: the persona's prompt, its memories and tools, and this chat. From %.0f%% on the oldest messages are summarized (\"Story so far\" above the chat)."
+msgid ""
+"The next message takes about %s of the model's %s tokens of context: the "
+"persona's prompt, its memories and tools, and this chat. From %.0f%% on the "
+"oldest messages are summarised (\"Story so far\" above the chat)."
+msgstr ""
+"The next message takes about %s of the model's %s tokens of context: the "
+"persona's prompt, its memories and tools, and this chat. From %.0f%% on the "
+"oldest messages are summarized (\"Story so far\" above the chat)."
 
 #: apps/aicovesx/main.c:3953
 #, c-format
@@ -38,13 +44,21 @@ msgstr "Summarize"
 
 #: apps/bar/bar.c:505
 #, c-format
-msgid "Colour temperature: %d K · click: slider · wheel: cooler, warmer · middle click: neutral"
-msgstr "Color temperature: %d K · click: slider · wheel: cooler, warmer · middle click: neutral"
+msgid ""
+"Colour temperature: %d K · click: slider · wheel: cooler, warmer · middle "
+"click: neutral"
+msgstr ""
+"Color temperature: %d K · click: slider · wheel: cooler, warmer · middle "
+"click: neutral"
 
 #: apps/bar/bar.c:507
 #, c-format
-msgid "Colour temperature: neutral · click: slider · wheel: cooler, warmer · middle click: %d K"
-msgstr "Color temperature: neutral · click: slider · wheel: cooler, warmer · middle click: %d K"
+msgid ""
+"Colour temperature: neutral · click: slider · wheel: cooler, warmer · middle "
+"click: %d K"
+msgstr ""
+"Color temperature: neutral · click: slider · wheel: cooler, warmer · middle "
+"click: %d K"
 
 #: apps/bar/bar.c:1918 apps/slynxsys/pages/programs.c:1353
 #: apps/slynxsys/pages/screen.c:822
@@ -89,8 +103,12 @@ msgstr "Maximize"
 
 #: apps/svg/main.c:1627
 #, c-format
-msgid "This file has things slynxsvg can't draw: %s. Saving leaves them out, and its colours become the theme's."
-msgstr "This file has things slynxsvg can't draw: %s. Saving leaves them out, and its colors become the theme's."
+msgid ""
+"This file has things slynxsvg can't draw: %s. Saving leaves them out, and "
+"its colours become the theme's."
+msgstr ""
+"This file has things slynxsvg can't draw: %s. Saving leaves them out, and "
+"its colors become the theme's."
 
 #: apps/svg/main.c:1630
 msgid "Saving gives this file the theme's colours instead of its own."
@@ -156,8 +174,14 @@ msgid "Colour 3"
 msgstr "Color 3"
 
 #: apps/slynxsys/pages/docs.c:333
-msgid "slynx's own icons, in your theme's colours. Every one is drawn on a 32 × 32 grid with straight lines and 45° cuts; a program without one of its own shows its first letter."
-msgstr "slynx's own icons, in your theme's colors. Every one is drawn on a 32 × 32 grid with straight lines and 45° cuts; a program without one of its own shows its first letter."
+msgid ""
+"slynx's own icons, in your theme's colours. Every one is drawn on a 32 × 32 "
+"grid with straight lines and 45° cuts; a program without one of its own "
+"shows its first letter."
+msgstr ""
+"slynx's own icons, in your theme's colors. Every one is drawn on a 32 × 32 "
+"grid with straight lines and 45° cuts; a program without one of its own "
+"shows its first letter."
 
 #: apps/slynxsys/pages/saver.c:262
 msgid "Colours of the clock"
@@ -200,8 +224,10 @@ msgid "A name for these terminal colours:"
 msgstr "A name for these terminal colors:"
 
 #: apps/slynxsys/pages/terminal.c:525
-msgid "Not imported: that isn't a terminal theme (key = value lines with colours)."
-msgstr "Not imported: that isn't a terminal theme (key = value lines with colors)."
+msgid ""
+"Not imported: that isn't a terminal theme (key = value lines with colours)."
+msgstr ""
+"Not imported: that isn't a terminal theme (key = value lines with colors)."
 
 #: apps/wm/keys.h:56
 msgid "Restore, then minimise"
@@ -212,8 +238,12 @@ msgid "Maximise or restore"
 msgstr "Maximize or restore"
 
 #: apps/mail/main.c:1970 apps/mail/contacts.c:1938
-msgid "Its name (its colour comes by itself; slynxsys → Programs → slynxmail changes it):"
-msgstr "Its name (its color comes by itself; slynxsys → Programs → slynxmail changes it):"
+msgid ""
+"Its name (its colour comes by itself; slynxsys → Programs → slynxmail "
+"changes it):"
+msgstr ""
+"Its name (its color comes by itself; slynxsys → Programs → slynxmail changes "
+"it):"
 
 #: apps/slynxsys/pages/printers.c
 msgid "Job cancelled."
@@ -222,3 +252,12 @@ msgstr "Job canceled."
 #: apps/slynxsys/pages/printers.c
 msgid "All jobs cancelled."
 msgstr "All jobs canceled."
+
+msgid "Root save cancelled."
+msgstr "Root save canceled."
+
+msgid "Organisation"
+msgstr "Organization"
+
+msgid "Theme colours"
+msgstr "Theme colors"

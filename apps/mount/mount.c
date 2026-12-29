@@ -980,6 +980,8 @@ int main(int argc, char **argv)
         return rsh_wrap(argc, argv);
     if (getenv("SLYNX_MOUNT_ASKPASS"))      /* ssh asks us back */
         return askpass(argc > 1 ? argv[1] : "");
+    if (sx_help(argc, argv, "slynx-mount"))
+        return 0;
     if (argc == 2 && !strcmp(argv[1], "--list"))
         return do_list();
     if (argc == 2 && !strcmp(argv[1], "--clean"))

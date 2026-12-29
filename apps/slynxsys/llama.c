@@ -26,17 +26,21 @@
 #include "gpufit.h"
 #include "tools.h"
 #include "slynx.h"
+#include <arpa/inet.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
+#include <netinet/in.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -308,43 +312,28 @@ pid_t llama_running(char *model, size_t n)
         found = (pid_t) atoi(e->d_name);
     }
     closedir(d);
-    if (found && *mp)                   /* just started and answering: what it took is learned */
-        fit_settle_model(mp);
     return found;
 }
 
-/* ---- its memory (gpufit.c): room before it loads, what it took once it answers ---- */
-static void fit_key(const char *model, char *out, size_t n)
+/* the running one's command line, a word a line (gpufit.c: what it takes); 0 none */
+int llama_running_line(char *out, size_t n)
 {
-    snprintf(out, n, "model:%s", model);
-}
-
-void fit_settle_model(const char *model)
-{
-    char key[1200];
-    fit_key(model, key, sizeof key);
-    if (!fit_pending(key))
-        return;
-    char url[64];
-    snprintf(url, sizeof url, "http://127.0.0.1:%d/health", LLAMA_PORT);
-    char *argv[] = { "curl", "-s", "--fail", "--max-time", "1", "-o", "/dev/null", url, NULL };
-    if (sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL) == 0)     /* loaded: it answers */
-        fit_settle(key);
-}
-
-/* room for it (what's in the way here steps aside first); 0: a busy helper is in the way (msg) */
-static int fit_room_model(const char *model, const char *eyes, char *msg, int len)
-{
-    char key[1200], line[2300], busy[128];
-    fit_key(model, key, sizeof key);
-    snprintf(line, sizeof line, "%s %s", model, eyes ? eyes : "");
-    long long need = fit_need(key, line);
-    if (!tools_room_for_model(need, busy, sizeof busy)) {
-        snprintf(msg, (size_t) len, _("The model waits: %s is busy, and both don't fit."), busy);
+    char p[64];
+    pid_t pid = llama_running(NULL, 0);
+    *out = 0;
+    snprintf(p, sizeof p, "/proc/%d/cmdline", (int) pid);
+    FILE *f = pid > 0 ? fopen(p, "re") : NULL;
+    if (!f)
         return 0;
-    }
-    fit_before(key, need);
-    return 1;
+    size_t got = fread(out, 1, n - 1, f);
+    fclose(f);
+    while (got && !out[got - 1])
+        got--;
+    out[got] = 0;
+    for (size_t i = 0; i < got; i++)
+        if (!out[i])
+            out[i] = '\n';
+    return got > 0;
 }
 
 /* ---- the command line ---- */
@@ -448,8 +437,45 @@ int llama_idle_minutes(void)
     return m > 0 ? m : 10;
 }
 
+/* what the model's server says of its work (/slots: is_processing, and each slot's last job, id_task): *busy, *jobs the
+ * sum of the last jobs. 0: it doesn't say (--no-slots, a key, still loading). A socket of our own: watch_idle has no
+ * files open, not even 0 to 2 */
+static int server_work(int *busy, long long *jobs)
+{
+    static const char ASK[] = "GET /slots HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+    struct sockaddr_in at = { .sin_family = AF_INET, .sin_port = htons(LLAMA_PORT), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+    struct timeval wait = { .tv_sec = 5 };
+    int s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0), ok = 0;
+    if (s < 0)
+        return 0;
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
+    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &wait, sizeof wait);
+    char *t = NULL;
+    size_t n = 0;
+    if (connect(s, (struct sockaddr *) &at, sizeof at) == 0 && send(s, ASK, sizeof ASK - 1, MSG_NOSIGNAL) == (ssize_t) sizeof ASK - 1)
+        for (ssize_t got = 1; got > 0 && n < 4 << 20; n += got > 0 ? (size_t) got : 0) {
+            char *more = realloc(t, n + 16385);
+            if (!more)
+                break;
+            t = more;
+            got = recv(s, t + n, 16384, 0);
+        }
+    close(s);
+    if (t) {
+        t[n] = 0;
+        ok = !strncmp(t, "HTTP/1.", 7) && !strncmp(t + 8, " 200", 4);
+        *busy = strstr(t, "\"is_processing\":true") != NULL;
+        *jobs = 0;
+        for (const char *p = t; (p = strstr(p, "\"id_task\":")); p += 10)
+            *jobs += atoll(p + 10);
+    }
+    free(t);
+    return ok;
+}
+
 /* a process of its own beside the model: every 30 s, has nobody used it for the idle minutes? Then
- * it's stopped. It ends with the model it was started for (another start has its own). */
+ * it's stopped. slynx's programs say when they use it (llama_used), others are seen by the server's work.
+ * It ends with the model it was started for (another start has its own). */
 static void watch_idle(void)
 {
     pid_t p = fork();
@@ -470,12 +496,20 @@ static void watch_idle(void)
     }
     char stamp[1100];
     cache_file("llama-used", stamp, sizeof stamp);
+    long long last = -1;
     while (model) {
         sleep(30);
         char p_[64];
         snprintf(p_, sizeof p_, "/proc/%d", (int) model);
         if (access(p_, F_OK) != 0 || llama_running(NULL, 0) != model)
             break;                  /* stopped, or another one runs (with its own watcher) */
+        int busy = 0;
+        long long jobs = 0;
+        if (server_work(&busy, &jobs)) {
+            if (busy || (last >= 0 && jobs != last))
+                llama_used();           /* it answers, or has since the last look */
+            last = jobs;
+        }
         int m = llama_idle_for > 0 ? llama_idle_for : llama_idle_minutes();
         struct stat st;
         if (m <= 0 || stat(stamp, &st) != 0)
@@ -487,6 +521,19 @@ static void watch_idle(void)
         }
     }
     _exit(0);
+}
+
+/* room for it (what's in the way here steps aside first); 0: a busy helper is in the way (msg) */
+static int fit_room_model(const Argv *a, char *msg, int len)
+{
+    char line[sizeof a->store + 1], busy[128];
+    size_t l = 0;
+    for (int i = 0; i < a->n; i++)
+        l += (size_t) snprintf(line + l, sizeof line - l, "%s\n", a->v[i]);     /* (store holds them all, their ends too) */
+    if (tools_room_for_model(fit_need(line), busy, sizeof busy))
+        return 1;
+    snprintf(msg, (size_t) len, _("The model waits: %s is busy, and both don't fit."), busy);
+    return 0;
 }
 
 /* on its own: its own session, nobody's child here, its output into the log */
@@ -602,10 +649,7 @@ int llama_start(const Launcher *l, char *msg, int len)
             add(&a, "2048");
         }
     }
-    char eyes[1100] = "";
-    if (*l->eyes)
-        llama_file(l->eyes, eyes, sizeof eyes);
-    if (!fit_room_model(model, eyes, msg, len))     /* room on the GPU (gpufit.c) */
+    if (!fit_room_model(&a, msg, len))     /* room on the GPU (gpufit.c) */
         return 0;
     return launch(&a, msg, len);
 }
@@ -617,7 +661,7 @@ int llama_start_file(const char *path, char *msg, int len)
         return 0;
     add(&a, "-ngl");
     add(&a, "999");
-    if (!fit_room_model(path, NULL, msg, len))
+    if (!fit_room_model(&a, msg, len))
         return 0;
     return launch(&a, msg, len);
 }

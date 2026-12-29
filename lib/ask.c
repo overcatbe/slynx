@@ -209,7 +209,7 @@ SxWindow *sx_ask_full(SxApp *app, SxWindow *parent, const char *title, const cha
         }
     }
     if (o->tick)
-        q->check = sx_check_new(q->win, o->tick, 0);
+        q->check = sx_check_new(q->win, o->tick, o->ticked);
     for (int i = 0; i < q->n; i++) {
         int style = i < q->n - 1 ? SX_BUTTON_NORMAL : o->danger || o->red ? SX_BUTTON_DANGER : SX_BUTTON_ACCENT;
         q->btn[i] = sx_button_new(q->win, sx_tr(buttons[i]), style);   /* N_() at the caller is enough */

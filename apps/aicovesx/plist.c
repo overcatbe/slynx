@@ -16,6 +16,7 @@ typedef struct {
     char picture[1300];
     SxImage *im;                    /* the portrait, round (made when first drawn) */
     char letter[8];
+    unsigned long long tint;        /* the theme's colours it was made in */
 } Row;
 
 typedef struct {
@@ -69,8 +70,14 @@ static void paint(SxWidget *w, SxCanvas *c)
             XftColorFree(a->dpy, a->visual, a->cmap, &soft);
         }
         int fx = w->x + p + sx_pt(a, 3), fy = y + (rh - d) / 2;
-        if (!r->im && *r->picture)
+        if (r->im && r->tint != sx_theme_tint(a)) {
+            sx_image_free(r->im);
+            r->im = NULL;
+        }
+        if (!r->im && *r->picture) {
             r->im = face_round_image(a, r->picture, d);
+            r->tint = sx_theme_tint(a);
+        }
         if (r->im) {
             sx_image_draw(c, r->im, fx, fy, d, d);
         } else {                    /* no picture: its first letter in a circle */
