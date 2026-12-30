@@ -130,6 +130,15 @@ void llama_server_path(char *out, size_t n)
         llama_found_server(out, n);
 }
 
+/* of two folders of a project, what follows its name: 1 when b goes before a. The plain name first (whisper.cpp), then
+ * the newest version (-1.10 before -1.9, -v1.9.6), then the others (-old) as they come */
+static int goes_before(const char *a, const char *b)
+{
+    const char *na = a + strcspn(a, "0123456789"), *nb = b + strcspn(b, "0123456789");
+    int ra = !*a ? 2 : *na ? 1 : 0, rb = !*b ? 2 : *nb ? 1 : 0;
+    return ra != rb ? rb > ra : ra == 1 && strverscmp(nb, na) > 0;
+}
+
 /* a server not in PATH, where its project usually ends up, built or unpacked: ~/llama.cpp, ~/src/llama.cpp-b1234,
  * ~/AI-tools/llama.cpp, /opt/llama.cpp … The same for whisper.cpp & stable-diffusion.cpp (aiservers.c); "" none */
 int ai_found_program(const char *project, const char *prog, char *out, size_t n)
@@ -149,12 +158,25 @@ int ai_found_program(const char *project, const char *prog, char *out, size_t n)
             continue;
         glob_t g;
         int found = 0;
+        char best[256] = "", rest[256] = "";    /* after the project's name in its folder's */
         if (glob(pat, 0, NULL, &g) == 0)
-            for (size_t i = 0; i < g.gl_pathc && !found; i++)
-                if (access(g.gl_pathv[i], X_OK) == 0) {
-                    snprintf(out, n, "%s", g.gl_pathv[i]);
-                    found = 1;
+            for (size_t i = 0; i < g.gl_pathc; i++) {
+                const char *p = g.gl_pathv[i];
+                if (access(p, X_OK) != 0)
+                    continue;
+                if (PAT[k][1]) {
+                    int dir = (int) (strlen(p) - strlen(PAT[k][2]) - strlen(prog) - 1), at = dir;
+                    while (at > 0 && p[at - 1] != '/')
+                        at--;
+                    at += (int) strlen(PAT[k][1]);
+                    snprintf(rest, sizeof rest, "%.*s", dir - at, p + at);
                 }
+                if (found && !goes_before(best, rest))
+                    continue;
+                snprintf(out, n, "%s", p);
+                snprintf(best, sizeof best, "%s", rest);
+                found = 1;
+            }
         globfree(&g);
         if (found)
             return 1;
