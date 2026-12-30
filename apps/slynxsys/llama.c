@@ -130,13 +130,37 @@ void llama_server_path(char *out, size_t n)
         llama_found_server(out, n);
 }
 
-/* of two folders of a project, what follows its name: 1 when b goes before a. The plain name first (whisper.cpp), then
- * the newest version (-1.10 before -1.9, -v1.9.6), then the others (-old) as they come */
+/* what follows a project's name in its folder's: 2 nothing (whisper.cpp), 1 a version (-1.9.6, -b7000), 0 the others and
+ * what was put aside (-1.9.6-old, .bak) */
+static int folder_rank(const char *rest)
+{
+    static const char *const ASIDE[] = { "old", "bak", "backup", "orig" };
+    for (size_t i = 0; i < sizeof ASIDE / sizeof *ASIDE; i++)
+        if (strcasestr(rest, ASIDE[i]))
+            return 0;
+    return !*rest ? 2 : strpbrk(rest, "0123456789") ? 1 : 0;
+}
+
+/* of two such: 1 when b goes before a. By rank, then the newest version (1.10 before 1.9); the same version: without
+ * an addition first (1.9.6 before 1.9.6-rc1) */
 static int goes_before(const char *a, const char *b)
 {
-    const char *na = a + strcspn(a, "0123456789"), *nb = b + strcspn(b, "0123456789");
-    int ra = !*a ? 2 : *na ? 1 : 0, rb = !*b ? 2 : *nb ? 1 : 0;
-    return ra != rb ? rb > ra : ra == 1 && strverscmp(nb, na) > 0;
+    int ra = folder_rank(a), rb = folder_rank(b);
+    if (ra != rb || ra != 1)
+        return rb > ra;
+    a = strpbrk(a, "0123456789"), b = strpbrk(b, "0123456789");
+    size_t la = strspn(a, "0123456789."), lb = strspn(b, "0123456789.");
+    while (la && a[la - 1] == '.')      /* 1.9.6.new: the last dot isn't the version's */
+        la--;
+    while (lb && b[lb - 1] == '.')
+        lb--;
+    char va[64], vb[64];
+    snprintf(va, sizeof va, "%.*s", (int) la, a);
+    snprintf(vb, sizeof vb, "%.*s", (int) lb, b);
+    int c = strverscmp(vb, va);
+    if (c)
+        return c > 0;
+    return !a[la] || !b[lb] ? a[la] && !b[lb] : strverscmp(b, a) > 0;
 }
 
 /* a server not in PATH, where its project usually ends up, built or unpacked: ~/llama.cpp, ~/src/llama.cpp-b1234,
@@ -169,6 +193,9 @@ int ai_found_program(const char *project, const char *prog, char *out, size_t n)
                     while (at > 0 && p[at - 1] != '/')
                         at--;
                     at += (int) strlen(PAT[k][1]);
+                    const char *more = project + strlen(PAT[k][1]);     /* found as llama: the .cpp is no addition */
+                    if (*more && !strncmp(p + at, more, strlen(more)))
+                        at += (int) strlen(more);
                     snprintf(rest, sizeof rest, "%.*s", dir - at, p + at);
                 }
                 if (found && !goes_before(best, rest))
