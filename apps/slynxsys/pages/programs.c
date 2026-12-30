@@ -2412,7 +2412,7 @@ const SysPage page_bar = {
     .own_tabs = 1,
 };
 
-extern const SysPage page_menu, page_control, page_terminal, page_defaults, page_vault, page_saver;
+extern const SysPage page_menu, page_control, page_terminal, page_defaults, page_vault, page_saver, page_news;
 
 static const SysTab PROGRAM_TABS[] = {
     { N_("Defaults"), &page_defaults, NULL },
@@ -2423,6 +2423,7 @@ static const SysTab PROGRAM_TABS[] = {
     { "millerSX", &page_miller, NULL },
     { "slynxedit", &page_edit, NULL },
     { "slynxmail", &page_mail, NULL },
+    { "slynxnews", &page_news, NULL },
     { "slynxshot", &page_shot, NULL },
     { "slynxmedia", &page_media, NULL },
     { "slynxlock", &page_lock, NULL },

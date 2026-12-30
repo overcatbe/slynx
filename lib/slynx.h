@@ -1321,6 +1321,9 @@ int sx_run(char *const argv[], const char *input, const char *dir, int flags, ch
 pid_t sx_run_async(SxApp *app, char *const argv[], const char *input, const char *dir, int flags,
                    SxRunDone done, void *data);              /* its group (kill(-pid)), or -1 */
 void sx_run_free(char *out);                                 /* wiped, then freed */
+/* our lines in the user's crontab (crontab.c): those with mark in them out, lines (each with mark and a newline; "" none)
+ * in. 0 done; -1 it couldn't be read, then nothing is written, or not written. file: tests, one instead of the crontab */
+int sx_crontab_set(const char *mark, const char *lines, const char *file);
 /* every file this process has open from fd up closed: in a child after fork, before exec (safe
  * there). closefrom/close_range came with glibc 2.34; Slackware 15.0 has 2.33, so: the kernel's
  * close_range itself, else one by one */

@@ -5,6 +5,10 @@ The downloads, with the full lists, are on the
 
 ## Next
 
+### New
+
+- slynxnews: news from RSS & Atom feeds as cards, by categories, with a search & votes: ▲ more, ▼ less from a medium in a category. Fetched on this computer, every 3 hours by cron. Off at first, slynxsys → Programs → slynxnews switches it on. There: the categories, their links on or off, the votes, new links. The list is feeds.json in ~/.local/share/slynx/news.
+
 ### Fixed
 
 - AIcoveSX: web pages up to 20 MB are read. Before, only up to 3 MB, the front page of CNN was too big.
