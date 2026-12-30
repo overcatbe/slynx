@@ -122,6 +122,8 @@ static void fill(void)
         sx_label_set(P.g_name[i], t);
         if (g[i].vram_total)
             of(t, sizeof t, g[i].vram_used, g[i].vram_total);
+        else if (!g[i].shared && (!strcmp(g[i].vendor, "NVIDIA") || !strcmp(g[i].vendor, "Intel")))
+            snprintf(t, sizeof t, "%s", _("not told"));     /* a card with its own, it doesn't say how much */
         else
             snprintf(t, sizeof t, "%s", _("the system's memory"));
         sx_label_set(P.g_vram[i], t);

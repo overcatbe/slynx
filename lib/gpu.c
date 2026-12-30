@@ -110,6 +110,18 @@ static int soc_gpu(const char *dev, Gpu *x)
     return 0;
 }
 
+/* the next number in nvidia-smi's line. -1: not told ("[N/A]", "[Not Supported]"), a card needn't know them all */
+static long long next_number(const char **at)
+{
+    const char *p = strchr(*at, ',');
+    char *end;
+    if (!p)
+        return -1;
+    *at = ++p;
+    long long v = strtoll(p, &end, 10);
+    return end != p && v >= 0 ? v : -1;
+}
+
 static int nvidia(Gpu *g, int max)
 {
     char *argv[] = { "nvidia-smi", "--query-gpu=name,memory.total,memory.used,utilization.gpu,temperature.gpu",
@@ -123,18 +135,22 @@ static int nvidia(Gpu *g, int max)
     for (const char *pos = said; n < max && sx_next_line(&pos, l, sizeof l);) {
         Gpu *x = &g[n];
         memset(x, 0, sizeof *x);
-        char name[200];
-        long long tot, used;
-        int busy, temp;
-        if (sscanf(l, "%199[^,], %lld, %lld, %d, %d", name, &tot, &used, &busy, &temp) == 5) {
-            snprintf(x->name, sizeof x->name, "%s", name);
-            snprintf(x->vendor, sizeof x->vendor, "NVIDIA");
+        const char *at = l;
+        int fields = 1;
+        for (const char *c = l; *c; c++)
+            fields += *c == ',';
+        if (fields != 5 || *l == ',')
+            continue;                       /* a message, not a card */
+        snprintf(x->name, sizeof x->name, "%.*s", (int) strcspn(l, ","), l);
+        snprintf(x->vendor, sizeof x->vendor, "NVIDIA");
+        long long tot = next_number(&at), used = next_number(&at);
+        if (tot > 0 && used >= 0) {         /* one without the other says nothing */
             x->vram_total = tot << 20;
             x->vram_used = used << 20;
-            x->busy = busy;
-            x->temp = temp;
-            n++;
         }
+        x->busy = (int) next_number(&at);
+        x->temp = (int) next_number(&at);
+        n++;
     }
     sx_run_free(said);
     return n;

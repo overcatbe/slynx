@@ -8,6 +8,7 @@ The downloads, with the full lists, are on the
 ### Fixed
 
 - slynxsys, AI: a server built with -DGGML_CUDA=1 is shown as CUDA, as with =ON. The same for Vulkan and ROCm. Before, as CPU (random_guy).
+- NVIDIA: cards are recognised more easily, load, temperature & memory may be missing. Before, one missing value & the card wasn't shown.
 
 ## 0.6.2
 

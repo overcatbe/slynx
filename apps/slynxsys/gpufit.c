@@ -55,8 +55,9 @@ static int wanted(void)
     return ANY;
 }
 
-/* a card whose memory can't be read here (NVIDIA without nvidia-smi, another maker's): 1, what says which */
-static int unreadable(int nvidia_only, char *what, size_t n)
+/* a card whose memory can't be read here (NVIDIA without nvidia-smi or not telling it, another maker's): 1, what
+ * says which. smi: nvidia-smi answered */
+static int unreadable(int nvidia_only, int smi, char *what, size_t n)
 {
     glob_t g;
     int bad = 0;
@@ -71,7 +72,7 @@ static int unreadable(int nvidia_only, char *what, size_t n)
             fclose(f);
         }
         if (!strncmp(v, "0x10de", 6)) {
-            snprintf(what, n, "%s", _("NVIDIA, but nvidia-smi isn't there"));
+            snprintf(what, n, "%s", smi ? _("this GPU's memory can't be read") : _("NVIDIA, but nvidia-smi isn't there"));
             bad = 1;
         } else if (!nvidia_only && *v && strncmp(v, "0x1002", 6) && strncmp(v, "0x8086", 6)) {
             snprintf(what, n, "%s", _("this GPU's memory can't be read"));
@@ -121,8 +122,10 @@ int gpu_mem(GpuMem *m)
     int n = gpu_live(g, GPU_MAX), want = wanted();
     memset(m, 0, sizeof *m);
     c = biggest(g, n, want == NVIDIA ? "NVIDIA" : want == AMD ? "AMD" : NULL, 0);
-    int no_nvidia = !biggest(g, n, "NVIDIA", 0);
-    if (want != AMD && no_nvidia && unreadable(c || want == NVIDIA, m->what, sizeof m->what))
+    int no_nvidia = !biggest(g, n, "NVIDIA", 0), smi = 0;
+    for (int i = 0; i < n; i++)
+        smi |= !strcmp(g[i].vendor, "NVIDIA");
+    if (want != AMD && no_nvidia && unreadable(c || want == NVIDIA, smi, m->what, sizeof m->what))
         return 0;                       /* they may run on that one */
     for (int i = 0; !c && want == ANY && i < n; i++)
         if (!g[i].shared && g[i].vram_total <= 0 && !strcmp(g[i].vendor, "Intel")) {
