@@ -632,6 +632,7 @@ static int ready(const char *addr, const Tool *t)
 }
 
 /* ---- one call ---- */
+#define PAGE_MOST "20000000"        /* bytes of a page; less than sx_run keeps (KEEP_MAX), or its beginning is lost */
 #define PAGE_END "\x1e%{http_code} %{content_type}\n%{url_effective}"
 
 enum { K_SEARCH, K_PAGE, K_PICTURE };
@@ -1265,7 +1266,7 @@ static void go(Call *c)
         if (sx_run_async(c->app, argv, NULL, NULL, SX_RUN_QUIET, dgl_script_got, c) >= 0)
             return;
     }
-    char *argv_get[] = { "curl", "-sLg", "--max-time", "25", "--max-filesize", "3000000", "-A", AGENT, "-w",
+    char *argv_get[] = { "curl", "-sLg", "--max-time", "25", "--max-filesize", PAGE_MOST, "-A", AGENT, "-w",
                          c->kind == K_PAGE ? PAGE_END : "", c->url, NULL };
     char *argv_post[] = { "curl", "-s", "--max-time", "1800", "-H", "Content-Type: application/json",
                           "--data-binary", "@-", c->url, NULL };
@@ -1501,7 +1502,7 @@ char *aitools_run_now(const char *dir, const char *where, const char *lora, cons
             paint_put_argv(&c.tool, &c.put[i], argv);
             sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL);
         }
-    char *argv_get[] = { "curl", "-sLg", "--max-time", "25", "--max-filesize", "3000000", "-A", AGENT, "-w",
+    char *argv_get[] = { "curl", "-sLg", "--max-time", "25", "--max-filesize", PAGE_MOST, "-A", AGENT, "-w",
                          c.kind == K_PAGE ? PAGE_END : "", c.url, NULL };
     char *argv_post[] = { "curl", "-s", "--max-time", "1800", "-H", "Content-Type: application/json",
                           "--data-binary", "@-", c.url, NULL };

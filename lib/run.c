@@ -39,7 +39,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define KEEP_MAX (8 << 20)          /* more than 8 MB said: the oldest half goes (the end matters) */
+#define KEEP_MAX (32 << 20)         /* more than 32 MB said: the oldest half goes (the end matters) */
 
 typedef struct {
     pid_t pid;                      /* the middle process (and the group: kill(-pid)) */
