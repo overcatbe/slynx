@@ -130,19 +130,23 @@ void llama_server_path(char *out, size_t n)
         llama_found_server(out, n);
 }
 
-/* nothing set and not in PATH: llama-server where llama.cpp usually ends up, built or unpacked
- * (~/llama.cpp, ~/src/llama.cpp, ~/AI-tools/llama.cpp, /opt/llama.cpp …); "" none */
-int llama_found_server(char *out, size_t n)
+/* a server not in PATH, where its project usually ends up, built or unpacked: ~/llama.cpp, ~/src/llama.cpp-b1234,
+ * ~/AI-tools/llama.cpp, /opt/llama.cpp … The same for whisper.cpp & stable-diffusion.cpp (aiservers.c); "" none */
+int ai_found_program(const char *project, const char *prog, char *out, size_t n)
 {
-    static const char *const PAT[] = {
-        "%s/llama.cpp*/build/bin/llama-server", "%s/*/llama.cpp*/build/bin/llama-server",
-        "%s/llama*/llama-server", "%s/*/llama*/llama-server", "%s/llama.cpp*/bin/llama-server",
-        "%s/*/llama.cpp*/bin/llama-server", "%s/.local/bin/llama-server",
-        "/opt/llama.cpp*/build/bin/llama-server", "/opt/llama*/llama-server", "/opt/llama.cpp*/bin/llama-server",
+    char name[64];                      /* unpacked: llama-b1234, not llama.cpp */
+    snprintf(name, sizeof name, "%.*s", (int) strcspn(project, "."), project);
+    const char *const PAT[][3] = {      /* where, its folder's name, the program's folder in it */
+        { "~/", project, "/build/bin" }, { "~/*/", project, "/build/bin" }, { "~/", name, "" }, { "~/*/", name, "" },
+        { "~/", project, "/bin" }, { "~/*/", project, "/bin" }, { "~/.local/bin", NULL, NULL },
+        { "/opt/", project, "/build/bin" }, { "/opt/", name, "" }, { "/opt/", project, "/bin" },
     };
     for (size_t k = 0; k < sizeof PAT / sizeof PAT[0]; k++) {
+        const char *where = PAT[k][0], *h = *where == '~' ? home() : "";
         char pat[1100];
-        snprintf(pat, sizeof pat, PAT[k], home());
+        if (!(PAT[k][1] ? sx_fits(pat, "%s%s%s*%s/%s", h, where + (*where == '~'), PAT[k][1], PAT[k][2], prog)
+                        : sx_fits(pat, "%s%s/%s", h, where + 1, prog)))
+            continue;
         glob_t g;
         int found = 0;
         if (glob(pat, 0, NULL, &g) == 0)
@@ -158,6 +162,8 @@ int llama_found_server(char *out, size_t n)
     *out = 0;
     return 0;
 }
+
+int llama_found_server(char *out, size_t n) { return ai_found_program("llama.cpp", "llama-server", out, n); }
 
 void llama_launchers_dir(char *out, size_t n)
 {

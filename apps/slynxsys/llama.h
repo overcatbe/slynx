@@ -20,6 +20,7 @@ typedef struct {
 void llama_models_dir(char *out, size_t n);     /* the models folder (the setting, else found, else ~/models) */
 void llama_server_path(char *out, size_t n);    /* llama-server (the setting, else PATH, else found); "" none */
 /* nothing set: found by looking where they usually are; 1 found */
+int ai_found_program(const char *project, const char *prog, char *out, size_t n);  /* where it usually ends up; not PATH */
 int llama_found_server(char *out, size_t n);
 int llama_found_models_dir(char *out, size_t n);
 void llama_launchers_dir(char *out, size_t n);  /* ~/.config/slynx/models */

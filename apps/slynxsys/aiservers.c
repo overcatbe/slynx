@@ -76,8 +76,7 @@ static int found_server(const char *prog, const char *project, char *out, size_t
         if (is_exec(out))
             return 1;
     }
-    *out = 0;
-    return 0;
+    return ai_found_program(project, prog, out, n);     /* whisper.cpp-1.9.6, ~/AI-tools/whisper.cpp … */
 }
 
 int listen_found_server(char *out, size_t n) { return found_server("whisper-server", "whisper.cpp", out, n); }
@@ -350,9 +349,11 @@ int ai_server_line(const char *program, const AiTested *tested, char *out, size_
     char built[40];
     int r = ai_server_parts(program, tested, out, n, built, sizeof built);
     size_t l = strlen(out);
-    if (!strcmp(built, "CPU"))
+    if (!strcmp(built, "CPU")) {
         /* TRANSLATORS: after an AI server's version, in red: it was built without CUDA or Vulkan */
-        snprintf(out + l, n - l, _(" · built without a graphics card: much slower, see the Handbook (The graphics card)"));
+        const char *w = _(" · built without a graphics card: much slower, see the Handbook (The graphics card)");
+        snprintf(out + l, n - l, "%s", l || strncmp(w, " · ", 4) ? w : w + 4);      /* no version: no dot in front */
+    }
     else if (*built)
         snprintf(out + l, n - l, "%s%s", l ? " · " : "", built);
     if (!*out && *built)
