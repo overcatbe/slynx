@@ -3,6 +3,12 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
+## Next
+
+### Fixed
+
+- slynxsys, AI: a server built with -DGGML_CUDA=1 is shown as CUDA, as with =ON. The same for Vulkan and ROCm. Before, as CPU (random_guy).
+
 ## 0.6.2
 
 ### New

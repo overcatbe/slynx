@@ -266,6 +266,17 @@ static int git_in(const char *tree, char *const *args, char **out)
     return sx_run(argv, NULL, NULL, SX_RUN_QUIET, out);
 }
 
+/* a CMakeCache.txt value, as CMake reads it: 1, ON, YES, TRUE, Y in any case or a number other than 0 is on.
+ * The cache has it as it was typed: whisper.cpp's README says =1, llama.cpp's =ON */
+static int cmake_on(const char *v)
+{
+    char w[16], *end;
+    snprintf(w, sizeof w, "%.*s", (int) strcspn(v, "\r\n"), v);
+    if (!strcasecmp(w, "on") || !strcasecmp(w, "yes") || !strcasecmp(w, "true") || !strcasecmp(w, "y"))
+        return 1;
+    return strtol(w, &end, 10) != 0 && !*end;
+}
+
 static void built_for(const char *program, const char *tree, char *out, size_t n)
 {
     char cache[1300], line[400];
@@ -275,8 +286,8 @@ static void built_for(const char *program, const char *tree, char *out, size_t n
     if (f) {
         static const char *const FLAG[][2] = { { "CUDA", "CUDA" }, { "VULKAN", "Vulkan" }, { "HIPBLAS", "ROCm" }, { "HIP", "ROCm" } };
         while (fgets(line, sizeof line, f)) {
-            const char *v = strstr(line, ":BOOL=ON");
-            if (!v || (strncmp(line, "SD_", 3) && strncmp(line, "GGML_", 5)))
+            const char *v = strstr(line, ":BOOL=");
+            if (!v || !cmake_on(v + 6) || (strncmp(line, "SD_", 3) && strncmp(line, "GGML_", 5)))
                 continue;
             const char *name = line + (line[0] == 'S' ? 3 : 5);
             if (!strncmp(name, "BACKEND_DL:", 11))
