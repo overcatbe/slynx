@@ -187,6 +187,16 @@ static int is_link(const char *u)
     return (!strncasecmp(u, "https://", 8) || !strncasecmp(u, "http://", 7)) && !u[strcspn(u, " \t\r\n\"<>")] && strlen(u) < 1000;
 }
 
+/* the name of category x as slynx shows it: cut to 79 bytes, no comma in it */
+static char *cat_name(const SxJson *c, size_t x, char out[80])
+{
+    news_cut(out, 80, sx_json_is(c, SX_JSON_OBJECT) ? sx_json_key_at(c, x) : sx_json_str_or(sx_json_at(c, x), ""));
+    for (char *p = out; *p; p++)
+        if (*p == ',')
+            *p = ' ';
+    return sx_trim(out);
+}
+
 int news_feeds_load(NewsFeed **out, int *bad)
 {
     char path[1200], good[1200];
@@ -222,17 +232,14 @@ int news_feeds_load(NewsFeed **out, int *bad)
         snprintf(f->was, sizeof f->was, "%s", u);
         f->on = sx_json_bool(sx_json_get(o, "on"), 1);
         for (size_t x = 0; x < sx_json_len(c) && k < NEWS_CATS; x++) {
-            char cat[80];
+            char room[80], *cat = cat_name(c, x, room);
             size_t l = strlen(f->cats);
-            news_cut(cat, sizeof cat, sx_json_is(c, SX_JSON_OBJECT) ? sx_json_key_at(c, x) : sx_json_str_or(sx_json_at(c, x), ""));
-            for (char *p = cat; *p; p++)
-                if (*p == ',')
-                    *p = ' ';
-            if (!*sx_trim(cat) || l + strlen(cat) + 3 >= sizeof f->cats)
+            if (!*cat || l + strlen(cat) + 3 >= sizeof f->cats)
                 continue;
             snprintf(f->cats + l, sizeof f->cats - l, "%s%s", l ? ", " : "", cat);
             f->votes[k++] = (int) sx_json_int(sx_json_at(c, x), 0);
         }
+        snprintf(f->had, sizeof f->had, "%s", f->cats);
         f->named = *name != 0;
         news_cut(f->name, sizeof f->name, f->named ? name : sx_json_str_or(sx_json_get(s, "name"), ""));
         if (!*f->name) {
@@ -260,6 +267,60 @@ int news_feed_votes(const NewsFeed *f, const char *cat)
     return 0;
 }
 
+int news_cat_in(const char *cats, const char *cat)
+{
+    char all[200], *s = all, *one;
+    snprintf(all, sizeof all, "%s", cats);
+    while ((one = strsep(&s, ",")))
+        if (!strcasecmp(sx_trim(one), cat))
+            return 1;
+    return 0;
+}
+
+void news_feed_cats(NewsFeed *f, const char *cats)
+{
+    NewsFeed old = *f;
+    char all[200], *s = all, *one;
+    int k = 0;
+    snprintf(all, sizeof all, "%s", cats);
+    *f->cats = 0;
+    memset(f->votes, 0, sizeof f->votes);
+    while (k < NEWS_CATS && (one = strsep(&s, ","))) {
+        size_t l = strlen(f->cats);
+        if (!*(one = sx_trim(one)) || news_cat_in(f->cats, one) || l + strlen(one) + 3 >= sizeof f->cats)
+            continue;
+        snprintf(f->cats + l, sizeof f->cats - l, "%s%s", l ? ", " : "", one);
+        f->votes[k++] = news_feed_votes(&old, one);
+    }
+    if (!*f->cats) {
+        strcpy(f->cats, NEWS_GENERAL);
+        f->votes[0] = news_feed_votes(&old, NEWS_GENERAL);
+    }
+}
+
+/* the categories of a link in the list, changed as slynxsys changed them; a vote or a category that came meanwhile stays */
+static SxJson *new_cats(const SxJson *c, const NewsFeed *f)
+{
+    SxJson *out = sx_json_new_object();
+    char all[200], *s = all, *one, room[80], have[80];
+    for (size_t x = 0; x < sx_json_len(c); x++) {
+        const char *cat = cat_name(c, x, room);
+        if (*cat && (news_cat_in(f->cats, cat) || !news_cat_in(f->had, cat)))
+            sx_json_set(out, cat, sx_json_new_int(sx_json_int(sx_json_at(c, x), 0)));
+    }
+    snprintf(all, sizeof all, "%s", f->cats);
+    while ((one = strsep(&s, ","))) {
+        int there = !*(one = sx_trim(one)) || news_cat_in(f->had, one);
+        for (size_t x = 0; !there && x < sx_json_len(out); x++)
+            there = !strcasecmp(cat_name(out, x, have), one);
+        if (!there)
+            sx_json_set(out, one, sx_json_new_int(0));
+    }
+    if (!sx_json_len(out))
+        sx_json_set(out, NEWS_GENERAL, sx_json_new_int(0));
+    return out;
+}
+
 static SxJson *find_link(SxJson *list, const char *u)
 {
     for (size_t i = 0; i < sx_json_len(list); i++)
@@ -272,7 +333,20 @@ int news_feeds_save(const NewsFeed *f, int n)
 {
     int fd = lock_list(), bad;
     SxJson *list = fd >= 0 ? read_list(&bad) : NULL;
+    SxJson *left = list ? sx_json_new_array() : NULL;
+    for (size_t k = 0; k < sx_json_len(list); k++) {        /* without those deleted */
+        const SxJson *o = sx_json_at(list, k);
+        int i = 0;
+        while (i < n && !(f[i].gone && *f[i].was && !strcmp(f[i].was, sx_json_str_or(sx_json_get(o, "link"), ""))))
+            i++;
+        if (i == n)
+            sx_json_push(left, sx_json_copy(o));
+    }
+    sx_json_free(list);
+    list = left;
     for (int i = 0; list && i < n; i++) {       /* the votes and what else is in it stay as the list has them now */
+        if (f[i].gone)
+            continue;
         SxJson *o = *f[i].was ? find_link(list, f[i].was) : NULL;
         if (!o) {
             if (*f[i].was)
@@ -286,7 +360,8 @@ int news_feeds_save(const NewsFeed *f, int n)
                     sx_json_set(c, one, sx_json_new_int(0));
             sx_json_set(o, "categories", c);
             sx_json_push(list, o);
-        }
+        } else if (strcmp(f[i].cats, f[i].had))
+            sx_json_set(o, "categories", new_cats(sx_json_get(o, "categories"), &f[i]));
         sx_json_set(o, "link", sx_json_new_string(f[i].url));
         if (f[i].named)
             sx_json_set(o, "name", sx_json_new_string(f[i].name));

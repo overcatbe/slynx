@@ -59,6 +59,8 @@ static struct {
 __attribute__((unused)) static const char *const PREPARED[] = {
     /* TRANSLATORS: from here to AI: slynxnews' categories */
     N_("Daily news"), N_("Politics"), N_("USA"), N_("Europe"), N_("Middle East"), N_("India"), N_("Science"), N_("Technology"), N_("AI"),
+    /* TRANSLATORS: slynxnews' category for links without another one */
+    N_("General"),
 };
 
 static const char *str(const SxJson *o, const char *key)

@@ -10,6 +10,7 @@
 #define NEWS_KEEP "100"                 /* articles kept of each category, the newest ("keep" in ~/.config/slynx/news) */
 
 #define NEWS_CATS 16                    /* categories of one link */
+#define NEWS_GENERAL "General"          /* a link always has one: this, when no other is left */
 
 typedef struct {
     int on;
@@ -19,6 +20,8 @@ typedef struct {
     char name[80], url[1000];
     int named;                          /* the name stands in the list; else it's what the feed calls itself */
     char was[1000];                     /* the link as the list has it; "" a new one */
+    char had[200];                      /* its categories there */
+    int gone;                           /* deleted: news_feeds_save takes it out */
 } NewsFeed;
 
 /* ---- feeds.c ---- */
@@ -26,6 +29,8 @@ void news_feeds_path(char *out, size_t n);      /* ~/.local/share/slynx/news/fee
 int news_feeds_load(NewsFeed **out, int *bad);  /* how many; free(*out). bad (or NULL): the line where the list can't be read, 0 none; then these are the last good ones */
 int news_feeds_save(const NewsFeed *f, int n);  /* 0 written; -1 also when the list can't be read: it's left as it is */
 int news_feed_votes(const NewsFeed *f, const char *cat);
+int news_cat_in(const char *cats, const char *cat);              /* one of "a, b" */
+void news_feed_cats(NewsFeed *f, const char *cats);             /* other categories, the votes in those that stay; "": General */
 int news_feeds_vote(const char *source, const SxJson *cats, int by);    /* by more votes for a medium in these categories; 0 written */
 SxJson *news_votes(void);                       /* {"category":{"medium":3}} */
 /* s, cut to n between two characters, never inside one */
@@ -50,6 +55,8 @@ time_t news_date(const char *s);                /* RFC 822 or ISO 8601; 0: neith
 void news_clean_url(const char *url, char *out, size_t n);      /* without what only counts readers */
 SxJson *news_load(void);                        /* the list, newest first; an empty array when there's none */
 int news_save(const SxJson *list);              /* 0 written */
+/* the entries of a category no link has any more: into those their feed has now; its feed is gone too: out */
+void news_tidy(SxJson **list, const NewsFeed *f, int n);
 /* a feed's entries into the list; how many were new */
 int news_merge(SxJson **list, const SxJson *entries, const NewsFeed *f, time_t now);
 void news_trim(SxJson **list);                  /* sorted, so many of each category as slynxsys says */

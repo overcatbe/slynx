@@ -219,6 +219,7 @@ static int fetch_main(void)
         state = sx_json_new_object();
     }
     time_t now = time(NULL);
+    news_tidy(&list, f, n);
     for (int i = 0; i < n; i++) {
         if (!f[i].on || !news_cats_on(f[i].cats))
             continue;

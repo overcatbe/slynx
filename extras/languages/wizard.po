@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: slynx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 08:29+0200\n"
+"POT-Creation-Date: 2026-12-31 09:02+0200\n"
 "PO-Revision-Date: 2026-11-28 21:00+0200\n"
 "Last-Translator: slynx\n"
 "Language-Team: Wizard\n"
@@ -127,7 +127,8 @@ msgstr "(nameless)"
 #: apps/mail/contacts.c:279 apps/mail/contacts.c:323 apps/mail/contacts.c:361
 #: apps/mail/contacts.c:844 apps/mail/contacts.c:925 apps/mail/contacts.c:1203
 #: apps/mail/contacts.c:1937 apps/mail/contacts.c:2321
-#: apps/mail/contacts.c:2448 apps/slynxsys/pages/news.c:419
+#: apps/mail/contacts.c:2448 apps/slynxsys/pages/news.c:329
+#: apps/slynxsys/pages/news.c:433 apps/slynxsys/pages/news.c:592
 msgid "Cancel"
 msgstr "Retreat"
 
@@ -198,7 +199,8 @@ msgstr "This sun's cycle"
 #: apps/slynxsys/pages/terminal.c:702 apps/slynxsys/tooldlg.c:316
 #: apps/slynxsys/actiondlg.c:136 apps/mail/contacts.c:844
 #: apps/mail/contacts.c:846 apps/mail/contacts.c:2321 apps/mail/contacts.c:2323
-#: apps/mail/contacts.c:2451
+#: apps/mail/contacts.c:2451 apps/slynxsys/pages/news.c:433
+#: apps/slynxsys/pages/news.c:591 apps/slynxsys/pages/news.c:844
 msgid "Delete"
 msgstr "Destroy"
 
@@ -211,7 +213,7 @@ msgstr "Banish “%s” to the Void?"
 #: apps/aicovesx/editor.c:1748 apps/aicovesx/editor.c:1781
 #: apps/aicovesx/main.c:5267 apps/aicovesx/writewin.c:1024
 #: apps/edit/main.c:4384 apps/edit/main.c:6014 apps/mail/contacts.c:974
-#: apps/slynxsys/pages/news.c:172
+#: apps/slynxsys/pages/news.c:199
 msgid "Edit…"
 msgstr "Alter…"
 
@@ -342,7 +344,7 @@ msgstr "The new name for this scroll:"
 #: apps/slynxsys/pages/updates.c:661 apps/slynxsys/tooldlg.c:319
 #: apps/slynxsys/actiondlg.c:138 apps/slynxsys/xkbdlg.c:134
 #: apps/mail/main.c:3130 apps/mail/contacts.c:2446
-#: apps/slynxsys/pages/news.c:420
+#: apps/slynxsys/pages/news.c:593
 msgid "Save"
 msgstr "Inscribe"
 
@@ -888,6 +890,7 @@ msgstr "No messages"
 #: apps/media/main.c:2292 apps/slynxsys/pages/menu.c:318
 #: apps/slynxsys/pages/programs.c:1755 apps/slynxsys/sshkeygen.c:950
 #: apps/slynxsys/tooldlg.c:319 apps/slynxsys/actiondlg.c:138
+#: apps/slynxsys/pages/news.c:329
 msgid "Create"
 msgstr "Conjure"
 
@@ -1479,7 +1482,7 @@ msgstr "all golems"
 #: apps/slynxsys/net.c:861 apps/slynxsys/net.c:977 apps/slynxsys/net.c:980
 #: apps/slynxsys/netsx.c:361 apps/slynxsys/pages/menu.c:751
 #: apps/slynxsys/pages/models.c:1386 apps/slynxsys/pages/user.c:360
-#: apps/slynxsys/pages/news.c:614
+#: apps/slynxsys/pages/news.c:794
 msgid "Saved."
 msgstr "Inscribed."
 
@@ -1692,7 +1695,7 @@ msgstr "its title"
 #: apps/slynxsys/sshkeygen.c:874 apps/slynxsys/tooldlg.c:253
 #: apps/slynxsys/actiondlg.c:124 apps/slynxsys/xkbdlg.c:211
 #: apps/mail/main.c:3078 apps/mail/contacts.c:1642 apps/mail/contacts.c:2353
-#: apps/slynxsys/pages/news.c:403 apps/slynxsys/pages/news.c:641
+#: apps/slynxsys/pages/news.c:570 apps/slynxsys/pages/news.c:821
 msgid "Name"
 msgstr "Name"
 
@@ -1780,7 +1783,7 @@ msgid "Looks like"
 msgstr "Appears as"
 
 #: apps/aicovesx/editor.c:1750 apps/aicovesx/editor.c:1784
-#: apps/aicovesx/main.c:5735
+#: apps/aicovesx/main.c:5735 apps/slynxsys/pages/news.c:232
 msgid "+ New"
 msgstr "+ Bestow New"
 
@@ -1909,7 +1912,7 @@ msgstr "Not inscribed"
 #: apps/aicovesx/editor.c:1908 apps/media/main.c:2221
 #: apps/slynxsys/pages/input.c:580 apps/slynxsys/pages/input.c:606
 #: apps/slynxsys/pages/network.c:105 apps/slynxsys/pages/screen.c:789
-#: apps/slynxsys/pages/news.c:160 apps/slynxsys/pages/news.c:662
+#: apps/slynxsys/pages/news.c:187 apps/slynxsys/pages/news.c:842
 msgid "On"
 msgstr "On"
 
@@ -1918,7 +1921,7 @@ msgstr "On"
 #: apps/media/main.c:2210 apps/slynxsys/pages/input.c:580
 #: apps/slynxsys/pages/network.c:105 apps/slynxsys/pages/programs.c:1019
 #: apps/slynxsys/pages/programs.c:2125 apps/slynxsys/pages/screen.c:826
-#: apps/slynxsys/pages/news.c:160
+#: apps/slynxsys/pages/news.c:187
 msgid "Off"
 msgstr "Off"
 
@@ -2245,7 +2248,7 @@ msgstr "but once, on the day %04d-%02d-%02d at %02d:%02d"
 msgid "daily at %02d:%02d"
 msgstr "with each sun's cycle at %02d:%02d"
 
-#: apps/aicovesx/jobs.c:493 apps/slynxsys/pages/news.c:610
+#: apps/aicovesx/jobs.c:493 apps/slynxsys/pages/news.c:790
 #, c-format
 msgid "Couldn't write the crontab"
 msgstr "The crontab scroll could not be inscribed."
@@ -2423,7 +2426,7 @@ msgstr "%d heartbeats"
 msgid "%d h"
 msgstr "%d cycles of the sun"
 
-#: apps/aicovesx/jobwin.c:768 apps/slynxsys/pages/news.c:646
+#: apps/aicovesx/jobwin.c:768 apps/slynxsys/pages/news.c:826
 msgid "Every"
 msgstr "Upon every"
 
@@ -3068,7 +3071,7 @@ msgstr "thine own: weary, a bit amused"
 #: apps/slynxsys/pages/appearance.c:2536 apps/slynxsys/pages/autostart.c:351
 #: apps/slynxsys/pages/programs.c:651 apps/slynxsys/pages/programs.c:654
 #: apps/slynxsys/pages/remote.c:441 apps/slynxsys/pages/ssh.c:1013
-#: apps/slynxsys/pages/news.c:676
+#: apps/slynxsys/pages/news.c:858
 msgid "Add"
 msgstr "Bestow"
 
@@ -3234,7 +3237,7 @@ msgstr "Inscribe the resonance…"
 #: apps/slynxsys/pages/services.c:70 apps/slynxsys/pages/tools.c:39
 #: apps/slynxsys/pages/tools.c:224 apps/slynxsys/pages/web.c:142
 #: apps/slynxsys/pages/web.c:522 apps/slynxsys/tooldlg.c:273
-#: apps/traffic/main.c:624
+#: apps/traffic/main.c:628
 msgid "Stop"
 msgstr "Cease"
 
@@ -3689,7 +3692,7 @@ msgstr "   ·   voice: awakening …"
 #: apps/slynxsys/pages/services.c:70 apps/slynxsys/pages/terminal.c:787
 #: apps/slynxsys/pages/tools.c:39 apps/slynxsys/pages/tools.c:226
 #: apps/slynxsys/pages/web.c:142 apps/slynxsys/pages/web.c:521
-#: apps/slynxsys/tooldlg.c:270 apps/traffic/main.c:623
+#: apps/slynxsys/tooldlg.c:270 apps/traffic/main.c:627
 msgid "Start"
 msgstr "Awaken"
 
@@ -4270,6 +4273,7 @@ msgstr "A new persona is born"
 
 #: apps/aicovesx/main.c:5059 apps/slynxsys/pages/menu.c:319
 #: apps/slynxsys/pages/menu.c:608 apps/slynxsys/pages/programs.c:1763
+#: apps/slynxsys/pages/news.c:333
 msgid "Its name:"
 msgstr "Its name:"
 
@@ -4351,7 +4355,7 @@ msgstr "Thy personas: conjure or hide the list"
 #: apps/slynxsys/pages/autostart.c:334 apps/slynxsys/pages/input.c:543
 #: apps/slynxsys/pages/vault.c:36 apps/slynxsys/pages/vault.c:464
 #: apps/slynxsys/pages/programs.c:539 apps/slynxsys/pages/tools.c:227
-#: apps/slynxsys/pages/updates.c:728 apps/slynxsys/pages/news.c:392
+#: apps/slynxsys/pages/updates.c:728 apps/slynxsys/pages/news.c:559
 msgid "Edit"
 msgstr "Edit"
 
@@ -5756,7 +5760,7 @@ msgid "Done or dismissed"
 msgstr "Done or waved away"
 
 #: apps/aicovesx/review.c:958 apps/control/control.c:404 apps/edit/main.c:6070
-#: lib/w_font.c:455 apps/news/window.c:195 apps/news/window.c:232
+#: lib/w_font.c:455 apps/news/window.c:197 apps/news/window.c:234
 msgid "All"
 msgstr "All"
 
@@ -6154,11 +6158,11 @@ msgstr "Until the morrow, 7:00"
 msgid "Until I switch it off"
 msgstr "Until I quench it"
 
-#: apps/bar/bar.c:4005 apps/slynxsys/pages/programs.c:2406
+#: apps/bar/bar.c:4004 apps/slynxsys/pages/programs.c:2406
 msgid "slynxbar"
 msgstr "slynxbar"
 
-#: apps/bar/bar.c:4017 apps/control/control.c:1189
+#: apps/bar/bar.c:4016 apps/control/control.c:1189
 msgid "00:00"
 msgstr "00:00"
 
@@ -7661,7 +7665,7 @@ msgstr "Conjure from a slynxvault export"
 #: apps/files/openwith.c:64 apps/files/openwith.c:155 apps/media/main.c:2304
 #: apps/slynxsys/pages/vault.c:851 apps/slynxsys/pages/tools.c:222
 #: apps/slynxsys/pages/web.c:143 apps/mail/main.c:1324 apps/mail/main.c:1364
-#: apps/mail/contacts.c:279 apps/mail/contacts.c:1651 apps/news/window.c:629
+#: apps/mail/contacts.c:279 apps/mail/contacts.c:1651 apps/news/window.c:631
 msgid "Open"
 msgstr "Open"
 
@@ -8888,7 +8892,7 @@ msgstr "A shelf or scroll, then Enter"
 #: apps/slynxsys/pages/aidefaults.c:124 apps/slynxsys/pages/aihelp.c:682
 #: apps/slynxsys/pages/network.c:99 apps/slynxsys/pages/network.c:879
 #: apps/slynxsys/pages/pages.c:86 apps/mail/main.c:1535
-#: apps/mail/contacts.c:1624 apps/news/window.c:872
+#: apps/mail/contacts.c:1624 apps/news/window.c:874
 msgid "Search"
 msgstr "Seek"
 
@@ -11561,7 +11565,7 @@ msgstr "Script"
 msgid "How high the letters are in the finished picture"
 msgstr "The stature of the runes in the final vision"
 
-#: apps/media/edit_ui.c:3510 apps/slynxsys/pages/news.c:414
+#: apps/media/edit_ui.c:3510 apps/slynxsys/pages/news.c:581
 msgid "Colour"
 msgstr "Hue"
 
@@ -11806,7 +11810,7 @@ msgid_plural "%d items."
 msgstr[0] "%d thing."
 msgstr[1] "%d things."
 
-#: apps/slynxsys/savedpw.c:569 apps/slynxsys/pages/keyring.c:444
+#: apps/slynxsys/savedpw.c:573 apps/slynxsys/pages/keyring.c:444
 #: apps/slynxsys/pages/keyring.c:792
 msgid "Keyring"
 msgstr "Mystic Vault"
@@ -12285,7 +12289,7 @@ msgstr "Asked to end"
 #: apps/slynxsys/pages/monitor.c:335 apps/slynxsys/pages/network.c:660
 #: apps/slynxsys/pages/user.c:487 apps/slynxsys/pages/power.c:239
 #: apps/slynxsys/pages/ssh.c:632 apps/slynxsys/pages/ssh.c:800
-#: apps/traffic/main.c:382
+#: apps/traffic/main.c:386
 msgid "Root password needed …"
 msgstr "High Sorcerer's password is required …"
 
@@ -12370,7 +12374,7 @@ msgid "from %s"
 msgstr "from %s"
 
 #: apps/slynxsys/bind.c:566 apps/slynxsys/pages/network.c:247
-#: apps/slynxsys/pages/news.c:554 apps/slynxsys/pages/news.c:603
+#: apps/slynxsys/pages/news.c:725 apps/slynxsys/pages/news.c:774
 msgid "Couldn't write a settings file."
 msgstr "A settings scroll could not be written."
 
@@ -14619,7 +14623,7 @@ msgstr "Bound to slynxcontrol"
 #: apps/slynxsys/pages/control.c:236 apps/slynxsys/pages/docs.c:302
 #: apps/slynxsys/pages/handbook.c:715 apps/slynxsys/pages/menu.c:760
 #: apps/slynxsys/pages/programs.c:610 apps/slynxsys/pages/programs.c:2439
-#: lib/w_preview.c:194 apps/slynxsys/pages/news.c:692
+#: lib/w_preview.c:194 apps/slynxsys/pages/news.c:874
 msgid "Programs"
 msgstr "Golems"
 
@@ -15607,7 +15611,7 @@ msgstr ""
 "What dwelleth in the slynx keyring remains locked: Move to the slynx "
 "keyring… shall awaken it once more."
 
-#: apps/slynxsys/pages/keyring.c:368 apps/slynxsys/pages/news.c:172
+#: apps/slynxsys/pages/keyring.c:368 apps/slynxsys/pages/news.c:199
 msgid "Switch off"
 msgstr "Quench the flame"
 
@@ -16255,6 +16259,7 @@ msgid "Keys"
 msgstr "Key spells"
 
 #: apps/slynxsys/pages/menu.c:319 apps/slynxsys/tooldlg.c:263
+#: apps/slynxsys/pages/news.c:333
 msgid "New category"
 msgstr "New category"
 
@@ -16874,8 +16879,8 @@ msgstr "The code is no longer valid. New code conjures another."
 msgid "Valid for one phone, %lld:%02lld left"
 msgstr "Valid for one Speaking Stone, %lld:%02lld remain"
 
-#: apps/slynxsys/pages/aichat.c:249 apps/slynxsys/pages/news.c:516
-#: apps/slynxsys/pages/news.c:550
+#: apps/slynxsys/pages/aichat.c:249 apps/slynxsys/pages/news.c:687
+#: apps/slynxsys/pages/news.c:721
 msgid "Apply the changes first."
 msgstr "Apply the changes first (So be it)."
 
@@ -17824,7 +17829,7 @@ msgstr "Name them all"
 msgid "Reachable from"
 msgstr "Summonable from"
 
-#: apps/slynxsys/pages/power.c:49 apps/slynxsys/pages/news.c:639
+#: apps/slynxsys/pages/power.c:49 apps/slynxsys/pages/news.c:819
 #, c-format
 msgid "1 hour"
 msgid_plural "%d hours"
@@ -18160,7 +18165,7 @@ msgstr "The Great Desk"
 msgid "Surface"
 msgstr "The Plane of Existence"
 
-#: apps/slynxsys/pages/saver.c:37 apps/slynxsys/pages/news.c:407
+#: apps/slynxsys/pages/saver.c:37 apps/slynxsys/pages/news.c:574
 msgid "Automatic"
 msgstr "By Enchantment"
 
@@ -18405,8 +18410,8 @@ msgstr "Never (a Count rune)"
 msgid "Folder sizes"
 msgstr "Girth of shelves"
 
-#: apps/slynxsys/pages/programs.c:575 apps/traffic/main.c:631
-#: apps/traffic/main.c:646 apps/traffic/main.c:647
+#: apps/slynxsys/pages/programs.c:575 apps/traffic/main.c:635
+#: apps/traffic/main.c:650 apps/traffic/main.c:651
 msgid "Never"
 msgstr "Never"
 
@@ -18918,7 +18923,7 @@ msgstr "Date and time (Fri 27 Nov  14:05)"
 msgid "Seconds"
 msgstr "Seconds"
 
-#: apps/slynxsys/pages/programs.c:1373 apps/slynxsys/pages/news.c:639
+#: apps/slynxsys/pages/programs.c:1373 apps/slynxsys/pages/news.c:819
 msgid "12 hours"
 msgstr "12 hours of starlight"
 
@@ -18966,8 +18971,8 @@ msgstr "Reveal the feast days"
 msgid "the locale's"
 msgstr "of the locale's realm"
 
-#: apps/slynxsys/pages/programs.c:1386 apps/news/window.c:634
-#: apps/news/window.c:878 apps/slynxsys/pages/news.c:649
+#: apps/slynxsys/pages/programs.c:1386 apps/news/window.c:636
+#: apps/news/window.c:880 apps/slynxsys/pages/news.c:829
 msgid "Fetch now"
 msgstr "Conjure now"
 
@@ -21951,21 +21956,21 @@ msgid "slynxterm"
 msgstr "slynxterm"
 
 #. TRANSLATORS: a list row, columns split by tabs: place, :port, how often, when last (hh:mm)
-#: apps/traffic/main.c:158
+#: apps/traffic/main.c:159
 #, c-format
 msgid "%s\t:%d\t%d×\tlast %02d:%02d"
 msgstr "%s\t:%d\t%d×\tlast %02d:%02d"
 
-#: apps/traffic/main.c:272
+#: apps/traffic/main.c:273
 #, c-format
 msgid "(unknown)"
 msgstr "(unknown)"
 
-#: apps/traffic/main.c:313
+#: apps/traffic/main.c:314
 msgid "The guard has stopped: nothing is being watched."
 msgstr "The guard has ceased: nothing is being watched."
 
-#: apps/traffic/main.c:341
+#: apps/traffic/main.c:342
 msgid ""
 "The guard runs, but you may not read it (you need to be in the \"users\" "
 "group)."
@@ -21973,7 +21978,7 @@ msgstr ""
 "The guard keeps watch, but thou mayest not read it (thou must be in the "
 "\"users\" group)."
 
-#: apps/traffic/main.c:342
+#: apps/traffic/main.c:343
 msgid ""
 "The guard is off: Start watches every outgoing connection, from now on and "
 "after every boot."
@@ -21982,25 +21987,25 @@ msgstr ""
 "moment forth and after every rebirth."
 
 #. TRANSLATORS: the traffic guard is on, but won't start at boot; %s = why, in English
-#: apps/traffic/main.c:352
+#: apps/traffic/main.c:353
 #, c-format
 msgid "Watching now, but not at boot: %s"
 msgstr "Vigilant now, but not at the awakening: %s"
 
-#: apps/traffic/main.c:353
+#: apps/traffic/main.c:354
 msgid "Watching every new outgoing connection. Everything goes through."
 msgstr "Watching every new outgoing connection. Everything passes through."
 
-#: apps/traffic/main.c:443
+#: apps/traffic/main.c:447
 msgid "The never list is too long: only the first 20000 places are used."
 msgstr "The never list is too long: only the first 20000 places are heeded."
 
-#: apps/traffic/main.c:445
+#: apps/traffic/main.c:449
 #, c-format
 msgid "Choose a place to keep everything away from it."
 msgstr "Choose a place to ward it against everything."
 
-#: apps/traffic/main.c:447
+#: apps/traffic/main.c:451
 #, c-format
 msgid ""
 "%.150s: no name known (an address only), so it can't go on the never list."
@@ -22008,33 +22013,33 @@ msgstr ""
 "%.150s: no name known (an address only), therefore it cannot join the never "
 "list."
 
-#: apps/traffic/main.c:460
+#: apps/traffic/main.c:464
 #, c-format
 msgid "Never %.200s"
 msgstr "Never %.200s"
 
-#: apps/traffic/main.c:463
+#: apps/traffic/main.c:467
 #, c-format
 msgid "Never *.%.200s"
 msgstr "Never *.%.200s"
 
-#: apps/traffic/main.c:620
+#: apps/traffic/main.c:624
 msgid "slynxtraffic"
 msgstr "slynxtraffic"
 
-#: apps/traffic/main.c:627
+#: apps/traffic/main.c:631
 msgid "Find… (a program, a name, an address)"
 msgstr "Seek… (a program, a name, an address)"
 
-#: apps/traffic/main.c:631
+#: apps/traffic/main.c:635
 msgid "Live"
 msgstr "Live"
 
-#: apps/traffic/main.c:631
+#: apps/traffic/main.c:635
 msgid "By program"
 msgstr "By golem"
 
-#: apps/traffic/main.c:648
+#: apps/traffic/main.c:652
 msgid "Allow again"
 msgstr "Allow again"
 
@@ -22395,7 +22400,7 @@ msgid "Drafts"
 msgstr "Unfinished Incantations"
 
 #. TRANSLATORS: slynxnews' last tab: the entries with a star
-#: apps/mail/main.c:245 apps/news/window.c:237
+#: apps/mail/main.c:245 apps/news/window.c:239
 msgid "Archive"
 msgstr "The Great Vault"
 
@@ -22522,7 +22527,7 @@ msgstr "The connection…"
 msgid "Add to contacts…"
 msgstr "Add to the contact book…"
 
-#: apps/mail/main.c:1275 apps/news/window.c:630
+#: apps/mail/main.c:1275 apps/news/window.c:632
 msgid "Copy address"
 msgstr "Copy thy address"
 
@@ -23756,144 +23761,156 @@ msgstr "India"
 msgid "Technology"
 msgstr "Artifice"
 
-#: apps/news/window.c:141
+#. TRANSLATORS: slynxnews' category for links without another one
+#: apps/news/window.c:63
+msgid "General"
+msgstr "General"
+
+#: apps/news/window.c:143
 msgid "The archive can't be read: archive.json"
 msgstr "The Great Vault cannot be read: archive.json"
 
-#: apps/news/window.c:141
+#: apps/news/window.c:143
 msgid "Nothing in the archive yet. ★ on a card puts it here."
 msgstr "The Great Vault is yet empty. ★ upon a card places it here."
 
-#: apps/news/window.c:142 apps/news/window.c:596 apps/slynxsys/pages/news.c:83
+#: apps/news/window.c:144 apps/news/window.c:598 apps/slynxsys/pages/news.c:86
 msgid "Fetching …"
 msgstr "Conjuring …"
 
-#: apps/news/window.c:142
+#: apps/news/window.c:144
 msgid "No news yet"
 msgstr "No tidings yet"
 
-#: apps/news/window.c:142
+#: apps/news/window.c:144
 msgid "Nothing found"
 msgstr "Nothing found"
 
-#: apps/news/window.c:143
+#: apps/news/window.c:145
 msgid "No entry has all these words. These have the most of them:"
 msgstr "No tiding bears all these words. These bear the most of them:"
 
 #. TRANSLATORS: other media that have the same story: "also: France 24, The Hill"
-#: apps/news/window.c:439
+#: apps/news/window.c:441
 #, c-format
 msgid "also: %s"
 msgstr "likewise: %s"
 
-#: apps/news/window.c:499
+#: apps/news/window.c:501
 msgid "Remove from the archive"
 msgstr "Release from the Great Vault"
 
-#: apps/news/window.c:499
+#: apps/news/window.c:501
 msgid "Add to the archive"
 msgstr "Seal in the Great Vault"
 
-#: apps/news/window.c:523
+#: apps/news/window.c:525
 #, c-format
 msgid "More from %s in %s"
 msgstr "More from %s in %s"
 
-#: apps/news/window.c:523
+#: apps/news/window.c:525
 #, c-format
 msgid "Less from %s in %s"
 msgstr "Less from %s in %s"
 
-#: apps/news/window.c:555
+#: apps/news/window.c:557
 msgid "The archive couldn't be saved."
 msgstr "The Great Vault could not be inscribed."
 
-#: apps/news/window.c:635
+#: apps/news/window.c:637
 msgid "Feeds…"
 msgstr "Sources of tidings…"
 
-#: apps/slynxsys/pages/news.c:87
+#: apps/slynxsys/pages/news.c:90
 #, c-format
 msgid "Last: %s, %d entries"
 msgstr "Last conjured: %s, %d tidings"
 
-#: apps/slynxsys/pages/news.c:172
+#: apps/slynxsys/pages/news.c:199
 msgid "Switch on"
 msgstr "Kindle the flame"
 
-#: apps/slynxsys/pages/news.c:357 apps/slynxsys/pages/news.c:458
+#. TRANSLATORS: a category of slynxnews, then how many links; General is the category for links without another one
+#: apps/slynxsys/pages/news.c:444
+#, c-format
+msgid ""
+"Delete the category “%s”? Its votes go too. Links that are in no other "
+"category move to General: %d"
+msgstr ""
+"Destroy the category “%s”? Its verdicts perish too. Sigils in no other "
+"category pass to General: %d"
+
+#: apps/slynxsys/pages/news.c:446
+msgid "Delete category"
+msgstr "Destroy category"
+
+#: apps/slynxsys/pages/news.c:492 apps/slynxsys/pages/news.c:635
 msgid "The address begins with https:// or http://"
 msgstr "The address begins with the runes https:// or http://"
 
-#: apps/slynxsys/pages/news.c:362 apps/slynxsys/pages/news.c:463
+#: apps/slynxsys/pages/news.c:497 apps/slynxsys/pages/news.c:640
 msgid "This link is in the list already."
 msgstr "This sigil is already upon the scroll."
 
-#: apps/slynxsys/pages/news.c:406 apps/slynxsys/pages/news.c:641
+#: apps/slynxsys/pages/news.c:573 apps/slynxsys/pages/news.c:821
 msgid "Link"
 msgstr "Sigil"
 
-#: apps/slynxsys/pages/news.c:475
-msgid "Click the categories it belongs to."
-msgstr "Touch the categories to which it belongs."
-
-#: apps/slynxsys/pages/news.c:569 apps/slynxsys/pages/news.c:601
+#: apps/slynxsys/pages/news.c:740 apps/slynxsys/pages/news.c:772
 #, c-format
 msgid "Line %d of the list can't be read."
 msgstr "Line %d of the scroll cannot be read."
 
-#: apps/slynxsys/pages/news.c:639
+#: apps/slynxsys/pages/news.c:819
 msgid "3 hours"
 msgstr "3 hours of starlight"
 
-#: apps/slynxsys/pages/news.c:639
+#: apps/slynxsys/pages/news.c:819
 msgid "6 hours"
 msgstr "6 hours of starlight"
 
-#: apps/slynxsys/pages/news.c:639
+#: apps/slynxsys/pages/news.c:819
 msgid "24 hours"
 msgstr "24 hours of starlight"
 
-#: apps/slynxsys/pages/news.c:641
+#: apps/slynxsys/pages/news.c:821
 msgid "Votes"
 msgstr "Verdicts"
 
-#: apps/slynxsys/pages/news.c:644
+#: apps/slynxsys/pages/news.c:824
 msgid "Fetch news"
 msgstr "Conjure tidings"
 
-#: apps/slynxsys/pages/news.c:645
+#: apps/slynxsys/pages/news.c:825
 msgid "Fetches the links below with cron. Off: nothing is fetched."
 msgstr ""
 "Conjures the sigils below by the power of cron. Off: nothing is conjured."
 
-#: apps/slynxsys/pages/news.c:647
+#: apps/slynxsys/pages/news.c:827
 msgid "Articles per category"
 msgstr "Tidings per category"
 
-#: apps/slynxsys/pages/news.c:648
+#: apps/slynxsys/pages/news.c:828
 msgid "The newest are kept. Older ones go with the next fetch."
 msgstr "The freshest remain. Older ones fade with the next conjuring."
 
-#: apps/slynxsys/pages/news.c:671
+#: apps/slynxsys/pages/news.c:854
 msgid "Add a link"
 msgstr "Bestow a sigil"
 
-#: apps/slynxsys/pages/news.c:684
+#: apps/slynxsys/pages/news.c:866
 msgid "Edit the list"
 msgstr "Amend the scroll"
 
-#: apps/slynxsys/pages/news.c:684
+#: apps/slynxsys/pages/news.c:866
 msgid "Open slynxnews"
 msgstr "Open slynxnews"
 
-#: apps/slynxsys/pages/news.c:686
+#: apps/slynxsys/pages/news.c:868
 msgid "All links, in slynxedit"
 msgstr "All sigils, in slynxedit"
 
-#: apps/slynxsys/pages/news.c:694
+#: apps/slynxsys/pages/news.c:876
 msgid "News from RSS and Atom feeds, collected on this computer."
 msgstr "Tidings from RSS and Atom feeds, gathered in this tower."
-
-#~ msgid "Not changed (no password, or it was refused)."
-#~ msgstr "Unchanged (the password was not spoken, or the ward held firm)."

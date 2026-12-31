@@ -98,6 +98,38 @@ static void add_cats(SxJson *o, const char *cats)
             sx_json_push(sx_json_get(o, "cats"), sx_json_new_string(one));
 }
 
+void news_tidy(SxJson **list, const NewsFeed *f, int n)
+{
+    SxJson *out = sx_json_new_array();
+    for (size_t i = 0; n && i < sx_json_len(*list); i++) {
+        SxJson *o = sx_json_at(*list, i), *stay = sx_json_new_array();
+        const SxJson *c = sx_json_get(o, "cats");
+        for (size_t x = 0; x < sx_json_len(c); x++) {
+            const char *cat = sx_json_str_or(sx_json_at(c, x), "");
+            int k = 0;
+            while (k < n && !news_cat_in(f[k].cats, cat))
+                k++;
+            if (k < n)
+                sx_json_push(stay, sx_json_new_string(cat));
+        }
+        int left = sx_json_len(stay) > 0;
+        sx_json_set(o, "cats", stay);
+        for (int k = 0; !left && k < n; k++)
+            if (!strcmp(f[k].name, str(o, "source"))) {
+                add_cats(o, f[k].cats);
+                left = 1;
+            }
+        if (left)
+            sx_json_push(out, sx_json_copy(o));
+    }
+    if (!n) {                               /* no links at all: nothing to go by */
+        sx_json_free(out);
+        return;
+    }
+    sx_json_free(*list);
+    *list = out;
+}
+
 typedef struct { char *key; SxJson *o; } Known;
 
 static int by_key(const void *a, const void *b)

@@ -14,9 +14,11 @@ The downloads, with the full lists, are on the
 - AIcoveSX: a long chat with much knowledge or a list of slynxnews isn't summed up again with every message.
 - AIcoveSX: the voice cues are in the prompt only when Voice is on in the chat. Before, a persona with Sound tags was always told its answers are read aloud.
 - Workspaces: Ctrl+Alt+← →, the wheel on the desktop & on slynxbar go from the last workspace to the first & back. Before, they stopped at the ends.
+- slynxnews: categories are added & deleted in its settings, a link's Edit window shows its categories & deletes the link. Links left without a category go to General.
 
 ### Fixed
 
+- slynxnews: articles of a category that is no longer in the list don't stay under All for good.
 - AIcoveSX: a chat in which a persona has read mails stays without Web, also when its access to the mails is taken away. A new chat has Web as usual.
 - AIcoveSX: the files for comparing an old & a new text are in the persona's folder, no longer in a temporary one.
 - slynxsys, WireGuard: a tunnel's file is written whole or not at all.

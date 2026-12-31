@@ -33,7 +33,7 @@ The last tab. Its articles stay with their categories & preview image, whatever 
 
 == Feeds
 
-The list comes with feeds in nine categories. In the settings, per category: switch the category or a link on & off, edit a link, add one. A link can belong to several categories. Edit the list opens all links in slynxedit; new categories are made there. A feed on a server in the own network works too. A name with letters such as ü is written with xn--. If the list can't be read, the settings name the line & the last good list is used.
+The list comes with feeds in nine categories. In the settings, per category: switch the category or a link on & off, edit a link, add or delete one. A link can belong to several categories, its Edit window shows them. + New makes a category, it is there as long as a link has it. Delete beside its switch deletes a category & its votes: links in no other category move to General, switched off if the category was off. Their articles follow with the next fetch, the archive keeps its categories. A link added without a category goes to General too; General can't be deleted. Everything counts with Apply. Edit the list opens all links in slynxedit. A feed on a server in the own network works too. A name with letters such as ü is written with xn--. If the list can't be read, the settings name the line & the last good list is used.
 
 == AI personas
 
