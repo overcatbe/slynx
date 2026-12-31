@@ -124,6 +124,8 @@ typedef struct {
     int suggest;                    /* sx_code_suggest: the rest of a word, quiet after the cursor */
     char sug[128];                  /* that rest ("" none), for the cursor at sug_l, sug_c */
     int sug_l, sug_c;
+    int off_l;                      /* off_of: line off_l begins at byte off_at */
+    size_t off_at;
     SxCodeWords sug_more;           /* the program's words (slynxedit: the other files) */
     void *sug_data;
 } Code;
@@ -133,10 +135,25 @@ typedef struct {
 /* a place (line, byte) as a byte in the whole text */
 static size_t off_of(Code *c, int l, int col)
 {
-    size_t o = 0;
-    for (int i = 0; i < l && i < c->n; i++)
-        o += (size_t) c->len[i] + 1;
+    int at = c->off_l;                  /* from the line asked for last: with a change in each of 50000 lines one step each */
+    size_t o = c->off_at;
+    if (l > c->n)
+        l = c->n;
+    if (at > c->n || l < at / 2)
+        at = 0, o = 0;
+    for (; at < l; at++)
+        o += (size_t) c->len[at] + 1;
+    for (; at > l; at--)
+        o -= (size_t) c->len[at - 1] + 1;
+    c->off_l = at, c->off_at = o;
     return o + (size_t) col;
+}
+
+/* line l is another one now, or a new one: where those below it begin has to be counted again */
+static void off_new(Code *c, int l)
+{
+    if (c->off_l > l)
+        c->off_l = 0, c->off_at = 0;
 }
 
 /* ---- the lines ---- */
@@ -175,6 +192,7 @@ static void set_line(Code *c, int l, const char *s, int n)
     memcpy(c->line[l], s, (size_t) n);
     c->line[l][n] = 0;
     c->len[l] = n;
+    off_new(c, l);
 }
 
 static void insert_lines(Code *c, int at, int count)
@@ -193,6 +211,7 @@ static void insert_lines(Code *c, int at, int count)
         c->line[at + i][0] = 0;
     }
     c->n += count;
+    off_new(c, at);
 }
 
 static void remove_lines(Code *c, int at, int count)
@@ -205,6 +224,7 @@ static void remove_lines(Code *c, int at, int count)
     memmove(&c->fold[at], &c->fold[at + count], sizeof *c->fold * (size_t) (c->n - at - count));
     memset(&c->fold[c->n - count], 0, sizeof *c->fold * (size_t) count);
     c->n -= count;
+    off_new(c, at);
 }
 
 /* ---- closed blocks ---- */
@@ -303,6 +323,7 @@ static void raw_insert(Code *c, int l, int col, const char *s, int *el, int *ec)
     char *rest = malloc((size_t) restn + 1);
     memcpy(rest, c->line[l] + col, (size_t) restn);
     c->len[l] = col;
+    off_new(c, l);
     c->line[l][col] = 0;
     int cur = l;
     const char *p = s;
@@ -312,6 +333,7 @@ static void raw_insert(Code *c, int l, int col, const char *s, int *el, int *ec)
         line_room(c, cur, c->len[cur] + k);
         memcpy(c->line[cur] + c->len[cur], p, (size_t) k);
         c->len[cur] += k;
+        off_new(c, cur);
         c->line[cur][c->len[cur]] = 0;
         if (!nl)
             break;
@@ -324,6 +346,7 @@ static void raw_insert(Code *c, int l, int col, const char *s, int *el, int *ec)
     line_room(c, cur, c->len[cur] + restn);
     memcpy(c->line[cur] + c->len[cur], rest, (size_t) restn);
     c->len[cur] += restn;
+    off_new(c, cur);
     c->line[cur][c->len[cur]] = 0;
     free(rest);
     if (l < c->state_ok)
@@ -367,6 +390,7 @@ static void raw_delete(Code *c, int l1, int c1, int l2, int c2)
     line_room(c, l1, c1 + tail);
     memmove(c->line[l1] + c1, c->line[l2] + c2, (size_t) tail);
     c->len[l1] = c1 + tail;
+    off_new(c, l1);
     c->line[l1][c->len[l1]] = 0;
     if (l2 > l1)
         remove_lines(c, l1 + 1, l2 - l1);
@@ -2998,6 +3022,7 @@ SxWidget *sx_code_new(SxWindow *win)
     c->spaces = 1;
     reserve(c, 1);
     c->n = 1;
+    off_new(c, 0);
     c->line[0] = NULL;
     c->cap[0] = 0;
     line_room(c, 0, 0);
@@ -3018,6 +3043,7 @@ void sx_code_set(SxWidget *w, const char *text)
     memset(c->fold, 0, sizeof *c->fold * (size_t) c->max);
     c->n_fold = c->blk_ok = 0;
     c->n = 0;
+    off_new(c, 0);
     int lines = 1;
     for (const char *p = text; *p; p++)
         lines += *p == '\n';
