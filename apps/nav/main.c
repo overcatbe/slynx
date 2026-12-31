@@ -375,10 +375,15 @@ static void add_cat(SxMenu *m, const char *name, SxMenu *sub)
         }
 }
 
-static void add_app(SxMenu *m, SxProgram *a)
+static const char *shown_name(const SxProgram *a)
 {
     const char *own = conf_program_name(&CONF, a->id);     /* yours, from slynxsys (Your menu → Rename…) */
-    sx_menu_add(m, own ? own : a->name, on_app, a);
+    return own ? own : a->name;
+}
+
+static void add_app(SxMenu *m, SxProgram *a)
+{
+    sx_menu_add(m, shown_name(a), on_app, a);
     const char *icon = sx_program_icon(a);
     if (icon && sx_setting_bool("nav", "icons", 0))   /* read anew when the file changed: a switch counts at once */
         sx_menu_icon(m, icon);
@@ -483,12 +488,32 @@ static int in_menu(const char *id)
     return 0;
 }
 
-/* Show all: the programs that aren't in the menu, of one category (SX_CATEGORIES) */
-static void add_others(SxMenu *m, const char *cat)
+static int by_shown_name(const void *x, const void *y)
 {
-    for (int i = 0; SHOW_ALL && i < N_APPS; i++)
+    const SxProgram *a = *(SxProgram *const *) x, *b = *(SxProgram *const *) y;
+    return sx_name_cmp(shown_name(a), shown_name(b));
+}
+
+/* Show all: one category's programs, yours (the rows at this depth from row at on; -1: none) and the others
+ * (SX_CATEGORIES), as one list from A to Z */
+static void add_all(SxMenu *m, const char *cat, int at, int depth)
+{
+    SxProgram **v = calloc((size_t) (N_APPS + CONF.n_rows) + 1, sizeof *v);
+    int n = 0;
+    if (!v)
+        return;
+    for (int i = at; i >= 0 && i < CONF.n_rows && CONF.rows[i].depth >= depth; i++) {
+        SxProgram *a = CONF.rows[i].depth == depth && CONF.rows[i].kind == ROW_APP ? app_by_id(CONF.rows[i].id) : NULL;
+        if (a)
+            v[n++] = a;
+    }
+    for (int i = 0; i < N_APPS; i++)
         if (!strcmp(SX_CATEGORIES[APPS[i]->cat], cat) && !in_menu(APPS[i]->id))
-            add_app(m, APPS[i]);
+            v[n++] = APPS[i];
+    qsort(v, (size_t) n, sizeof *v, by_shown_name);
+    for (int i = 0; i < n; i++)
+        add_app(m, v[i]);
+    free(v);
 }
 
 /* what isn't in your menu: with Show all the other programs whose category isn't one of yours; without, when
@@ -505,7 +530,7 @@ static void add_rest(SxMenu *m, int *sep)
         if (yours)
             continue;
         SxMenu *sub = sx_menu_new(A);
-        add_others(sub, SX_CATEGORIES[c]);
+        add_all(sub, SX_CATEGORIES[c], -1, 0);
         if (sx_menu_count(sub)) {
             gap(m, sep);
             add_cat(m, SX_CATEGORIES[c], sub);
@@ -540,8 +565,8 @@ static int rest_row(void)
 }
 
 /* the rows at this depth from *at on, into m: a category is a flyout with its own (not shown when nothing in it
- * is there on this machine) */
-static void add_rows(SxMenu *m, int *at, int depth, int rest)
+ * is there on this machine); apps 0: without its programs, they are in it already (add_all) */
+static void add_rows(SxMenu *m, int *at, int depth, int rest, int apps)
 {
     int sep = 0;
     while (*at < CONF.n_rows && CONF.rows[*at].depth == depth) {
@@ -552,15 +577,16 @@ static void add_rows(SxMenu *m, int *at, int depth, int rest)
         } else if (r->kind == ROW_KEY) {
             add_key(m, r->key, &sep);
         } else if (r->kind == ROW_APP) {
-            SxProgram *a = app_by_id(r->id);
+            SxProgram *a = apps ? app_by_id(r->id) : NULL;
             if (a) {
                 gap(m, &sep);
                 add_app(m, a);
             }
         } else {
             SxMenu *sub = sx_menu_new(A);
-            add_rows(sub, at, depth + 1, -1);
-            add_others(sub, r->id);
+            if (SHOW_ALL)
+                add_all(sub, r->id, *at, depth + 1);
+            add_rows(sub, at, depth + 1, -1, !SHOW_ALL);
             if (sx_menu_count(sub)) {
                 gap(m, &sep);
                 add_cat(m, r->id, sub);
@@ -583,7 +609,7 @@ static SxMenu *build(void)
 {
     SxMenu *root = sx_menu_new(A);
     int at = 0, rest = rest_row();
-    add_rows(root, &at, 0, rest);
+    add_rows(root, &at, 0, rest, 1);
     if (rest < 0) {
         int sep = 1;
         add_rest(root, &sep);

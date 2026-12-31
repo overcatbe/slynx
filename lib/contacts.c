@@ -1609,8 +1609,7 @@ static int by_name(const void *x, const void *y)
     char a[512], b[512];
     sx_card_name(x, a, sizeof a);
     sx_card_name(y, b, sizeof b);
-    int r = strcoll(a, b);
-    return r ? r : strcmp(a, b);
+    return sx_name_cmp(a, b);
 }
 
 void sx_book_sort(SxBook *b)

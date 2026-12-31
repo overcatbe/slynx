@@ -280,12 +280,28 @@ static void scan(List *l, const char *dir, const char *prefix, List *seen)
     closedir(d);
 }
 
+/* names as people sort them: Firefox, millerSX, VLC. By the language of the letters (LC_CTYPE), not LC_COLLATE:
+ * Slackware sets that to C, for ls, and every capital would come before every small letter */
+int sx_name_cmp(const char *a, const char *b)
+{
+    static locale_t loc;
+    static int asked;
+    if (!asked) {
+        const char *lang = setlocale(LC_CTYPE, NULL);
+        asked = 1;
+        if (lang && strcmp(lang, "C") && strncmp(lang, "C.", 2) && strcmp(lang, "POSIX"))
+            loc = newlocale(LC_COLLATE_MASK | LC_CTYPE_MASK, lang, (locale_t) 0);
+    }
+    int r = loc ? strcoll_l(a, b, loc) : strcasecmp(a, b);
+    return r ? r : strcmp(a, b);
+}
+
 static int by_cat_name(const void *x, const void *y)
 {
     const SxProgram *a = *(SxProgram *const *) x, *b = *(SxProgram *const *) y;
     if (a->cat != b->cat)
         return a->cat - b->cat;
-    return strcoll(a->name, b->name);
+    return sx_name_cmp(a->name, b->name);
 }
 
 SxProgram **sx_programs_load(int *n)

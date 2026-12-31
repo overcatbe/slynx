@@ -9,7 +9,7 @@ Root menu in the style of Blackbox & Fluxbox, edited in slynxsys. A right click 
 - slynxsys
 - the category slynx with slynx's own programs, the user's programs & categories
 - Run…, Open terminal here, Create folder…, Create file… (on the desktop), Lock screen … Shut down; at first in Tools, Session
-- Show all: every installed program, until the menu closes
+- Show all: every installed program, each category from A to Z, until the menu closes
 - Nav settings…
 
 Log out, Restart, Shut down ask first. Actions the machine doesn't support are left out.

@@ -21,6 +21,7 @@ The downloads, with the full lists, are on the
 - slynxsys, AI: whisper.cpp & stable-diffusion.cpp are found in the same places as llama.cpp, also in folders with a version in the name (random_guy). Before, only in ~/src, ~ & /opt.
 - slynxsys, AI: of several versions of llama.cpp, whisper.cpp or stable-diffusion.cpp the newest is taken. Before, the first by name.
 - slynxterm: a long line that goes on over several rows is copied as one line.
+- Programs & contacts are sorted alphabetically, capitals no longer come first. slynxnav, Show all: each category is one list from A to Z.
 
 ## 0.6.2
 

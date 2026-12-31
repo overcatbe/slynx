@@ -1345,6 +1345,7 @@ extern const char *SX_CATEGORIES[];  /* the menu's: AI, Accessories, … Other *
 extern const int SX_N_CATEGORIES;
 int sx_in_slynx(void);                          /* this session is slynx's (XDG_CURRENT_DESKTOP) */
 SxProgram **sx_programs_load(int *n);           /* every one to show, by category, then name */
+int sx_name_cmp(const char *a, const char *b);  /* names in alphabetical order, capitals or not */
 void sx_programs_free(SxProgram **v, int n);
 SxProgram *sx_program_read(const char *file);   /* one .desktop file, shown or not; NULL: not a program */
 int sx_program_is_class(const SxProgram *p, const char *cls, const char *inst);   /* a window of this WM_CLASS is p's */
