@@ -132,12 +132,20 @@ void llama_server_path(char *out, size_t n)
 
 /* what follows a project's name in its folder's: 2 nothing (whisper.cpp), 1 a version (-1.9.6, -b7000), 0 the others and
  * what was put aside (-1.9.6-old, .bak) */
-static int folder_rank(const char *rest)
+static int put_aside(const char *rest)      /* the word on its own: "-old", ".bak2", not "-gold" */
 {
     static const char *const ASIDE[] = { "old", "bak", "backup", "orig" };
     for (size_t i = 0; i < sizeof ASIDE / sizeof *ASIDE; i++)
-        if (strcasestr(rest, ASIDE[i]))
-            return 0;
+        for (const char *p = strcasestr(rest, ASIDE[i]); p; p = strcasestr(p + 1, ASIDE[i]))
+            if ((p == rest || !isalpha((unsigned char) p[-1])) && !isalpha((unsigned char) p[strlen(ASIDE[i])]))
+                return 1;
+    return 0;
+}
+
+static int folder_rank(const char *rest)
+{
+    if (put_aside(rest))
+        return 0;
     return !*rest ? 2 : strpbrk(rest, "0123456789") ? 1 : 0;
 }
 
@@ -174,6 +182,7 @@ int ai_found_program(const char *project, const char *prog, char *out, size_t n)
         { "~/", project, "/bin" }, { "~/*/", project, "/bin" }, { "~/.local/bin", NULL, NULL },
         { "/opt/", project, "/build/bin" }, { "/opt/", name, "" }, { "/opt/", project, "/bin" },
     };
+    char aside[1100] = "";              /* one that was put aside: only when there's no other, wherever that is */
     for (size_t k = 0; k < sizeof PAT / sizeof PAT[0]; k++) {
         const char *where = PAT[k][0], *h = *where == '~' ? home() : "";
         char pat[1100];
@@ -205,11 +214,13 @@ int ai_found_program(const char *project, const char *prog, char *out, size_t n)
                 found = 1;
             }
         globfree(&g);
-        if (found)
+        if (found && !(PAT[k][1] && put_aside(best)))
             return 1;
+        if (found && !*aside)
+            snprintf(aside, sizeof aside, "%s", out);
     }
-    *out = 0;
-    return 0;
+    snprintf(out, n, "%s", aside);
+    return *aside != 0;
 }
 
 int llama_found_server(char *out, size_t n) { return ai_found_program("llama.cpp", "llama-server", out, n); }
