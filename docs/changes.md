@@ -16,6 +16,7 @@ The downloads, with the full lists, are on the
 
 ### Fixed
 
+- slynxsys, Touchpad: tap to click, natural scrolling & speed work with the driver synaptics, Slackware's default, too. Before, only with libinput. The touchpad keeps its values until the first Apply.
 - Laptops with two batteries: both count together, in slynx-power, slynxbar, slynxlock, slynxcontrol & slynxsys. Before, only the first one, slynx could sleep too early.
 - slynxcontrol: a wireless mouse's battery isn't taken for the computer's.
 - slynxcal: invitations from Outlook in another time zone get the right hour. Before, its names for the zones (Eastern Standard Time) weren't known, the hour was taken as it stood there.

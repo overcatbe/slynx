@@ -11,6 +11,8 @@ typedef struct {
     int mouse_speed;                    /* -100 … 100 */
     int has_touchpad, touchpad, tap, natural;
     int touchpad_speed;
+    int synaptics;                      /* its driver is synaptics (Slackware's), not libinput */
+    int pad_known;                      /* tap, natural & touchpad_speed mean something for it: read from it, or chosen */
     int numlock;                        /* at login: 0 as it comes (Default), 1 on, 2 off */
     int capslock;                       /* the same for Caps Lock */
     char pointer[80];                   /* the pointer's theme, its folder; "" the system's */
