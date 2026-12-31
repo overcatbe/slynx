@@ -1,0 +1,54 @@
+name: slynxnews
+what: news from RSS & Atom feeds
+settings: page:desktop/programs/slynxnews
+
+News as cards: preview image, title, short text, medium, date. By categories, with a search, votes & an archive. A click opens the article in the browser. Off by default: Fetch news in its settings switches it on. It fetches with cron, no window has to be open. No account, no AI needed.
+
+== Start
+
+cmd: slynxnews | the window
+cmd: slynxnews --fetch | fetch the news now
+cmd: slynxnews --search WORDS | search in the terminal
+cmd: slynxnews --search --category Science --days 1 | only this category, only the last day
+
+--most N gives up to N entries (20), --json writes JSON.
+
+== Window
+
+The categories are tabs, All shows everything. The search looks for all words in the category shown. If no entry has all of them, those with the most are shown.
+
+- A story reported by several media is one card, "also:" names the others
+- ▲ & ▼ vote for the medium in the category shown, under All in all categories of the article. Its articles move up or down in the list, the same click again takes the vote back
+- ★ puts the article into the archive, again takes it out
+- A card without an image has a gradient in the colour of its medium
+- Right click: Open, Copy address, archive, Fetch now, Feeds…
+
+key: Ctrl+F, Esc | search, clear the search
+key: F5 | fetch now
+key: Page Up, Page Down, Space, Home, End | scroll
+
+== Archive
+
+The last tab. Its articles stay with their categories & preview image, whatever is fetched & also when their feed is deleted. A list beside the search picks a category. Only title, short text & link are kept, not the whole article. AI personas don't see the archive.
+
+== Feeds
+
+The list comes with feeds in nine categories. In the settings, per category: switch the category or a link on & off, edit a link, add one. A link can belong to several categories. Edit the list opens all links in slynxedit; new categories are made there. If the list can't be read, the settings name the line & the last good list is used.
+
+== AI personas
+
+[AIcoveSX > doc:aicovesx] has a switch slynxnews in the chat & a check in jobs. With it the persona searches the collected news & opens the links.
+
+== Settings
+
+set: Fetch news | on or off | off
+set: Every | 1, 3, 6, 12, 24 hours | 3 hours
+set: Articles per category | 10 to 1000, the newest are kept | 100
+
+== Files
+
+file: ~/.config/slynx/news | settings
+file: ~/.local/share/slynx/news/feeds.json | the feeds: links, categories, votes, colours
+file: ~/.local/share/slynx/news/news.json | the collected news
+file: ~/.local/share/slynx/news/archive.json | the archive
+file: ~/.local/share/slynx/news/img/ | preview images

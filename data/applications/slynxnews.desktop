@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=slynxnews
+GenericName=News
+Comment=News from RSS and Atom feeds as cards, by category
+Exec=slynxnews
+Icon=slynxnews
+Categories=Network;News;Feed;
+Terminal=false

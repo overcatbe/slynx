@@ -55,6 +55,12 @@ static struct {
     int cols, cw, ch, ih, gap, edge;    /* the cards: columns, size, the picture's height */
 } N;
 
+/* the categories of the list that comes with slynx (data/news-feeds.json), for the languages; one of yours stays as you wrote it */
+__attribute__((unused)) static const char *const PREPARED[] = {
+    /* TRANSLATORS: from here to AI: slynxnews' categories */
+    N_("Daily news"), N_("Politics"), N_("USA"), N_("Europe"), N_("Middle East"), N_("India"), N_("Science"), N_("Technology"), N_("AI"),
+};
+
 static const char *str(const SxJson *o, const char *key)
 {
     return sx_json_str_or(sx_json_get(o, key), "");
@@ -537,7 +543,12 @@ static void star_card(int i)
     if (i < 0 || i >= N.n)
         return;
     const SxJson *o = sx_json_at(N.found, (size_t) i);
+    int was = N.card[i].star;
     N.card[i].star = news_star(o, colour_in_list(o));
+    if (N.card[i].star == was) {
+        sx_label_set(N.say, _("The archive couldn't be saved."));
+        sx_widget_show(N.say, 1);
+    }
     sx_tip_hide();                              /* it says what a click did before */
     archive_load();
     sx_window_relayout(N.win);

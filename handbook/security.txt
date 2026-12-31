@@ -23,6 +23,7 @@ slynx runs as the user. What needs root goes through slynx-roothelper, started b
 No telemetry. Outgoing connections are made only by these functions:
 
 - slynxmail: the mail servers, while it is open; pictures in mails only with HTML full
+- slynxnews: the sites of the feeds in its list & of their preview images, with cron, only if Fetch news is on; or by hand
 - AIcoveSX: web search through the user's SearXNG, pages opened in a chat
 - Find models…, Download of the voice model: huggingface.co
 - Fetch now for holidays: date.nager.at, only country & year

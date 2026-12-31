@@ -155,7 +155,7 @@ static void show(int feed)              /* the open category's links, the best v
         char votes[60] = "";
         if (v)
             snprintf(votes, sizeof votes, "%d.   %+d", k + 1, v);
-        snprintf(text[k], sizeof text[0], "%s\t%s\t%s\t%s", f->on ? _("On") : _("Off"), f->name, votes, f->url);
+        snprintf(text[k], sizeof text[0], "   \t%s\t%s\t%s\t%s", f->on ? _("On") : _("Off"), f->name, votes, f->url);
         row[k] = text[k];
         if (P.row[k] == feed)
             selected = k;
@@ -631,7 +631,7 @@ static void build(SysForm *f)
     static const char *const V[] = { "1", "3", "6", "12", "24" },
         *const V_NAMES[] = { N_("1 hour"), N_("3 hours"), N_("6 hours"), N_("12 hours"), N_("24 hours") };
     static const char *const K[] = { "10", "50", "100", "200", "500", "1000" };
-    const char *head[] = { "", _("Name"), _("Votes"), _("Link") };
+    const char *head[] = { "", "", _("Name"), _("Votes"), _("Link") };
     P.form = f, P.token = form_token(f);
     form_on_free(f, page_gone, NULL);
     form_setting_toggle(f, N_("Fetch news"), "news", "collect", 0);
@@ -656,7 +656,7 @@ static void build(SysForm *f)
     sx_widget_on_change(P.cat_on, on_cat, NULL);
     form_line_left(f, &P.cat_on, 1);
     P.list = sx_list_new(win, NULL, 0, -1);
-    sx_list_headers(P.list, head, 4);
+    sx_list_headers(P.list, head, 5);     /* the first: room for the warning sign */
     sx_list_keep_place(P.list, 1);
     sx_list_on_action(P.list, on_action, NULL);
     sx_list_on_activate(P.list, on_open, NULL);

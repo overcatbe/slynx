@@ -119,6 +119,7 @@ APPS = {
     'millersx': 'M3 5 H29 V27 H3 Z M11.5 5 V27 M20.5 5 V27 M5.5 11 H9 M14 16 H18 M23 21 H26.5',
     'slynxedit': PAGE + ' M11 14 H21 M11 18 H17 M11 22 H21 M11 26 H15 M20 16 V20',
     'slynxmail': 'M3 7 H29 V25 H3 Z M3 7 L16 17 L29 7 M21 19 H26 V22.5 H21 Z',       # an envelope with a stamp
+    'slynxnews': 'M3 5 H24 V27 H6 L3 24 Z M24 11 H29 V24 L26 27 H24 M7 9.5 H20 M7 14 H13 V20 H7 Z M16.5 14 H20 M16.5 17 H20 M16.5 20 H20 M7 23.5 H20',   # a newspaper
     'slynxdisk': 'M11 3 H21 V9 M11 3 V9 M14 5 V7 M18 5 V7 M8 9 H24 V29 H8 Z M16 14 V23 M12.5 19.5 L16 23 L19.5 19.5',   # a stick, an arrow onto it
     'slynxcal': 'M4 7 H28 V28 H4 Z M4 13 H28 M10 4 V10 M22 4 V10 M8 17 H11 M14.5 17 H17.5 M21 17 H24 M8 22 H11 M14.5 22 H17.5 M20 20 H25 V25 H20 Z',   # a page of days, one picked
     'edit-select-all': 'M10 8 H22 L27 13 V29 H10 Z M22 8 V13 H27 M5 3 H17 L20 6 M5 3 V24 H10',

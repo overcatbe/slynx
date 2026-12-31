@@ -288,6 +288,7 @@ Early days. What is there:
 - `apps/files/`: **millerSX**, the file manager
 - `apps/edit/`: **slynxedit**, the text editor
 - `apps/mail/`: **slynxmail**, mail: every mailbox in one list, plain IMAP, spam gone for good, a sealed contact book
+- `apps/news/`: **slynxnews**, news from RSS and Atom feeds as cards, with votes and an archive
 - `apps/cal/`: **slynxcal**, the calendar: lists, repeats, days off, dates over several days
 - `apps/disk/`: **slynxdisk**, a disk image onto a USB stick
 - `apps/vault/`: **slynxvault**, your passwords, sealed with one master password
