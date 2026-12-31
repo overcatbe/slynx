@@ -404,6 +404,21 @@ static int put(char *buf, size_t *len, size_t cap, const char *a, const char *b)
     return 1;
 }
 
+/* the word that begins at p has a space in it, from quotes or a backslash */
+static int spaced(const char *p)
+{
+    for (char in = 0; *p && (in || (*p != ' ' && *p != '\t')); p++) {
+        if (*p == ' ' || *p == '\t')
+            return 1;
+        if (*p == '\\' && p[1] && in != '\'') {
+            if (*++p == ' ' || *p == '\t')
+                return 1;
+        } else if (in ? *p == in : *p == '"' || (*p == '\'' && strchr(p + 1, '\'')))
+            in = in ? 0 : *p;
+    }
+    return 0;
+}
+
 /* Exec as arguments. One that doesn't fit whole (a very long Name, path or word) gives an empty
  * list: nothing starts, rather than a cut path opening another file (security review: the old
  * snprintf sum ran past the buffer) */
@@ -419,16 +434,22 @@ char **sx_program_argv(const SxProgram *a, const char *file)
             break;
         char buf[8192];
         size_t len = 0;
-        int quoted = 0, code_only = 0;
+        int quoted = 0, code_only = 0;      /* quoted: 1 in "…", 2 in '…' */
+        /* the file, but never into a word with a space in it: sh -c "foo %f" is a command, the file's name ("x; rm …") would
+         * become a part of it. It's added at the end then */
+        const char *with = spaced(p) ? NULL : file;
         while (*p && (quoted || (*p != ' ' && *p != '\t'))) {
             if (len >= sizeof buf - 2) {
                 toolong = 1;
                 break;
             }
-            if (*p == '"') {
+            if (*p == '"' && quoted != 2) {
                 quoted = !quoted;
                 p++;
-            } else if (*p == '\\' && p[1]) {     /* outside quotes too: Wine's "C:\\users\\…\\Start\ Menu" */
+            } else if (*p == '\'' && (quoted == 2 || (!quoted && strchr(p + 1, '\'')))) {  /* one alone is a letter: it's */
+                quoted = quoted ? 0 : 2;
+                p++;
+            } else if (*p == '\\' && p[1] && quoted != 2) {     /* outside quotes too: Wine's "C:\\users\\…\\Start\ Menu" */
                 buf[len++] = p[1];
                 p += 2;
             } else if (*p == '%' && p[1]) {
@@ -440,10 +461,10 @@ char **sx_program_argv(const SxProgram *a, const char *file)
                     toolong |= !put(buf, &len, sizeof buf, a->name ? a->name : "", NULL);
                 else if (c == 'k')
                     toolong |= !put(buf, &len, sizeof buf, a->file ? a->file : "", NULL);
-                else if (file && (c == 'f' || c == 'F')) {
+                else if (with && (c == 'f' || c == 'F')) {
                     toolong |= !put(buf, &len, sizeof buf, file, NULL);
                     used = 1;
-                } else if (file && (c == 'u' || c == 'U')) {
+                } else if (with && (c == 'u' || c == 'U')) {
                     toolong |= !put(buf, &len, sizeof buf, is_uri(file) ? "" : "file://", file);
                     used = 1;
                 } else

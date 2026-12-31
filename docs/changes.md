@@ -23,6 +23,8 @@ The downloads, with the full lists, are on the
 - Slackware: slynx's lines for the boot come before an "exit" at the end of rc.local. Before, they stood below it & never ran.
 - slynxsys: a rule an administrator made for a Firefox extension is left as it is. Before, Block replaced it.
 - slynxedit: Delete & Sort in Columns are fast while two long files are compared.
+- Menu: 'single quotes' in a program's command are read as a shell reads them.
+- Menu: a file's name never becomes a part of a shell command (sh -c "… %f").
 - Menu: Windows programs that Wine puts there start. Before, a backslash or a space in their path was read wrong.
 - slynxsys, Touchpad: tap to click, natural scrolling & speed work with the driver synaptics, Slackware's default, too. Before, only with libinput. The touchpad keeps its values until the first Apply.
 - slynxsys: Firefox's extensions & saved passwords are found in ~/.config/mozilla/firefox too, the place of new profiles since Firefox 147. Before, only in ~/.mozilla.
