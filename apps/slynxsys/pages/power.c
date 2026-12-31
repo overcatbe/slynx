@@ -218,13 +218,14 @@ static void boot_show(void)
 
 static void boot_done(SxApp *a, int code, const char *out, void *data)
 {
-    (void) a; (void) out; (void) data;
+    (void) a; (void) data;
     P.boot_busy = 0;
     if (!sys_form_is(P.form, P.token))
         return;
     boot_show();
-    sys_status(code ? _("Not changed (no password, or it was refused).")
-                    : boot_on() ? _("At boot too.") : _("Not at boot."));
+    char msg[500];
+    sys_root_said(code, out, "", _("Not changed"), msg, sizeof msg);
+    sys_status(code ? msg : boot_on() ? _("At boot too.") : _("Not at boot."));
 }
 
 static void boot_set(SxApp *app, int on)
@@ -232,7 +233,7 @@ static void boot_set(SxApp *app, int on)
     char n[16];
     snprintf(n, sizeof n, "%d", P.c.charge_limit);
     char *argv[] = { "pkexec", LIBEXECDIR "/slynx-roothelper", "charge-limit-boot", on ? n : "off", NULL };
-    if (sx_run_async(app, argv, NULL, NULL, 0, boot_done, NULL) > 0) {
+    if (sx_run_async(app, argv, NULL, NULL, SX_RUN_STDERR, boot_done, NULL) > 0) {
         P.boot_busy = 1;
         sx_widget_disable(P.boot, 1);
         sys_status(_("Root password needed …"));

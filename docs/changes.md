@@ -18,6 +18,8 @@ The downloads, with the full lists, are on the
 
 - AIcoveSX: a chat in which a persona has read mails stays without Web, also when its access to the mails is taken away. A new chat has Web as usual.
 - AIcoveSX: the files for comparing an old & a new text are in the persona's folder, no longer in a temporary one.
+- slynxtraffic says so when the guard is on, but can't start at boot, & why.
+- Slackware: slynx's lines for the boot come before an "exit" at the end of rc.local. Before, they stood below it & never ran.
 - Menu: Windows programs that Wine puts there start. Before, a backslash or a space in their path was read wrong.
 - slynxsys, Touchpad: tap to click, natural scrolling & speed work with the driver synaptics, Slackware's default, too. Before, only with libinput. The touchpad keeps its values until the first Apply.
 - slynxsys: Firefox's extensions & saved passwords are found in ~/.config/mozilla/firefox too, the place of new profiles since Firefox 147. Before, only in ~/.mozilla.

@@ -16,18 +16,62 @@
 
 #define LOCAL "/etc/rc.d/rc.local"
 
-static int in_file(const char *path, const char *script)
+/* how the file is: at: the line with script in it; out: the first "exit" at a line's very beginning, so not in an if or the like
+ * (nothing below it runs); last: nothing but empty lines & comments below that; before: where it begins */
+typedef struct { int at, out, last; long before; } Look;
+
+static Look look(const char *path, const char *script)
 {
+    Look k = { 0 };
     char *line = NULL;
     size_t cap = 0;
-    int there = 0;
+    long pos = 0;
+    ssize_t got;
     FILE *f = fopen(path, "re");
-    while (f && !there && getline(&line, &cap, f) >= 0)
-        there = line[strspn(line, " \t")] != '#' && strstr(line, script) != NULL;
+    for (int n = 1; f && (got = getline(&line, &cap, f)) >= 0; n++, pos += got) {
+        const char *p = line + strspn(line, " \t");
+        if (!*p || *p == '#' || *p == '\n')
+            continue;
+        if (!k.at && strstr(p, script))
+            k.at = n;
+        if (k.out)
+            k.last = 0;
+        else if (p == line && !strncmp(p, "exit", 4) && (!p[4] || strchr(" \t\r\n;", p[4])))
+            k.out = n, k.last = 1, k.before = pos;
+    }
     free(line);
     if (f)
         fclose(f);
-    return there;
+    return k;
+}
+
+/* text into the file before byte at: a new file beside it, then renamed over it, with its owner & mode */
+static int put_before(const char *path, long at, const char *text, const struct stat *st)
+{
+    char tmp[80], buf[8192];
+    snprintf(tmp, sizeof tmp, "%s.slynx-new", path);
+    unlink(tmp);
+    int in = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC),
+        out = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600), ok = in >= 0 && out >= 0;
+    long pos = 0;
+    ssize_t n = 0;
+    while (ok && (n = read(in, buf, pos < at && at - pos < (long) sizeof buf ? (size_t) (at - pos) : sizeof buf)) > 0) {
+        ok = write(out, buf, (size_t) n) == n;
+        pos += n;
+        if (ok && pos == at)
+            ok = write(out, text, strlen(text)) == (ssize_t) strlen(text);
+    }
+    if (ok && !at)                              /* it begins with the exit: no "#!" line, not a script to touch */
+        ok = 0;
+    ok = ok && n == 0 && fchown(out, st->st_uid, st->st_gid) == 0 && fchmod(out, st->st_mode & 07777) == 0 && fsync(out) == 0;
+    if (in >= 0)
+        close(in);
+    if (out >= 0 && close(out) != 0)
+        ok = 0;
+    ok = ok && rename(tmp, path) == 0;
+    if (!ok)
+        unlink(tmp);
+    return ok;
 }
 
 static int add(const char *path, const char *script, const char *what, const char *act)
@@ -42,12 +86,23 @@ static int add(const char *path, const char *script, const char *what, const cha
         fprintf(stderr, "%s isn't executable, so the system doesn't run it\n", path);
         return 0;
     }
-    if (!fresh && in_file(path, script))
+    Look k = fresh ? (Look) { 0 } : look(path, script);
+    if (k.at && (!k.out || k.at < k.out))
         return 1;
-    int fd = open(path, O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC | (fresh ? O_CREAT | O_EXCL : 0), 0755);
+    if (k.out && (k.at || !k.last)) {           /* somebody meant that: theirs to change */
+        fprintf(stderr, "%s ends at line %d (exit), the lines for %s below it wouldn't run\n", path, k.out, script);
+        return 0;
+    }
+    int fd = k.out ? -1 : open(path, O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC | (fresh ? O_CREAT | O_EXCL : 0), 0755);
     char text[600];
     int n = snprintf(text, sizeof text, "%s\n# %s (on while %s is executable)\nif [ -x /etc/rc.d/%s ]; then\n  /etc/rc.d/%s %s\nfi\n",
                      fresh ? "#!/bin/sh\n" : "", what, script, script, script, act);
+    if (k.out) {                                /* "exit 0" as its last line: ours before it */
+        if (put_before(path, k.before, text, &st))
+            return 1;
+        fprintf(stderr, "couldn't write the lines for %s into %s\n", script, path);
+        return 0;
+    }
     int ours = fd >= 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == 0,
         ok = ours && write(fd, text, (size_t) n) == n && fsync(fd) == 0 && (!fresh || fchmod(fd, 0755) == 0);
     if (ours && !ok) {                          /* the disk is full: no half block stays, nothing below it would run */

@@ -515,8 +515,12 @@ static int at_boot(int on)                      /* 1 done, or there's nothing to
         return 0;
     int fd = open(GUARD_RC, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     struct stat st;
-    if (fd < 0)
-        return errno == ENOENT;
+    if (fd < 0) {
+        if (errno == ENOENT)
+            return 1;
+        fprintf(stderr, "slynx-guardd: %s is a link or can't be opened\n", GUARD_RC);
+        return 0;
+    }
     int ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == 0 &&
              fchmod(fd, on ? (st.st_mode | 0111) & 07777 : st.st_mode & 07666) == 0;
     if (!ok)
@@ -550,7 +554,8 @@ int main(int argc, char **argv)
             fprintf(stderr, "slynx-guardd: needs root\n");
             return 1;
         }
-        at_boot(1);
+        if (!at_boot(1))
+            fprintf(stderr, "%s\n", GUARD_NOT_AT_BOOT);     /* slynxtraffic shows the line before it: why */
     }
     if (argc > 2 && !strcmp(argv[1], "--boot")) {
         if (geteuid() != 0) {

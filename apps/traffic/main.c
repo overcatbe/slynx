@@ -20,6 +20,7 @@
  * on connecting, then each new one. The guard goes on when the window closes; nothing is lost.
  * SLYNX_GUARD_SOCK: another socket (for trying it out). */
 #define _GNU_SOURCE
+#include "../roothelper/rclocal.h"
 #include "slynx.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -283,6 +284,8 @@ static void add_line(char *l)
     }
 }
 
+static char NOT_AT_BOOT[300];               /* started, but its line for the boot couldn't be written: why */
+
 static void try_connect(SxApp *a, void *d);
 
 static void lost(const char *why)
@@ -345,7 +348,10 @@ static void try_connect(SxApp *a, void *d)
     T.n_ev = T.first = 0;                   /* it sends what it has: from the start */
     T.part_len = 0;
     sx_watch(T.app, fd, on_read, NULL);
-    sx_label_set(T.status, _("Watching every new outgoing connection. Everything goes through."));
+    char say[500];
+    /* TRANSLATORS: the traffic guard is on, but won't start at boot; %s = why, in English */
+    snprintf(say, sizeof say, _("Watching now, but not at boot: %s"), NOT_AT_BOOT);
+    sx_label_set(T.status, *NOT_AT_BOOT ? say : _("Watching every new outgoing connection. Everything goes through."));
     sx_widget_disable(T.start, 1);
     sx_widget_disable(T.stop, 0);
     sx_window_relayout(T.win);
@@ -357,8 +363,13 @@ static void read_never(void);
 /* ---- Start, Stop: pkexec slynx-guardd ---- */
 static void job_done(SxApp *a, int code, const char *out, void *d)
 {
-    (void) code; (void) out; (void) d;
     T.job = 0;
+    *NOT_AT_BOOT = 0;
+    const char *end = d && !code ? strstr(out, "\n" GUARD_NOT_AT_BOOT) : NULL, *why = end;
+    while (why && why > out && why[-1] != '\n')
+        why--;
+    if (end)                                /* other lines there are no failure (rc.local_shutdown, "already running") */
+        snprintf(NOT_AT_BOOT, sizeof NOT_AT_BOOT, "%.*s", (int) (end - why), why);
     read_never();
     try_connect(a, NULL);
 }
@@ -368,7 +379,7 @@ static void run_guard2(const char *arg, const char *place)
     if (T.job)
         return;
     char *argv[] = { "pkexec", LIBEXECDIR "/slynx-guardd", (char *) arg, (char *) place, NULL };
-    pid_t p = sx_run_async(T.app, argv, NULL, NULL, 0, job_done, NULL);
+    pid_t p = sx_run_async(T.app, argv, NULL, NULL, SX_RUN_STDERR, job_done, !strcmp(arg, "--on") ? T.app : NULL);
     if (p < 0)
         return;
     T.job = p;
