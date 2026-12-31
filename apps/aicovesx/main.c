@@ -3295,8 +3295,9 @@ static char *prompt_for(int who)
     const Persona *p = &A.p[who];
     const char *mode = chat_mode(A.chats[who]);
     char *out = memories_for(p, mode), *known = knowledge_for_prompt(p, A.n_ctx ? A.n_ctx : 8192, 1, &A.look_up);
-    /* the voice cues: only when it speaks through S2 Pro with its sound tags (the only voice that takes them) */
-    char *cues = *p->voice && p->sound_tags && voice_s2_for(p->dir, NULL) ? voice_cues() : NULL;
+    /* the voice cues: only with Voice on in this chat, & only for S2 Pro with sound tags (no other voice takes them) */
+    int cued = (A.tools[who] & TOOL_VOICE) && *p->voice && p->sound_tags && voice_s2_for(p->dir, NULL);
+    char *cues = cued ? voice_cues() : NULL;
     char like[700];                     /* to copy into the prompt of a picture it's in */
     persona_like_line(p, like, sizeof like);
     const char *more[] = { known, *p->files ? persona_setting(PS_FILES) : "", cues,    /* knowledge; the file tools' hint; cues */
