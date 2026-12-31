@@ -1339,17 +1339,18 @@ static void web_keep(const char *kind, const char *what, const char *found)
     sx_json_push(A.web_log, w);
 }
 
-/* this answer searched slynxnews and read no page */
-static int nothing_read(void)
+static int news_on(int who);
+static char *last_news(int who);
+
+/* this answer so far: a page read */
+static int has_read(void)
 {
-    int news = 0;
     for (size_t i = 0; i < sx_json_len(A.web_log); i++) {
         const SxJson *o = sx_json_at(A.web_log, i);
-        news |= sx_json_get(o, "news") != NULL;
         if (sx_json_get(o, "page") && *sx_json_str_or(sx_json_get(o, "found"), "") == '[')
-            return 0;
+            return 1;
     }
-    return news;
+    return 0;
 }
 
 /* the answer is over: tidy up, save, Send again */
@@ -1393,7 +1394,7 @@ static void end_answer(const char *error)
             chat_remove(chat, you);
         }
     }
-    if (!empty && nothing_read())        /* the news searched, no page of them read: seen at once */
+    if (!empty && news_on(A.stream_of) && !has_read())     /* slynxnews on & no page read: seen at once */
         chat_add(chat, CHAT_INFO, _("Read: nothing"));
     if (error) {
         chat_add(chat, CHAT_NOTE, error);
@@ -3051,7 +3052,10 @@ static void next_call(void)
                 return;
             }
             tell(_("%s: in slynxnews …"), A.p[A.stream_of].name);
-            news_run(A.app, args, A.n_ctx, meter_used(A.meter), news_done, NULL);
+            char *old = last_news(A.stream_of);     /* makes room for the new one; a token is about 3.5 bytes */
+            int used = meter_used(A.meter) - (old ? (int) (strlen(old) * 2 / 7) : 0);
+            free(old);
+            news_run(A.app, args, A.n_ctx, used > 0 ? used : 0, news_done, NULL);
             return;
         }
         if (knowledge_is_tool(name)) {      /* its knowledge: here, at once */
@@ -3313,6 +3317,40 @@ void app_style(SxJson *req, int style)
 static char *memories_for(const Persona *p, const char *mode);
 
 
+/* what its last search of slynxnews found, with the links: it stays in sight of the next answers while the switch is on,
+ * till it searches again; malloc'd, NULL none. Half of the context at most, in whole entries (as newstool.c) */
+static char *last_news(int who)
+{
+    SxWidget *chat = A.chats[who];
+    char *text = NULL;
+    if (!news_on(who))
+        return NULL;
+    for (size_t i = 0; who == A.stream_of && i < sx_json_len(A.web_log); i++)
+        if (sx_json_get(sx_json_at(A.web_log, i), "news"))
+            return NULL;                /* this answer has searched itself */
+    for (int i = chat_count(chat) - 1; i >= 0 && !text; i--) {
+        const char *had = chat_made(chat, i);
+        SxJson *m = strstr(had, "\"news\"") ? sx_json_parse(had, (size_t) -1, NULL) : NULL;
+        const SxJson *log = sx_json_get(m, "search");
+        for (size_t k = sx_json_len(log); k-- > 0 && !text;) {
+            const char *f = sx_json_str_or(sx_json_get(sx_json_at(log, k), "found"), "");
+            if (sx_json_get(sx_json_at(log, k), "news") && strstr(f, "://"))
+                text = strdup(f);
+        }
+        sx_json_free(m);
+    }
+    size_t most = (size_t) (A.n_ctx > 0 ? A.n_ctx : 8192) * 3 / 2;
+    if (text && strlen(text) > most) {
+        text[most] = 0;
+        char *cut = NULL;
+        for (char *p = strstr(text, "\n\n"); p; p = strstr(p + 2, "\n\n"))
+            cut = p;
+        if (cut)
+            *cut = 0;
+    }
+    return text;
+}
+
 /* who's prompt, its memories, its knowledge (as AIcove: the parts with an empty line between) */
 static char *prompt_for(int who)
 {
@@ -3322,11 +3360,13 @@ static char *prompt_for(int who)
     /* the voice cues: only with Voice on in this chat, & only for S2 Pro with sound tags (no other voice takes them) */
     int cued = (A.tools[who] & TOOL_VOICE) && *p->voice && p->sound_tags && voice_s2_for(p->dir, NULL);
     char *cues = cued ? voice_cues() : NULL;
+    static const char NEWS_LIST[] = "[What your last search of slynxnews found:]";
+    char *list = last_news(who);
     char like[700];                     /* to copy into the prompt of a picture it's in */
     persona_like_line(p, like, sizeof like);
     const char *more[] = { known, *p->files ? persona_setting(PS_FILES) : "", cues,    /* knowledge; the file tools' hint; cues */
-                           paints(who) ? PICTURES_HINT : "", paints(who) ? like : "" };
-    for (int k = 0; k < 5; k++)
+                           paints(who) ? PICTURES_HINT : "", paints(who) ? like : "", list ? NEWS_LIST : "", list };
+    for (int k = 0; k < 7; k++)
         if (out && more[k] && *more[k]) {
             char *both = NULL;
             if (asprintf(&both, "%s%s%s", out, *out ? "\n\n" : "", more[k]) >= 0) {
@@ -3336,6 +3376,7 @@ static char *prompt_for(int who)
         }
     free(known);
     free(cues);
+    free(list);
     if (out)
         sx_trim(out);
     return out;
