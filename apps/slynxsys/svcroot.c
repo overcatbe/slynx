@@ -118,6 +118,11 @@ static int moz_block(const Browser *b, int block, const char *id)
         sx_json_set(o, "policies", sx_json_new_object());
         pol = sx_json_get(o, "policies");
     }
+    if (block && !ours && sx_json_get(sx_json_get(pol, "ExtensionSettings"), id)) {
+        fprintf(stderr, "slynx-roothelper: %s has a rule for %s already, not slynx's: left as it is\n", path, id);
+        sx_json_free(o);
+        return 1;
+    }
     /* ExtensionSettings anew: every entry but this one, then this one when blocking */
     SxJson *old = sx_json_get(pol, "ExtensionSettings"), *es = sx_json_new_object();
     for (size_t i = 0; sx_json_is(old, SX_JSON_OBJECT) && i < sx_json_len(old); i++) {
@@ -275,17 +280,22 @@ static int wireguard(int argc, char **argv)
             fprintf(stderr, "slynx-roothelper: not a tunnel name or not a tunnel config slynx makes\n");
             return 2;
         }
-        char p[64];
+        char p[64], tmp[80];                /* whole or not at all: written beside it, then given its name */
         snprintf(p, sizeof p, "/etc/wireguard/%s.conf", n);
+        snprintf(tmp, sizeof tmp, "/etc/wireguard/.%s.slynx-new", n);
         mkdir("/etc/wireguard", 0700);
-        int fd = open(p, O_WRONLY | O_CREAT | O_EXCL, 0600);
-        if (fd < 0) {
+        unlink(tmp);
+        int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+        int ok = fd >= 0 && write(fd, buf, got) == (ssize_t) got && fsync(fd) == 0;
+        if (fd >= 0)
+            ok &= close(fd) == 0;
+        int there = ok && link(tmp, p) != 0 && errno == EEXIST;     /* never over another one */
+        ok = ok && !there && access(p, F_OK) == 0;
+        unlink(tmp);
+        if (there)
             fprintf(stderr, "slynx-roothelper: %s is there already\n", p);
-            return 1;
-        }
-        int ok = write(fd, buf, got) == (ssize_t) got;
-        ok &= close(fd) == 0;
-        printf("%s\n", ok ? "made" : "writing failed");
+        else
+            fprintf(ok ? stdout : stderr, "%s\n", ok ? "made" : "writing failed");
         return ok ? 0 : 1;
     }
     if (argc == 3 && !strcmp(argv[2], "list")) {
