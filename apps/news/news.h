@@ -7,7 +7,7 @@
 #include <time.h>
 #include "../../lib/json.h"
 
-#define NEWS_KEEP 500                   /* the newest of each category */
+#define NEWS_KEEP "100"                 /* articles kept of each category, the newest ("keep" in ~/.config/slynx/news) */
 
 #define NEWS_CATS 16                    /* categories of one link */
 
@@ -52,11 +52,12 @@ SxJson *news_load(void);                        /* the list, newest first; an em
 int news_save(const SxJson *list);              /* 0 written */
 /* a feed's entries into the list; how many were new */
 int news_merge(SxJson **list, const SxJson *entries, const NewsFeed *f, time_t now);
-void news_trim(SxJson **list);                  /* sorted, NEWS_KEEP of each category */
+void news_trim(SxJson **list);                  /* sorted, so many of each category as slynxsys says */
 
 typedef struct {
     const char *words, *cat;                    /* NULL or "": all */
     int days, most;                             /* days 0: all */
+    int voted;                                  /* the media with the best votes first, whatever else counts */
     int partly;                                 /* out: no entry has all the words, these have the most of them */
 } NewsAsk;
 /* the entries that fit, the best first: new ones, from many media, what several report above the rest; each a copy,

@@ -894,7 +894,7 @@ int job_run(const char *persona_id, const char *job_id)
                     else if (p.mail > 0 && mail_is_tool(name))
                         result = mail_run_now(p.mail, name, args);
                     else if (news_is_tool(name))
-                        result = news ? news_run_now(args) : strdup("You may not read slynxnews.");
+                        result = news ? news_run_now(args, n_ctx) : strdup("You may not read slynxnews.");
                     else if (knowledge_is_tool(name))
                         result = knowledge_run(&p, name, args ? args : "{}");
                     else

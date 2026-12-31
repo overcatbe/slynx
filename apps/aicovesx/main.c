@@ -418,6 +418,8 @@ static SxWidget *meter_new(SxWindow *win)
     return &m->base;
 }
 
+static int meter_used(SxWidget *w) { return ((Meter *) w)->used; }
+
 static void meter_set(SxWidget *w, int used, int n_ctx)
 {
     Meter *m = (Meter *) w;
@@ -3049,7 +3051,7 @@ static void next_call(void)
                 return;
             }
             tell(_("%s: in slynxnews …"), A.p[A.stream_of].name);
-            news_run(A.app, args, news_done, NULL);
+            news_run(A.app, args, A.n_ctx, meter_used(A.meter), news_done, NULL);
             return;
         }
         if (knowledge_is_tool(name)) {      /* its knowledge: here, at once */

@@ -110,6 +110,13 @@ static int newest_time(const void *a, const void *b)
     return x < y ? 1 : x > y ? -1 : 0;
 }
 
+static int keeps(void)
+{
+    const char *v = sx_setting_get("news", "keep");
+    int n = atoi(v ? v : NEWS_KEEP);
+    return n < 10 ? atoi(NEWS_KEEP) : n > 5000 ? 5000 : n;
+}
+
 /* older than this has no place in any of these categories any more (0: there's room) */
 static time_t full_since(const SxJson *list, const char *cats)
 {
@@ -117,6 +124,7 @@ static time_t full_since(const SxJson *list, const char *cats)
     time_t *t = calloc(n + 1, sizeof *t), since = 0;
     char all[200], *s = all, *one;
     int first = 1;
+    size_t most = (size_t) keeps();
     snprintf(all, sizeof all, "%s", cats);
     while (t && (one = strsep(&s, ","))) {
         size_t k = 0;
@@ -126,7 +134,7 @@ static time_t full_since(const SxJson *list, const char *cats)
             if (has_cat(sx_json_at(list, i), one))
                 t[k++] = time_of(sx_json_at(list, i));
         qsort(t, k, sizeof *t, newest_time);
-        time_t c = k >= NEWS_KEEP ? t[NEWS_KEEP - 1] : 0;
+        time_t c = k >= most ? t[most - 1] : 0;
         since = first || c < since ? c : since;
         first = 0;
     }
@@ -194,7 +202,7 @@ void news_trim(SxJson **list)
     size_t n = sx_json_len(*list);
     SxJson **v = calloc(n + 1, sizeof *v), *out = sx_json_new_array();
     struct { char name[80]; int n; } cat[64] = { 0 };
-    int nc = 0;
+    int nc = 0, most = keeps();
     if (!v) {
         sx_json_free(out);
         return;
@@ -212,7 +220,7 @@ void news_trim(SxJson **list)
                 k++;
             if (k == nc && nc < 64)
                 snprintf(cat[nc++].name, sizeof cat[0].name, "%s", name);
-            if (k < nc && cat[k].n < NEWS_KEEP) {
+            if (k < nc && cat[k].n < most) {
                 cat[k].n++;
                 keep = 1;
             }
@@ -547,7 +555,8 @@ SxJson *news_find(const SxJson *list, NewsAsk *a, time_t now)
             double age = (double) (now - time_of(it[i].o)) / 3600,
                    v = 2 * log2(1 + it[i].others) - log2(1 + (age > 0 ? age : 0) / 6) - 0.6 * (taken[i] >> 1) / it[i].weight +
                        log(it[i].weight);
-            if (best < 0 || v > top)
+            double more = best < 0 || !a->voted ? 0 : it[i].weight - it[best].weight;
+            if (best < 0 || more > 1e-9 || (more > -1e-9 && v > top))
                 best = i, top = v;
         }
         if (best < 0)

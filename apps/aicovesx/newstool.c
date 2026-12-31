@@ -23,13 +23,17 @@ int news_is_tool(const char *name)
 }
 
 typedef struct {
-    char words[400], cat[100], days[16];
+    char words[400], cat[100], days[16], bytes[16];
     void (*done)(char *result, const char *note, void *data);
     void *data;
 } Ask;
 
-static void asked(const char *args, Ask *k)
+/* half of the context at most, so there's room for the articles it opens; a token is about 3 bytes here */
+static void asked(const char *args, int n_ctx, int used, Ask *k)
 {
+    int all = n_ctx > 0 ? n_ctx : 8192, room = all / 2, left = all * 13 / 20 - used;
+    room = left < room ? left : room;
+    snprintf(k->bytes, sizeof k->bytes, "%d", 3 * (room < 1000 ? 1000 : room));
     SxJson *a = sx_json_parse(args && *args ? args : "{}", (size_t) -1, NULL);
     long long days = sx_json_int(sx_json_get(a, "days"), 0);
     snprintf(k->words, sizeof k->words, "%s", sx_json_str_or(sx_json_get(a, "words"), ""));
@@ -38,7 +42,8 @@ static void asked(const char *args, Ask *k)
     sx_json_free(a);
 }
 
-#define ARGV(k) { "slynxnews", "--search", "--most", "20", "--days", (k)->days, "--category", (k)->cat, "--", (k)->words, NULL }
+#define ARGV(k) { "slynxnews", "--search", "--most", "1000000", "--best-voted", "--bytes", (k)->bytes, \
+                  "--days", (k)->days, "--category", (k)->cat, "--", (k)->words, NULL }
 
 static char *answer(int code, const char *out)
 {
@@ -57,11 +62,11 @@ static void answered(SxApp *app, int code, const char *out, void *data)
     free(k);
 }
 
-void news_run(SxApp *app, const char *args, void (*done)(char *result, const char *note, void *data), void *data)
+void news_run(SxApp *app, const char *args, int n_ctx, int used, void (*done)(char *result, const char *note, void *data), void *data)
 {
     Ask *k = calloc(1, sizeof *k);
     if (k) {
-        asked(args, k);
+        asked(args, n_ctx, used, k);
         k->done = done;
         k->data = data;
         char *argv[] = ARGV(k);
@@ -72,10 +77,10 @@ void news_run(SxApp *app, const char *args, void (*done)(char *result, const cha
     done(answer(1, NULL), "slynxnews", data);
 }
 
-char *news_run_now(const char *args)
+char *news_run_now(const char *args, int n_ctx)
 {
     Ask k = { 0 };
-    asked(args, &k);
+    asked(args, n_ctx, 0, &k);
     char *argv[] = ARGV(&k), *out = NULL;
     int code = sx_run(argv, NULL, NULL, SX_RUN_QUIET, &out);
     char *r = answer(code, out);

@@ -4,7 +4,7 @@
  *   slynxnews                                 the window
  *   slynxnews --fetch                         every feed that's on, what's new into the list (cron does it)
  *   slynxnews --cron-sync                     the crontab as "collect" and "hours" in ~/.config/slynx/news say (slynxsys)
- *   slynxnews --search [WORDS] [--category C] [--days N] [--most N] [--json]
+ *   slynxnews --search [WORDS] [--category C] [--days N] [--most N] [--bytes N] [--best-voted] [--json]
  *                                             the list, for people and for AIs
  * state.json beside the list: each feed's ETag, date and newest entry, so an unchanged one isn't sent again. */
 #define _GNU_SOURCE
@@ -293,6 +293,7 @@ static int search_main(int argc, char **argv)
     NewsAsk a = { .words = words, .most = 20 };
     int json = 0;
     int only_words = 0;
+    size_t bytes = 0, said = 0;             /* no longer than this, in whole entries; 0: all */
     for (int i = 2; i < argc; i++) {
         if (!only_words && !strcmp(argv[i], "--"))      /* the rest is words, whatever it looks like */
             only_words = 1;
@@ -305,6 +306,10 @@ static int search_main(int argc, char **argv)
             a.days = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--most") && i + 1 < argc)
             a.most = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--bytes") && i + 1 < argc)
+            bytes = (size_t) strtoul(argv[++i], NULL, 10);
+        else if (!strcmp(argv[i], "--best-voted"))
+            a.voted = 1;
         else if (!strcmp(argv[i], "--json"))
             json = 1;
         else {
@@ -322,19 +327,34 @@ static int search_main(int argc, char **argv)
     } else
         for (size_t i = 0; i < sx_json_len(r); i++) {
             const SxJson *o = sx_json_at(r, i), *c = sx_json_get(o, "cats"), *also = sx_json_get(o, "also");
+            char *entry = NULL;
+            size_t len = 0;
+            FILE *e = open_memstream(&entry, &len);
+            if (!e)
+                break;
             time_t t = (time_t) sx_json_int(sx_json_get(o, "time"), 0);
             char when[80];
             struct tm tm;
             localtime_r(&t, &tm);
             strftime(when, sizeof when, "%a %d %b %Y %H:%M", &tm);
-            printf("%zu. %s\n%s, %s", i + 1, sx_json_str_or(sx_json_get(o, "title"), ""), sx_json_str_or(sx_json_get(o, "source"), ""),
+            fprintf(e, "%zu. %s\n%s, %s", i + 1, sx_json_str_or(sx_json_get(o, "title"), ""), sx_json_str_or(sx_json_get(o, "source"), ""),
                    when);
             for (size_t k = 0; k < sx_json_len(c); k++)
-                printf("%s%s", k ? ", " : " | ", sx_json_str_or(sx_json_at(c, k), ""));
+                fprintf(e, "%s%s", k ? ", " : " | ", sx_json_str_or(sx_json_at(c, k), ""));
             for (size_t k = 0; k < sx_json_len(also); k++)
-                printf("%s%s", k ? ", " : " | also: ", sx_json_str_or(sx_json_at(also, k), ""));
+                fprintf(e, "%s%s", k ? ", " : " | also: ", sx_json_str_or(sx_json_at(also, k), ""));
             const char *teaser = sx_json_str_or(sx_json_get(o, "teaser"), "");
-            printf("\n%s\n%s%s\n", sx_json_str_or(sx_json_get(o, "url"), ""), teaser, *teaser ? "\n" : "");
+            fprintf(e, "\n%s\n%s%s\n", sx_json_str_or(sx_json_get(o, "url"), ""), teaser, *teaser ? "\n" : "");
+            fclose(e);
+            int fits = !bytes || !i || said + len <= bytes;
+            if (fits)
+                fputs(entry, stdout);
+            free(entry);
+            if (!fits) {
+                printf("%zu more entries are left out, there was no room for them.\n", sx_json_len(r) - i);
+                break;
+            }
+            said += len;
         }
     if (!json && !sx_json_len(r))
         puts(sx_json_len(list) ? "Nothing found." : "No news collected yet.");
@@ -357,6 +377,6 @@ int main(int argc, char **argv)
         return cron_main();
     if (argc >= 2 && !strcmp(argv[1], "--search"))
         return search_main(argc, argv);
-    fprintf(stderr, "usage: slynxnews | --fetch | --search [WORDS] [--category C] [--days N] [--most N] [--json] [-- WORDS]\n");
+    fprintf(stderr, "usage: slynxnews | --fetch | --search [WORDS] [--category C] [--days N] [--most N] [--bytes N] [--best-voted] [--json] [-- WORDS]\n");
     return 2;
 }

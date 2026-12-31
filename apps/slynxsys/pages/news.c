@@ -630,12 +630,15 @@ static void build(SysForm *f)
     SxWindow *win = form_window(f);
     static const char *const V[] = { "1", "3", "6", "12", "24" },
         *const V_NAMES[] = { N_("1 hour"), N_("3 hours"), N_("6 hours"), N_("12 hours"), N_("24 hours") };
+    static const char *const K[] = { "50", "100", "200", "500", "1000" };
     const char *head[] = { "", _("Name"), _("Votes"), _("Link") };
     P.form = f, P.token = form_token(f);
     form_on_free(f, page_gone, NULL);
     form_setting_toggle(f, N_("Fetch news"), "news", "collect", 0);
     form_tip(f, N_("Fetches the links below with cron. Off: nothing is fetched."));
     form_setting_dropdown(f, N_("Every"), "news", "hours", V, V_NAMES, 5, "3");
+    form_setting_dropdown(f, N_("Articles per category"), "news", "keep", K, K, 5, NEWS_KEEP);
+    form_tip(f, N_("The newest are kept. Older ones go with the next fetch."));
     P.fetch = sx_button_new(win, _("Fetch now"), SX_BUTTON_NORMAL);
     sx_widget_on_change(P.fetch, on_fetch, NULL);
     P.last = sx_label_new(win, "", SX_LABEL_DIM);
