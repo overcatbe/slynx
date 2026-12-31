@@ -46,7 +46,7 @@ Fixed:
 key: Alt+Tab, Alt+Shift+Tab | switch windows; held: with previews
 key: Print | screenshot
 key: Super+Shift+S | screenshot of a region
-key: Ctrl+Alt+←, Ctrl+Alt+→, Ctrl+Alt+1 to 8 | switch workspace; with Shift the window is moved along
+key: Ctrl+Alt+←, Ctrl+Alt+→, Ctrl+Alt+1 to 8 | switch workspace, from the last to the first & back; with Shift the window is moved along
 key: Ctrl+Alt+Esc | release a mouse or keyboard blocked by a program
 key: Media keys | volume, mute, microphone, touchpad, brightness
 

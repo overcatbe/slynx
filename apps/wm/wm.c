@@ -1211,7 +1211,7 @@ static void restore(Client *c)
  * slynxsys). A window belongs to one; switching hides the others' windows as minimising does (the
  * frame unmapped, the program notices nothing). EWMH, so pagers and tools understand them:
  * _NET_NUMBER_OF_DESKTOPS, _NET_CURRENT_DESKTOP, _NET_WM_DESKTOP; asked by message, they switch.
- * Keys: Ctrl+Alt+←/→ the one before / after, Ctrl+Alt+1 … 8 that one, with Shift the active
+ * Keys: Ctrl+Alt+←/→ the one before / after (they wrap around), Ctrl+Alt+1 … 8 that one, with Shift the active
  * window goes along. Alt+Tab stays on the workspace shown. ---- */
 #define MAX_DESKS 8
 static int N_DESKS = 1, CUR_DESK;
@@ -2652,10 +2652,10 @@ static void on_button_press(XButtonEvent *e)
             sx_spawn_sh(MENU, NULL);
             XUngrabPointer(D, e->time);         /* the menu takes the mouse; let go of it */
         } else if (e->window == ROOT && (e->button == Button4 || e->button == Button5)) {
-            /* the wheel on the bare desktop: the workspace before or after, stopping at the ends
+            /* the wheel on the bare desktop: the workspace before or after, the last one before the first
              * (slynxsys → Workspaces, off by default; read from the file, so it stays as saved) */
             if (sx_setting_bool("wm", "desk-scroll", 0))
-                go_desk(CUR_DESK + (e->button == Button4 ? -1 : 1));
+                go_desk((CUR_DESK + (e->button == Button4 ? -1 : 1) + N_DESKS) % N_DESKS);
         }
         else
             XAllowEvents(D, ReplayPointer, e->time);    /* never leave the pointer frozen */
@@ -3809,7 +3809,8 @@ static void on_key(XKeyEvent *e)
     if (bound_key(ks, e->state))        /* ~/.config/slynx/keys */
         return;
     if ((e->state & ControlMask) && (e->state & Mod1Mask)) {   /* workspaces */
-        int to = ks == XK_Left ? CUR_DESK - 1 : ks == XK_Right ? CUR_DESK + 1
+        int step = ks == XK_Left ? -1 : ks == XK_Right ? 1 : 0;
+        int to = step && N_DESKS > 1 ? (CUR_DESK + step + N_DESKS) % N_DESKS    /* → on the last one: the first */
                : ks >= XK_1 && ks <= XK_8 ? (int) (ks - XK_1) : -1;
         if (to < 0 || to >= N_DESKS)
             return;

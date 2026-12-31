@@ -13,6 +13,7 @@ The downloads, with the full lists, are on the
 - AIcoveSX, jobs: a page that couldn't be read isn't opened again in the same run, and under the answer AIcoveSX itself lists the links that were read and those that weren't: "Read: …", "Not read: …". After three requests for such a link or for one the model made up, it has to answer. Before, such a job could go on without end.
 - AIcoveSX: a long chat with much knowledge or a list of slynxnews isn't summed up again with every message.
 - AIcoveSX: the voice cues are in the prompt only when Voice is on in the chat. Before, a persona with Sound tags was always told its answers are read aloud.
+- Workspaces: Ctrl+Alt+← →, the wheel on the desktop & on slynxbar go from the last workspace to the first & back. Before, they stopped at the ends.
 
 ### Fixed
 

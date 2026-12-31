@@ -2700,9 +2700,8 @@ static void cell_press(SxWidget *w, int x, int y, int button)
     k->on_x_press = button == Button1 && on_x(w, x);
     k->pressed_button = button;
     if (k->kind == K_DESK && (button == Button4 || button == Button5) && B.n_desks > 1) {
-        int to = B.cur_desk + (button == Button4 ? -1 : 1);     /* the wheel: the one before, after */
-        if (to >= 0 && to < B.n_desks)
-            send_wm(B.a->root, atom("_NET_CURRENT_DESKTOP"), to);
+        int to = (B.cur_desk + (button == Button4 ? -1 : 1) + B.n_desks) % B.n_desks;   /* the wheel: before, after, around */
+        send_wm(B.a->root, atom("_NET_CURRENT_DESKTOP"), to);
         return;
     }
     if (k->kind == K_SND) {
