@@ -3,7 +3,7 @@
 The downloads, with the full lists, are on the
 [releases page](https://github.com/overcatbe/slynx/releases).
 
-## Next
+## 0.7.0
 
 ### New
 

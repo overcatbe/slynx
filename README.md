@@ -21,6 +21,14 @@ private AI built in. Every setting in one place.
 
 Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 
+> **New in 0.7.0:**
+> - **slynxnews**, a new program: news from RSS & Atom feeds as cards, with categories, search, votes & an archive. No account, no AI needed. Off by default
+> - **AIcoveSX**: personas read slynxnews, in the chat & in jobs. Below the answer stands which links were read & which weren't
+> - **slynxterm**: a long line over several rows is copied as one line (thanks, MDKDIO & SCerovec)
+> - **slynxnav**: Show all in alphabetical order, capitals no longer first (thanks, MDKDIO)
+> - **AI servers**: CUDA, NVIDIA cards & servers in other folders are recognised (thanks, random_guy)
+> - **Slackware 15.0**: slynx builds there again, rc.local is only written when something is switched on at boot
+>
 > **New in 0.6.2:**
 > - **Mostly repairs**: the persona window in AIcoveSX had no fields in German, Greek, Spanish & US English; pictures, chat & voice on graphics cards with 8 GB; the screen lock before sleep
 > - **Languages**: every text in German, Greek & Spanish, AIchatSX too

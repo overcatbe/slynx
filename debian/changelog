@@ -1,3 +1,13 @@
+slynx (0.7.0) unstable; urgency=medium
+
+  * slynxnews: news from RSS & Atom feeds as cards, off by default.
+  * AIcoveSX: personas read slynxnews, read & unread links stand below.
+  * slynxterm copies long lines whole, programs are sorted from A to Z.
+  * AI servers: CUDA, NVIDIA cards & other folders are recognised.
+  * More in docs/changes.md.
+
+ -- overcatbe <1771834+overcatbe@users.noreply.github.com>  Thu, 31 Dec 2026 07:59:47 +0200
+
 slynx (0.6.2) unstable; urgency=medium
 
   * Languages: complete, the persona window has its fields in every language.
