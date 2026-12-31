@@ -415,9 +415,9 @@ system only looks for in its own places:
 - `/etc/X11/xinit/xinitrc.slynx` and `/usr/local/share/xsessions/slynx.desktop`: so `xwmconfig`
   and login managers find it
 - `/etc/xdg/autostart/slynx-leave.desktop`: after a crash of slynx, your other desktop gets its own colours back
-- **the traffic guard, off at boot**: `/etc/rc.d/rc.slynx-guard` (not executable = off), plus one
-  short block each in `rc.local` and `rc.local_shutdown` that starts and stops it while it is
-  executable. Nothing else in those files is touched. Switched on (now and at boot): Start in
+- **the traffic guard, off at boot**: `/etc/rc.d/rc.slynx-guard` (not executable = off). Switching it
+  on writes one short block each into `rc.local` and `rc.local_shutdown`, once; nothing else in those
+  files is touched. Switched on (now and at boot): Start in
   slynxtraffic, also inside slynxsys → Security → Traffic.
 
 ### Start it
@@ -458,8 +458,8 @@ These change how you log in, so slynx never does them by itself:
 ninja -C build uninstall
 ```
 
-That leaves what slynx wrote outside its own files: `rc.slynx-guard` and its blocks in `rc.local`
-and `rc.local_shutdown`, and in your home its colours in GTK's and Qt's files, its font rules in
+That leaves what slynx wrote outside its own files: `rc.slynx-guard` and, if it was ever on
+at boot, its blocks in `rc.local` and `rc.local_shutdown`, and in your home its colours in GTK's and Qt's files, its font rules in
 fontconfig's and the keyring's D-Bus files. `slynx-clean` (installed with slynx; also
 [extras/slynx-clean](extras/slynx-clean)) takes them away again. Run it **before** removing slynx:
 as it is, it only shows what it would do; `--do` as root cleans the system, `--do` as you

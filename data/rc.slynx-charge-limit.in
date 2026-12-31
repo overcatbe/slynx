@@ -4,8 +4,8 @@
 # Copyright (C) 2026 overcatbe
 #
 # On at boot while this file is executable (off unless you switch it on: slynxsys → Power → Also at
-# boot, which also keeps the number in /etc/slynx/charge-limit). rc.local runs it (the slynx install
-# adds the line). In the background, so the boot doesn't wait: the battery's limit may show up a
+# boot, which also keeps the number in /etc/slynx/charge-limit). rc.local runs it (switching it on
+# there writes the lines). In the background, so the boot doesn't wait: the battery's limit may show up a
 # little after the battery, and slynx-roothelper tries for up to 30 s.
 
 HELPER=@LIBEXECDIR@/slynx-roothelper

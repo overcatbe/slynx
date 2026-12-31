@@ -12,11 +12,10 @@
 # Slackware's way (rc.d):
 #  1. /etc/rc.d/rc.slynx-guard: put there not executable (off) the first time. When it is already
 #     there, only its text is renewed: on or off stays what it was (slynxsys → Security → Traffic).
-#  2. rc.local starts it and rc.local_shutdown stops it: the lines are added once, if they are
-#     missing; nothing else in those files is touched.
+#  2. rc.local starts it, rc.local_shutdown stops it: slynx writes those lines when the guard is switched
+#     on at boot (apps/roothelper/rclocal.c), nothing is written here.
 #
-# Into a package folder (DESTDIR set: a SlackBuild) only step 1 runs, inside it; the package's
-# doinst.sh adds the rc.local lines on the machine. Neither systemd nor Slackware: nothing.
+# Into a package folder (DESTDIR set: a SlackBuild) step 1 runs inside it. Neither systemd nor Slackware: nothing.
 
 src="$1"
 guard_unit="$2"
@@ -54,23 +53,4 @@ else
     cp "$src" "$dst" && chmod 644 "$dst" && echo "slynx: the traffic guard is off at boot (slynxsys → Security → Traffic switches it on)"
 fi
 
-[ -n "$DESTDIR" ] && exit 0
-
-# $1 file, $2 start|stop
-hook() {
-    f="$1"
-    if [ -L "$f" ]; then
-        echo "slynx: $f is a link, left alone"
-        return
-    fi
-    grep -q "rc.slynx-guard" "$f" 2>/dev/null && return
-    if [ ! -e "$f" ]; then
-        printf '#!/bin/sh\n' > "$f" && chmod 755 "$f"
-    fi
-    printf '\n# the slynx traffic guard (on while rc.slynx-guard is executable)\nif [ -x /etc/rc.d/rc.slynx-guard ]; then\n  /etc/rc.d/rc.slynx-guard %s\nfi\n' "$2" >> "$f" \
-        && echo "slynx: $f now ${2}s the traffic guard"
-    [ -x "$f" ] || echo "slynx: $f isn't executable, so the system doesn't run it (chmod +x it for the guard at boot)"
-}
-hook /etc/rc.d/rc.local start
-hook /etc/rc.d/rc.local_shutdown stop
 exit 0

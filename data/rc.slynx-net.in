@@ -4,7 +4,7 @@
 # Copyright (C) 2026 overcatbe
 #
 # On at boot while this file is executable (off unless you switch it on: slynxsys → Network → Also at
-# boot). rc.local runs it (the slynx install adds the line). NetworkManager starts before, as always:
+# boot). rc.local runs it (switching it on there writes the lines). NetworkManager starts before, as always:
 # slynx-net takes over from it. In the background, so the boot doesn't wait.
 
 NET=@BINDIR@/slynx-net

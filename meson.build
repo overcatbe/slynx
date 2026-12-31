@@ -118,7 +118,7 @@ slynxsys_exe = executable('slynxsys', 'apps/slynxsys/main.c', 'apps/slynxsys/for
 # everything slynx needs root for, in one program: slynx-roothelper, through pkexec; polkit tells its jobs
 # apart by the first argument (data/polkit/org.slynx.root.policy)
 slynx_roothelper_exe = executable('slynx-roothelper', 'apps/roothelper/main.c', 'apps/roothelper/power.c', 'apps/roothelper/proc.c',
-  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/roothelper/pam.c', 'apps/roothelper/framecap.c', 'apps/roothelper/timezone.c', 'apps/roothelper/xkb.c', 'apps/roothelper/file.c', 'apps/roothelper/net.c', 'apps/roothelper/user.c', 'apps/totp/totp.c',
+  'apps/roothelper/cifs.c', 'apps/roothelper/sshd.c', 'apps/roothelper/pam.c', 'apps/roothelper/framecap.c', 'apps/roothelper/timezone.c', 'apps/roothelper/xkb.c', 'apps/roothelper/file.c', 'apps/roothelper/net.c', 'apps/roothelper/rclocal.c', 'apps/roothelper/user.c', 'apps/totp/totp.c',
   'apps/roothelper/disk.c', 'apps/slynxsys/svcroot.c', 'apps/slynxsys/svc.c', 'apps/slynxsys/browsers.c',
   'apps/slynxsys/fw.c', 'lib/json.c', include_directories : include_directories('lib'),
   dependencies : [dependency('libparted'), dependency('libcrypto')], install : true,
@@ -135,11 +135,11 @@ slynxdroid_exe = executable('slynxdroid', 'apps/droid/main.c', 'apps/droid/http.
 install_data('apps/droid/page.html', install_dir : get_option('datadir') / 'slynx' / 'slynxdroid')
 # the traffic guard (apps/guard): slynx-guardd watches every new outgoing connection (root, through
 # pkexec: data/polkit/org.slynx.guard.policy); slynxtraffic shows who talks to where
-slynx_guardd_exe = executable('slynx-guardd', 'apps/guard/guardd.c', 'apps/guard/look.c',
+slynx_guardd_exe = executable('slynx-guardd', 'apps/guard/guardd.c', 'apps/guard/look.c', 'apps/roothelper/rclocal.c',
   dependencies : [dependency('libnetfilter_queue')], install : true, install_dir : get_option('libexecdir'))
 configure_file(input : 'data/polkit/org.slynx.guard.policy.in', output : 'org.slynx.guard.policy',
   configuration : { 'LIBEXECDIR' : libexecdir }, install : true, install_dir : '/usr/share/polkit-1/actions')
-# on at boot (Slackware): /etc/rc.d/rc.slynx-guard + its lines in rc.local, put there by tools/guard-boot
+# on at boot (Slackware): /etc/rc.d/rc.slynx-guard, put there by tools/guard-boot; its lines in rc.local come when it's switched on
 guard_rc = configure_file(input : 'data/rc.slynx-guard.in', output : 'rc.slynx-guard',
   configuration : { 'LIBEXECDIR' : libexecdir })
 # and on systemd: the guard's and the firewall's units (tools/guard-boot installs them only there)

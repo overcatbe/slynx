@@ -34,6 +34,7 @@
  * Only the first packet of a connection comes here, not the traffic itself: a download is one
  * line. */
 #define _GNU_SOURCE
+#include "../roothelper/rclocal.h"
 #include "guard.h"
 #include <arpa/inet.h>
 #include <errno.h>
@@ -502,21 +503,26 @@ static int systemctl(const char *a, const char *b)
 /* on or off at boot: on systemd the unit enabled or not; on Slackware rc.slynx-guard (tools/guard-boot)
  * executable or not, a link or a file that isn't root's left alone. Neither: nothing. */
 #define GUARD_RC "/etc/rc.d/rc.slynx-guard"
-static void at_boot(int on)
+static int at_boot(int on)                      /* 1 done, or there's nothing to switch */
 {
     if (by_systemd()) {
-        if (!systemctl(on ? "enable" : "disable", NULL))
+        int ok = systemctl(on ? "enable" : "disable", NULL);
+        if (!ok)
             fprintf(stderr, "slynx-guardd: systemctl couldn't %s slynx-guard.service\n", on ? "enable" : "disable");
-        return;
+        return ok;
     }
+    if (on && !rc_local_line("rc.slynx-guard"))
+        return 0;
     int fd = open(GUARD_RC, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     struct stat st;
     if (fd < 0)
-        return;
-    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == 0)
-        if (fchmod(fd, on ? (st.st_mode | 0111) & 07777 : st.st_mode & 07666) != 0)
-            fprintf(stderr, "slynx-guardd: couldn't switch %s %s\n", GUARD_RC, on ? "on" : "off");
+        return errno == ENOENT;
+    int ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == 0 &&
+             fchmod(fd, on ? (st.st_mode | 0111) & 07777 : st.st_mode & 07666) == 0;
+    if (!ok)
+        fprintf(stderr, "slynx-guardd: couldn't switch %s %s\n", GUARD_RC, on ? "on" : "off");
     close(fd);
+    return ok;
 }
 
 int main(int argc, char **argv)
@@ -551,8 +557,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "slynx-guardd: needs root\n");
             return 1;
         }
-        at_boot(!strcmp(argv[2], "on"));
-        return 0;
+        return !at_boot(!strcmp(argv[2], "on"));
     }
     if (argc > 2 && (!strcmp(argv[1], "--never") || !strcmp(argv[1], "--allow"))) {
         if (geteuid() != 0) {

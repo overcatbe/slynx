@@ -39,6 +39,7 @@
  *   OpenBSD    rcctl start|stop|restart|enable|disable NAME
  *   systemd    systemctl start|stop|restart|enable|disable NAME */
 #define _GNU_SOURCE
+#include "../roothelper/rclocal.h"
 #include "svc.h"
 #include "browsers.h"
 #include "fw.h"
@@ -584,6 +585,8 @@ int sys_root(int argc, char **argv)
             fprintf(stderr, "slynx-roothelper: no %s\n", p);
             return 1;
         }
+        if (on && !rc_local_line(name))
+            return 1;
         if (!runact)
             return chmod(p, on ? (st.st_mode | 0755) : (st.st_mode & ~0111)) == 0 ? 0 : 1;
         /* Slackware's rc.httpd calls reloading "graceful" */

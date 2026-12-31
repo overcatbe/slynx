@@ -11,10 +11,10 @@
 # Slackware's way (rc.d):
 #  1. /etc/rc.d/rc.slynx-net: put there not executable (off) the first time. When it is
 #     already there, only its text is renewed: on or off stays what it was.
-#  2. rc.local runs it: the line is added once, if it's missing; nothing else in the file is touched.
+#  2. rc.local runs it: slynx writes those lines when it's switched on at boot (apps/roothelper/rclocal.c),
+#     nothing is written here.
 #
-# Into a package folder (DESTDIR set: a SlackBuild) only step 1 runs, inside it; the package's
-# doinst.sh adds the rc.local line on the machine. Neither systemd nor Slackware: nothing.
+# Into a package folder (DESTDIR set: a SlackBuild) step 1 runs inside it. Neither systemd nor Slackware: nothing.
 
 src="$1"
 unit="$2"
@@ -44,17 +44,4 @@ else
     cp "$src" "$dst" && chmod 644 "$dst"
 fi
 
-[ -n "$DESTDIR" ] && exit 0
-
-f=/etc/rc.d/rc.local
-if [ -L "$f" ]; then
-    echo "slynx: $f is a link, left alone"
-    exit 0
-fi
-grep -q "rc.slynx-net" "$f" 2>/dev/null && exit 0
-if [ ! -e "$f" ]; then
-    printf '#!/bin/sh\n' > "$f" && chmod 755 "$f"
-fi
-printf '\n# slynx-net runs the network (on while rc.slynx-net is executable)\nif [ -x /etc/rc.d/rc.slynx-net ]; then\n  /etc/rc.d/rc.slynx-net start\nfi\n' >> "$f" \
-    && echo "slynx: $f now starts slynx-net (while it's switched on in slynxsys → Network)"
 exit 0

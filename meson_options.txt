@@ -8,7 +8,7 @@ option('autostartdir', type : 'string', value : '/etc/xdg/autostart',
 # the fun languages (extras/languages: Pirate, Pirate (salty), Wizard, Wienerisch, LOLCAT): not
 # installed unless asked, as millerX keeps them out of its package
 # how the traffic guard starts at boot: auto (the install looks: systemd's units, or Slackware's
-# rc.slynx-guard and rc.local), or systemd (a package: the units go into /usr/lib/systemd/system, the
+# rc.slynx-guard), or systemd (a package: the units go into /usr/lib/systemd/system, the
 # package turns them on; nothing in /etc/rc.d)
 option('init', type : 'combo', choices : ['auto', 'systemd'], value : 'auto',
        description : 'auto (the install decides) or systemd (packages: units in /usr/lib/systemd/system)')

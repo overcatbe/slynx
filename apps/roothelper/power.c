@@ -11,7 +11,7 @@
  *   charge-limit-boot N      on at boot too, with N (slynxsys → Power → Also at boot): N into
  *                            /etc/slynx/charge-limit, and slynx-charge-limit.service enabled (systemd)
  *                            or /etc/rc.d/rc.slynx-charge-limit executable (Slackware: tools/charge-boot
- *                            puts it there and its line into rc.local). The administrator's password
+ *                            puts it there, rclocal.c its lines into rc.local). The administrator's password
  *                            (org.slynx.root.charge-limit-boot).
  *   charge-limit-boot off    off at boot: the file away, the unit disabled or the rc script not executable
  *   charge-limit-boot apply  at boot, from the unit or the rc script (root already): the number from
@@ -28,6 +28,7 @@
 #include <unistd.h>
 
 #include "roothelper.h"
+#include "rclocal.h"
 
 #define LIMIT_FILE "/etc/slynx/charge-limit"
 #define LIMIT_RC "/etc/rc.d/rc.slynx-charge-limit"
@@ -132,7 +133,8 @@ static int rc_mode(int on)
 
 static int at_boot(int on)
 {
-    return by_systemd() ? systemctl(on ? "enable" : "disable") : rc_mode(on);
+    return by_systemd() ? systemctl(on ? "enable" : "disable")
+                        : (!on || rc_local_line("rc.slynx-charge-limit")) && rc_mode(on);
 }
 
 int charge_limit(int argc, char **argv)

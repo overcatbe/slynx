@@ -25,42 +25,10 @@ preserve_perms() {
 # the traffic guard: off (not executable) the first time; after that on or off stays as it was
 [ -e etc/rc.d/rc.slynx-guard.new ] && preserve_perms etc/rc.d/rc.slynx-guard.new
 
-# rc.local starts it and rc.local_shutdown stops it: the lines are added once, if they're missing;
-# nothing else in those files is touched. They only do something while rc.slynx-guard is there and
-# executable, so after removepkg they're harmless (README: how to take them out).
-slynx_hook() {
-  f="$1"
-  [ -L "$f" ] && return
-  grep -q "rc.slynx-guard" "$f" 2>/dev/null && return
-  if [ ! -e "$f" ]; then
-    printf '#!/bin/sh\n' > "$f"
-    chmod 755 "$f"
-  fi
-  printf '\n# the slynx traffic guard (on while rc.slynx-guard is executable)\nif [ -x /etc/rc.d/rc.slynx-guard ]; then\n  /etc/rc.d/rc.slynx-guard %s\nfi\n' "$2" >> "$f"
-}
-slynx_hook etc/rc.d/rc.local start
-slynx_hook etc/rc.d/rc.local_shutdown stop
-
-# the battery's charge limit at boot (slynxsys → Power → Also at boot): off the first time, then as it
-# was; rc.local runs it, the line added once, harmless while the script isn't executable
+# the battery's charge limit and slynx-net at boot: the same way. rc.local isn't touched here: slynx writes
+# its lines there when one of the three is switched on at boot in slynxsys
 [ -e etc/rc.d/rc.slynx-charge-limit.new ] && preserve_perms etc/rc.d/rc.slynx-charge-limit.new
-if [ ! -L etc/rc.d/rc.local ] && ! grep -q "rc.slynx-charge-limit" etc/rc.d/rc.local 2>/dev/null; then
-  if [ ! -e etc/rc.d/rc.local ]; then
-    printf '#!/bin/sh\n' > etc/rc.d/rc.local
-    chmod 755 etc/rc.d/rc.local
-  fi
-  printf '\n# the battery'"'"'s charge limit, set by slynx (on while rc.slynx-charge-limit is executable)\nif [ -x /etc/rc.d/rc.slynx-charge-limit ]; then\n  /etc/rc.d/rc.slynx-charge-limit start\nfi\n' >> etc/rc.d/rc.local
-fi
-
-# slynx-net at boot (slynxsys → Network → Also at boot): the same way
 [ -e etc/rc.d/rc.slynx-net.new ] && preserve_perms etc/rc.d/rc.slynx-net.new
-if [ ! -L etc/rc.d/rc.local ] && ! grep -q "rc.slynx-net" etc/rc.d/rc.local 2>/dev/null; then
-  if [ ! -e etc/rc.d/rc.local ]; then
-    printf '#!/bin/sh\n' > etc/rc.d/rc.local
-    chmod 755 etc/rc.d/rc.local
-  fi
-  printf '\n# slynx-net runs the network (on while rc.slynx-net is executable)\nif [ -x /etc/rc.d/rc.slynx-net ]; then\n  /etc/rc.d/rc.slynx-net start\nfi\n' >> etc/rc.d/rc.local
-fi
 
 # slynx's own rc.firewall from before the rename calls slynxsys-root, which is gone (the firewall
 # stayed off at boot): ours (the "# slynx firewall" line) gets the new name, its mode kept;

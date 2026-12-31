@@ -4,9 +4,10 @@
  *   network slynx-net        slynx-net takes over from NetworkManager, until the restart
  *   network networkmanager   and gives back
  *   network boot-on | boot-off   at boot too: slynx-net.service enabled (systemd), or
- *                            /etc/rc.d/rc.slynx-net executable (Slackware: tools/net-boot puts it there
- *                            and its line into rc.local). NetworkManager starts first, as always. */
+ *                            /etc/rc.d/rc.slynx-net executable (Slackware: tools/net-boot puts it there,
+ *                            rclocal.c its lines into rc.local). NetworkManager starts first, as always. */
 #include "roothelper.h"
+#include "rclocal.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -52,7 +53,8 @@ int network(int argc, char **argv)
     }
     if (!strcmp(what, "boot-on") || !strcmp(what, "boot-off")) {
         int on = !strcmp(what, "boot-on");
-        int ok = access("/run/systemd/system", F_OK) == 0 ? systemctl(on ? "enable" : "disable") : rc_mode(on);
+        int ok = access("/run/systemd/system", F_OK) == 0 ? systemctl(on ? "enable" : "disable")
+                                                              : (!on || rc_local_line("rc.slynx-net")) && rc_mode(on);
         if (!ok)
             fprintf(stderr, "couldn't switch slynx-net %s at boot\n", on ? "on" : "off");
         return !ok;

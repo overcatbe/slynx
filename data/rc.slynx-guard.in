@@ -4,8 +4,8 @@
 # Copyright (C) 2026 overcatbe
 #
 # On at boot while this file is executable (off unless you switch it on: slynxsys → Security →
-# Traffic → On at boot, or chmod +x): rc.local starts it, rc.local_shutdown stops it (the slynx
-# install adds both lines). The never list (/etc/slynx-guard/never) is read again at every start.
+# Traffic → On at boot): rc.local starts it, rc.local_shutdown stops it (switching it on there writes
+# the lines). The never list (/etc/slynx-guard/never) is read again at every start.
 
 GUARDD=@LIBEXECDIR@/slynx-guardd
 

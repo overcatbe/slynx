@@ -33,12 +33,12 @@ Written by the installation:
 file: /etc/rc.d/rc.slynx-guard | traffic guard, not executable: off
 file: /etc/rc.d/rc.slynx-charge-limit | charge limit at boot, not executable: off
 file: /etc/rc.d/rc.slynx-net | slynx-net at boot, not executable: off
-file: /etc/rc.d/rc.local, rc.local_shutdown | a block for each of them, without effect while they are off
 file: slynx-guard.service, slynx-firewall.service, slynx-charge-limit.service, slynx-net.service | with systemd, not enabled
 file: common-auth, common-password, common-session in /etc/pam.d | Debian only: one optional line each for the keyring
 
 Written in slynxsys after the root password:
 
+file: /etc/rc.d/rc.local, rc.local_shutdown | Slackware: a few lines for the traffic guard, the charge limit, slynx-net, when it is switched on at boot; without effect while it is off
 file: /etc/slynx/firewall.conf, /etc/rc.d/rc.firewall | firewall
 file: /etc/slynx-guard/never, /var/log/slynx-guard.log | traffic guard
 file: /etc/slynx/net/, /var/log/slynx-net.log | slynx-net: saved networks, VPNs with their keys
