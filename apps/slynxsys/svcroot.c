@@ -289,8 +289,8 @@ static int wireguard(int argc, char **argv)
         int ok = fd >= 0 && write(fd, buf, got) == (ssize_t) got && fsync(fd) == 0;
         if (fd >= 0)
             ok &= close(fd) == 0;
-        int there = ok && link(tmp, p) != 0 && errno == EEXIST;     /* never over another one */
-        ok = ok && !there && access(p, F_OK) == 0;
+        int linked = ok && link(tmp, p) == 0, there = ok && !linked && errno == EEXIST;     /* never over another one */
+        ok = linked;
         unlink(tmp);
         if (there)
             fprintf(stderr, "slynx-roothelper: %s is there already\n", p);

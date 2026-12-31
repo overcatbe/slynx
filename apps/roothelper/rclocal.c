@@ -63,7 +63,7 @@ static int put_before(const char *path, long at, const char *text, const struct 
     }
     if (ok && !at)                              /* it begins with the exit: no "#!" line, not a script to touch */
         ok = 0;
-    ok = ok && n == 0 && fchown(out, st->st_uid, st->st_gid) == 0 && fchmod(out, st->st_mode & 07777) == 0 && fsync(out) == 0;
+    ok = ok && n == 0 && pos >= at && fchown(out, st->st_uid, st->st_gid) == 0 && fchmod(out, st->st_mode & 07777) == 0 && fsync(out) == 0;
     if (in >= 0)
         close(in);
     if (out >= 0 && close(out) != 0)

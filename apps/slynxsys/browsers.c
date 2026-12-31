@@ -465,8 +465,11 @@ static int moz_root(const Browser *b, int k, const char *home, const char *conf,
 {
     if (k && !b->moved)
         return 0;
+    char first[900];
+    struct stat x, y;
+    snprintf(first, sizeof first, "%s/%s", home ? home : ".", b->config);
     snprintf(out, n, "%s/%s", k ? conf : home ? home : ".", k ? b->moved : b->config);
-    return 1;
+    return !k || stat(first, &x) != 0 || stat(out, &y) != 0 || x.st_dev != y.st_dev || x.st_ino != y.st_ino;    /* one a link to the other: once */
 }
 
 static int moz_list(const Browser *b, const char *base, Ext *out, int n, int max)

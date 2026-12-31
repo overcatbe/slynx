@@ -365,7 +365,7 @@ static void job_done(SxApp *a, int code, const char *out, void *d)
 {
     T.job = 0;
     *NOT_AT_BOOT = 0;
-    const char *end = d && !code ? strstr(out, "\n" GUARD_NOT_AT_BOOT) : NULL, *why = end;
+    const char *end = d && !code && out ? strstr(out, "\n" GUARD_NOT_AT_BOOT) : NULL, *why = end;
     while (why && why > out && why[-1] != '\n')
         why--;
     if (end)                                /* other lines there are no failure (rc.local_shutdown, "already running") */
