@@ -16,6 +16,7 @@ The downloads, with the full lists, are on the
 
 ### Fixed
 
+- slynx builds on Slackware 15.0 again. Before, AIchatSX needed glibc 2.36 (arc4random).
 - AIcoveSX: web pages up to 20 MB are read. Before, only up to 3 MB, the front page of CNN was too big.
 - slynxsys, AI: a server built with -DGGML_CUDA=1 is shown as CUDA, as with =ON. The same for Vulkan and ROCm. Before, as CPU (random_guy).
 - NVIDIA: cards are recognised more easily, load, temperature & memory may be missing. Before, one missing value & the card wasn't shown.

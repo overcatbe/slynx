@@ -44,6 +44,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/prctl.h>
+#include <sys/random.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -1197,7 +1198,12 @@ static int free_shade(void)
         if (!used[s] && near > far)
             far = near, best = s;
     }
-    return best ? best : 1 + (int) arc4random_uniform(SHADES - 1);
+    if (best)
+        return best;
+    unsigned r = 0;
+    if (getrandom(&r, sizeof r, 0) != (ssize_t) sizeof r)
+        r = (unsigned) getpid();
+    return 1 + (int) (r % (SHADES - 1));
 }
 
 static int far_shade(const char *name, const char *pc)

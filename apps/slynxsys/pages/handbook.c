@@ -18,6 +18,7 @@
  *   [words > doc:millersx]     a link: doc: another page, page: a page of slynxsys, https://… the browser
  *
  * A new page needs only its file: one that isn't in GROUPS below is a program, with its icon. In English only. */
+#define _GNU_SOURCE
 #include "../sys.h"
 #include <ctype.h>
 #include <dirent.h>

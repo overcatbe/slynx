@@ -13,6 +13,7 @@
  * program does, not the theme's look), bound to their controls (form_setting_*); Apply writes the
  * file and the open program takes them over at once. A program's own
  * "Settings…" opens slynxsys here, on its tab (slynxsys --page desktop/programs/millersx). */
+#define _GNU_SOURCE
 #include "../sys.h"
 #include "../keyset.h"
 #include "../../edit/keys.h"

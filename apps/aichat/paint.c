@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/random.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -596,7 +597,10 @@ int paint_attach(const char *src, char *full, size_t fn, char *rel, size_t rn, c
     mkdir(pdir, 0700);
     int out = -1;
     for (int tries = 0; tries < 16 && out < 0; tries++) {
-        snprintf(rel, rn, "pictures/%ld-%08x.%s", (long) time(NULL), arc4random(), ext);
+        unsigned r = 0;                         /* O_EXCL below: a name that's taken is tried anew */
+        if (getrandom(&r, sizeof r, 0) != (ssize_t) sizeof r)
+            r = (unsigned) getpid() + (unsigned) tries;
+        snprintf(rel, rn, "pictures/%ld-%08x.%s", (long) time(NULL), r, ext);
         if (snprintf(full, fn, "%s/%s", DIR_, rel) >= (int) fn)
             break;
         out = open(full, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
