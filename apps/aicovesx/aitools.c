@@ -958,14 +958,21 @@ static int other_address(Call *c, int code)
     return 1;
 }
 
+#define NO_PAGE ": the page can't be read: "
+
 /* a page that can't be had: why, for the model and (short) for the chat's line */
 static char *no_page(Call *c, const char *why)
 {
     char *r = NULL;
     snprintf(c->note, sizeof c->note, "reading: %.450s (%s)", c->asked, why);
-    if (asprintf(&r, "%s: the page can't be read: %s.", c->asked, why) < 0)
+    if (asprintf(&r, "%s" NO_PAGE "%s.", c->asked, why) < 0)
         return strdup("The page couldn't be read.");
     return r;
+}
+
+int aitools_not_read(const char *result)       /* a page that was read begins with [its address */
+{
+    return result && *result != '[' && strstr(result, NO_PAGE) != NULL;
 }
 
 static char *page_result(Call *c, int code, const char *out)

@@ -10,6 +10,7 @@ The downloads, with the full lists, are on the
 - slynxnews: news from RSS & Atom feeds as cards, by categories, with a search & votes: ▲ more, ▼ less from a medium in a category. Fetched on this computer, every 3 hours by cron. Off at first, slynxsys → Programs → slynxnews switches it on. There: the categories, their links on or off, the votes, new links. The list is feeds.json in ~/.local/share/slynx/news.
 - AIcoveSX: Read slynxnews in a persona's window. The persona searches the collected news by words, category & days, in chats & jobs, and opens their links. Off at first.
 - AIcoveSX: without a search server (SearXNG) no web search is offered to a persona, it opens only links from slynxnews and from the user. Before, every search ended in an error.
+- AIcoveSX, jobs: a page that couldn't be read isn't opened again in the same run, and under the answer AIcoveSX itself lists the links that were read and those that weren't: "Read: …", "Not read: …". After three requests for such a link or for one the model made up, it has to answer. Before, such a job could go on without end.
 
 ### Fixed
 

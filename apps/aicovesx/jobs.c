@@ -601,6 +601,18 @@ static void job_fit(SxJson **req, SxJson **msgs, char **tool_sum, int *no_tools,
     }
 }
 
+/* a link a line behind the answer: "- Read: https://…" */
+static void links_under(Buf *b, const char *links, const char *line)
+{
+    for (const char *l = links ? links : ""; *l; l += strcspn(l, "\n") + 1) {
+        char one[2000], whole[2200];
+        snprintf(one, sizeof one, "%.*s", (int) strcspn(l, "\n"), l);
+        snprintf(whole, sizeof whole, line, one);
+        buf_puts(b, "\n- ");
+        buf_puts(b, whole);
+    }
+}
+
 static int answering(char *out, size_t n)
 {
     Buf b = { 0 };
@@ -815,6 +827,9 @@ int job_run(const char *persona_id, const char *job_id)
         buf_puts(&found, j.task);
         Buf given = { 0 };                  /* without a search of the web only these: the task's, slynxnews' */
         buf_puts(&given, j.task);
+        Buf refused = { 0 };                /* pages that couldn't be read, one a line: not opened again in this run */
+        Buf opened = { 0 };                 /* pages it really read, one a line */
+        int useless = 0;                    /* links asked for again after that, or made up: at the third it has to answer */
         while (!answer && !*err) {        /* no fixed number of rounds: the context ends it (job_fit) */
             char *mt = sx_json_write(msgs, 0);     /* the messages so far (with the tools' answers) */
             sx_json_set(req, "messages", mt ? sx_json_parse(mt, (size_t) -1, NULL) : sx_json_new_array());
@@ -844,19 +859,27 @@ int job_run(const char *persona_id, const char *job_id)
                     const char *name = sx_json_str(sx_json_get(fn, "name")), *args = sx_json_str(sx_json_get(fn, "arguments"));
                     char pic[200] = "", url[2000] = "";
                     char *result;
-                    if (name && !strcmp(name, "read_web_page"))
+                    if (name && !strcmp(name, "read_web_page")) {
                         aitools_page_url(args, url, sizeof url);
+                        useless += !*url;   /* no address at all */
+                    }
                     if (name && (files_is_tool(name) || machines_is_tool(name)))
                         looked = 1;
                     if (aitools_is_web(name) && !pages)     /* never offered: off is off */
                         result = strdup("The web is switched off.");
-                    else if (aitools_is_web(name) && !searches && (!*url || !aitools_url_in(url, given.s)))
+                    else if (aitools_is_web(name) && !searches && (!*url || !aitools_url_in(url, given.s))) {
+                        useless += *url != 0;
                         result = strdup(!*url ? "There is no web search here."
                                               : "Not opened: only links from read_slynxnews or from the task are opened.");
-                    else if (*url && looked && !aitools_url_in(url, found.s))    /* main.c asks you; here is nobody to ask */
+                    } else if (*url && looked && !aitools_url_in(url, found.s)) {    /* main.c asks you; here is nobody to ask */
+                        useless++;
                         result = strdup("Not opened: you have read files or a machine, so only addresses from the task or "
                                         "from web_search are opened.");
-                    else if (files_is_write(name)) {     /* nobody here to ask: as AIcove, not approved */
+                    } else if (*url && refused.s && aitools_url_in(url, refused.s)) {
+                        useless++;
+                        if (asprintf(&result, "%s: not opened again, it couldn't be read before.", url) < 0)
+                            result = strdup("Not opened again, it couldn't be read before.");
+                    } else if (files_is_write(name)) {     /* nobody here to ask: as AIcove, not approved */
                         char *answer, *title = NULL, *message = NULL;
                         FilesWrite *fw = files_prepare(&p, name, args ? args : "{}", &answer, &title, &message);
                         result = fw ? files_commit(fw, 0) : answer;
@@ -883,6 +906,15 @@ int job_run(const char *persona_id, const char *job_id)
                         result = aitools_run_now(p.dir, where, p.lora, name ? name : "", args ? args : "{}", pic,
                                                  sizeof pic);
                     }
+                    if (*url && !(refused.s && aitools_url_in(url, refused.s)) && aitools_not_read(result)) {
+                        useless += !aitools_url_in(url, found.s);
+                        buf_puts(&refused, url);
+                        buf_puts(&refused, "\n");
+                    }
+                    if (*url && result && *result == '[' && !(opened.s && aitools_url_in(url, opened.s))) {
+                        buf_puts(&opened, url);
+                        buf_puts(&opened, "\n");
+                    }
                     if (news_is_tool(name) && result && p.news) {
                         buf_puts(&given, "\n");
                         buf_puts(&given, result);
@@ -907,6 +939,12 @@ int job_run(const char *persona_id, const char *job_id)
                     start_model(&p, j.model, running, sizeof running, err, sizeof err);
                 if (!*err)
                     job_fit(&req, &msgs, &tool_sum, &no_tools, system);
+                if (useless >= 3 && !no_tools) {
+                    SxJson *r = without_key(req, "tools");
+                    sx_json_free(req);
+                    req = r;
+                    no_tools = 1;
+                }
             } else if (text && *text) {
                 answer = strdup(text);
             } else {
@@ -921,6 +959,26 @@ int job_run(const char *persona_id, const char *job_id)
         free(system);
         free(found.s);
         free(given.s);
+        if (answer && pages) {              /* what it read and what not: the program says it, not the model */
+            Buf whole = { 0 };
+            buf_puts(&whole, answer);
+            buf_puts(&whole, "\n");
+            /* TRANSLATORS: under a job's answer: a web page the persona read; %s = its link */
+            links_under(&whole, opened.s, _("Read: %s"));
+            if (!opened.s) {
+                buf_puts(&whole, "\n- ");
+                /* TRANSLATORS: under a job's answer: the persona opened no web page */
+                buf_puts(&whole, _("Read: nothing"));
+            }
+            /* TRANSLATORS: under a job's answer: a web page the persona couldn't read; %s = its link */
+            links_under(&whole, refused.s, _("Not read: %s"));
+            if (whole.s) {
+                free(answer);
+                answer = whole.s;
+            }
+        }
+        free(opened.s);
+        free(refused.s);
         used_now();
     }
     j.last_run = time(NULL);

@@ -22,6 +22,7 @@ void aitools_run(SxApp *app, const char *dir, const char *where, const char *lor
 int aitools_url_in(const char *url, const char *text);
 /* the address of a read_web_page call, as it would be opened ("" none) */
 void aitools_page_url(const char *args, char *out, size_t n);
+int aitools_not_read(const char *result);       /* read_web_page's answer: the page couldn't be read */
 int aitools_is_web(const char *name);
 /* where a picture is until it's painted, for the status line ("box is busy …"; "": it's being painted) */
 void aitools_on_say(void (*say)(const char *text));
