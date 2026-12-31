@@ -236,25 +236,25 @@ static void sec_add(const char *full)
         snprintf(SEC[N_SEC++], sizeof SEC[0], "%.159s", full);
 }
 
-/* built from the same source, as far as the names say: kernel-huge-5.15.227 & kernel-source-5.15.227, glibc-2.33 &
- * aaa_glibc-solibs-2.33 (one version, one word), xorg-server-xephyr & xorg-server-xwayland (two words) */
+/* built from the same source, as far as the names say: one version & one first word (kernel-huge-5.15.227 &
+ * kernel-source-5.15.227; every python-… & perl-… has that word, it says nothing) or one name in the other (glibc-2.33 &
+ * aaa_glibc-solibs-2.33). xorg-server's parts have versions of their own */
 static int same_source(const char *a, const char *b)
 {
     char na[160], nb[160];
     name_of(a, na, sizeof na), name_of(b, nb, sizeof nb);
     size_t la = strlen(na), lb = strlen(nb), wa = strcspn(na, "-"), wb = strcspn(nb, "-");
-    if (!la || !lb)
+    if (!la || !lb || a[la] != '-' || b[lb] != '-')
         return 0;
-    if (na[wa] && nb[wb]) {
-        size_t ta = wa + 1 + strcspn(na + wa + 1, "-"), tb = wb + 1 + strcspn(nb + wb + 1, "-");
-        if (ta == tb && !strncmp(na, nb, ta))
-            return 1;
-    }
+    if (!strncmp(na, "xorg-server", 11) && !strncmp(nb, "xorg-server", 11))
+        return 1;
     const char *va = a + la + 1, *vb = b + lb + 1;
     size_t n = strcspn(va, "-");
     if (n != strcspn(vb, "-") || strncmp(va, vb, n))
         return 0;
-    return (wa == wb && !strncmp(na, nb, wa)) || strstr(na, nb) || strstr(nb, na);
+    if (wa == wb && !strncmp(na, nb, wa))
+        return strncmp(na, "python-", 7) && strncmp(na, "python3-", 8) && strncmp(na, "perl-", 5);
+    return strstr(na, nb) || strstr(nb, na);
 }
 
 /* the ChangeLog often names several packages in a row & writes the text under the last one. It is for those built with
