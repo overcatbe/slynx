@@ -14,6 +14,7 @@
  * written as local wall time (whole days as VALUE=DATE). */
 #define _GNU_SOURCE
 #include "cal.h"
+#include "winzones.h"
 #include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
@@ -176,6 +177,15 @@ static int zone_known(const char *tz)
     return access(p, R_OK) == 0;
 }
 
+/* the usual name for Windows' one ("Eastern Standard Time" → America/New_York), else tz itself */
+static const char *zone_name(const char *tz)
+{
+    for (size_t i = 0; i < sizeof WINZONES / sizeof *WINZONES; i++)
+        if (!strcasecmp(tz, WINZONES[i][0]))
+            return WINZONES[i][1];
+    return tz;
+}
+
 static time_t in_zone(const char *tz, struct tm *t)    /* t as wall time in zone tz */
 {
     const char *old = getenv("TZ");
@@ -242,11 +252,12 @@ static int when_parse(const char *params, const char *v, long *day, int *min, in
             prev--;
         slash = *prev == '/' ? prev + 1 : prev;
     }
+    const char *zone = zone_name(slash);
     time_t at;
     if (v[strlen(v) - 1] == 'Z')
         at = timegm(&tm);
-    else if (*tz && zone_known(slash))
-        at = in_zone(slash, &tm);
+    else if (*tz && zone_known(zone))
+        at = in_zone(zone, &tm);
     else {                                  /* wall time, as it is */
         *day = cal_day(y, mo, d), *min = h * 60 + mi;
         return 1;
