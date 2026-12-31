@@ -404,19 +404,68 @@ static int put(char *buf, size_t *len, size_t cap, const char *a, const char *b)
     return 1;
 }
 
-/* the word that begins at p has a space in it, from quotes or a backslash */
-static int spaced(const char *p)
+/* a quote in Exec: '…' only where a word or a value begins (after = or :) and when it ends again: Bob's is a name */
+static int opens(const char *start, const char *p)
 {
+    if (*p == '"')
+        return 1;
+    return *p == '\'' && (p == start || strchr("=:\"'", p[-1])) && strchr(p + 1, '\'');
+}
+
+/* the word at p is (a part of) a command: the file's name in it ("x; rm …") would be run as one. A space in it, from
+ * quotes or a backslash; a sign only shells know; after=1: it follows a -c, there a few more count */
+static int command(const char *p, int after)
+{
+    const char *start = p;
+    if (!strncmp(p + (*p == '"' || *p == '\''), "--command=", 10))      /* su's, a terminal's */
+        return 1;
     for (char in = 0; *p && (in || (*p != ' ' && *p != '\t')); p++) {
-        if (*p == ' ' || *p == '\t')
-            return 1;
-        if (*p == '\\' && p[1] && in != '\'') {
-            if (*++p == ' ' || *p == '\t')
-                return 1;
-        } else if (in ? *p == in : *p == '"' || (*p == '\'' && strchr(p + 1, '\'')))
+        if (*p == '\\' && p[1] && in != '\'')
+            p++;
+        else if (in ? *p == in : opens(start, p)) {
             in = in ? 0 : *p;
+            continue;
+        }
+        if (strchr(" \t\n;|<>`$", *p) || (after && strchr("&()'\"{}", *p)))
+            return 1;
     }
     return 0;
+}
+
+/* what the arguments so far say about the next one: 0 nothing, 1 after a -c (python3 -c), 2 a shell's command. A shell has it
+ * anywhere among its letters (-c, -lc, -cx), and more options may stand between (sh -c -e -- "…", bash -c -o pipefail "…") */
+static int after_c(char *const *v, int n)
+{
+    static const char *const SHELLS[] = { "su", "runuser", "sh", "bash", "rbash", "dash", "ash", "zsh", "ksh", "mksh", "oksh", "yash",
+                                          "fish", "csh", "tcsh" };
+    enum { NONE, SHELL, SU, COMMAND } at = NONE;    /* a shell's options; su's, a user's name among them; the command is next */
+    for (int i = 0; i < n; i++) {
+        const char *w = v[i], *base = strrchr(w, '/') ? strrchr(w, '/') + 1 : w;
+        int option = (*w == '-' || *w == '+') && w[1];
+        if (at == COMMAND && !option) {
+            at = NONE;                      /* there it is; its arguments may name another shell (exec "$@") */
+            continue;
+        }
+        for (size_t k = 0; at != COMMAND && k < sizeof SHELLS / sizeof *SHELLS; k++)
+            if (!strcmp(base, SHELLS[k])) {
+                at = k < 2 ? SU : SHELL;
+                base = NULL;
+                break;
+            }
+        if (!base || at == NONE)
+            continue;
+        if (!strcmp(w, "--command") || (option && w[1] != '-' && strchr(w, 'c')))
+            at = COMMAND;
+        else if (at == SHELL && !option)
+            at = NONE;                      /* a script: a -c behind it is its own */
+        if ((option && w[1] != '-' && (w[strlen(w) - 1] | 32) == 'o') || !strcmp(w, "--rcfile") || !strcmp(w, "--init-file"))
+            i++;                            /* these take a word of their own */
+    }
+    if (at == COMMAND)
+        return 2;
+    const char *last = n ? v[n - 1] : "";
+    size_t l = strlen(last);
+    return l > 1 && last[0] == '-' && last[1] != '-' && last[l - 1] == 'c';
 }
 
 /* Exec as arguments. One that doesn't fit whole (a very long Name, path or word) gives an empty
@@ -435,9 +484,8 @@ char **sx_program_argv(const SxProgram *a, const char *file)
         char buf[8192];
         size_t len = 0;
         int quoted = 0, code_only = 0;      /* quoted: 1 in "…", 2 in '…' */
-        /* the file, but never into a word with a space in it: sh -c "foo %f" is a command, the file's name ("x; rm …") would
-         * become a part of it. It's added at the end then */
-        const char *with = spaced(p) ? NULL : file;
+        /* the file, but never into a command (sh -c "foo %f"): it's added at the end then */
+        const char *with = after_c(v, n) == 2 || command(p, after_c(v, n)) ? NULL : file, *start = p;
         while (*p && (quoted || (*p != ' ' && *p != '\t'))) {
             if (len >= sizeof buf - 2) {
                 toolong = 1;
@@ -446,7 +494,7 @@ char **sx_program_argv(const SxProgram *a, const char *file)
             if (*p == '"' && quoted != 2) {
                 quoted = !quoted;
                 p++;
-            } else if (*p == '\'' && (quoted == 2 || (!quoted && strchr(p + 1, '\'')))) {  /* one alone is a letter: it's */
+            } else if (*p == '\'' && (quoted == 2 || (!quoted && opens(start, p)))) {
                 quoted = quoted ? 0 : 2;
                 p++;
             } else if (*p == '\\' && p[1] && quoted != 2) {     /* outside quotes too: Wine's "C:\\users\\…\\Start\ Menu" */
@@ -476,8 +524,8 @@ char **sx_program_argv(const SxProgram *a, const char *file)
         if (toolong)
             break;
         buf[len] = 0;
-        if (len == 0 && code_only)
-            continue;
+        if (len == 0 && code_only && !(file && after_c(v, n) == 2))   /* sh -c %f: an empty command stays, or the file added at the */
+            continue;                                                /* end would stand in its place */
         if (n + 2 >= cap) {
             cap *= 2;
             v = realloc(v, cap * sizeof *v);
@@ -485,8 +533,10 @@ char **sx_program_argv(const SxProgram *a, const char *file)
         v[n++] = strdup(buf);
     }
     if (file && !used && n) {
-        if (n + 2 >= cap)
-            v = realloc(v, (cap += 2) * sizeof *v);
+        if (n + 3 >= cap)
+            v = realloc(v, (cap += 3) * sizeof *v);
+        if (after_c(v, n) == 2)             /* sh -c, and nothing behind it */
+            v[n++] = strdup("");
         v[n++] = strdup(file);
     }
     v[n] = NULL;
