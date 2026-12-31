@@ -27,6 +27,8 @@ Read the [wiki](https://github.com/overcatbe/slynx/wiki).
 > - **slynxterm**: a long line over several rows is copied as one line (thanks, MDKDIO & SCerovec)
 > - **slynxnav**: Show all in alphabetical order, capitals no longer first (thanks, MDKDIO)
 > - **AI servers**: CUDA, NVIDIA cards & servers in other folders are recognised (thanks, random_guy)
+> - **Laptops**: two batteries count together, touchpads with the synaptics driver work
+> - **Workspaces**: from the last one to the first & back
 > - **Slackware 15.0**: slynx builds there again, rc.local is only written when something is switched on at boot
 >
 > **New in 0.6.2:**
