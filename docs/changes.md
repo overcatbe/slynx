@@ -18,6 +18,7 @@ The downloads, with the full lists, are on the
 
 ### Fixed
 
+- slynx-keyring: its question comes to the front when a program needs a password. Before, it could stay hidden behind another window, the program waited.
 - slynxnews: articles of a category that is no longer in the list don't stay under All for good.
 - AIcoveSX: a chat in which a persona has read mails stays without Web, also when its access to the mails is taken away. A new chat has Web as usual.
 - AIcoveSX: the files for comparing an old & a new text are in the persona's folder, no longer in a temporary one.

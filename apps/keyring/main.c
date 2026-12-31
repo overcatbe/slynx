@@ -427,8 +427,12 @@ static void on_cancel(SxWidget *wd, void *data)
 
 static void ask(void)
 {
-    if (W.win || !A)
+    if (!A)
         return;
+    if (W.win) {                        /* open already, perhaps behind another window: a program waits for it */
+        sx_window_present(W.win);
+        return;
+    }
     W.creating = !kr_exists();
     W.win = sx_window_new(A, _("slynx-keyring"), 330, W.creating ? 187.5 : 150, 285, 135, NULL, NULL, NULL);
     W.text = sx_para_new(W.win, W.creating
