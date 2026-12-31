@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 overcatbe */
-/* slynxnews for a persona that may read it (newstool.c) */
+/* slynxnews for a persona, with its switch on in the chat or the job (newstool.c) */
 #ifndef AICOVESX_NEWSTOOL_H
 #define AICOVESX_NEWSTOOL_H
 #include "slynx.h"

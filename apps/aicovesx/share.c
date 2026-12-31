@@ -364,7 +364,7 @@ static int ex_build(SxApp *app)
     c.files[0] = c.machines[0] = c.models[0] = c.pictures_server[0] = c.voice_server[0] = 0;   /* this machine's */
     if (!ex_with_voice())
         c.voice[0] = 0;
-    c.machine_commands = c.mail = c.news = 0;
+    c.machine_commands = c.mail = 0;
     c.look[0] = 0;                      /* looks don't go along: it paints with its LoRA there */
     if (lora == LORA_NONE)
         c.lora[0] = 0;
@@ -707,7 +707,7 @@ static void do_import(SxWidget *w, void *data)
     /* Look only: no rights, whatever the zip says; the user's models; its voice only when it came */
     snprintf(p.name, sizeof p.name, "%s", name);
     p.files[0] = p.machines[0] = p.models[0] = p.voice[0] = p.pictures_server[0] = p.voice_server[0] = 0;
-    p.mail = p.news = 0;
+    p.mail = 0;
     if (*I.voice_in && I.get_voice && sx_check_get(I.get_voice))
         im_voice(p.dir, name, p.voice, sizeof p.voice);
     p.machine_commands = 0;

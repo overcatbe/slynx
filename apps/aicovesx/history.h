@@ -11,7 +11,9 @@
 /* the chat as it is into its file (file "": a new one, its name written back); 0 = done.
  * An empty chat writes nothing. */
 /* the tools a chat (or a job) may use: TOOL_* bits; as text "web, pictures" */
-enum { TOOL_WEB = 1, TOOL_PICTURES = 2, TOOL_VOICE = 4 };
+enum { TOOL_WEB = 1, TOOL_PICTURES = 2, TOOL_VOICE = 4,
+       TOOL_NEWS = 1 << 9 };                    /* what slynxnews has collected, and its links; bits 3 to 8: below */
+extern const int TOOL_BITS[4];                  /* Web, Pictures, Voice, slynxnews: in the order the windows show them */
 /* a chat's own settings ride in the same number: thinking (set, and on or off), length and style
  * (0: as the persona has it, else LENGTHS / STYLES in main.c from 1) */
 enum { CHAT_THINK_SET = 8, CHAT_THINK_ON = 16 };

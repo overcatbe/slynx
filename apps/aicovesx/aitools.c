@@ -872,6 +872,15 @@ static int persona_paints(const char *dir, const char *lora, int me, PaintAsk *a
     return look;
 }
 
+/* the chat's line for a page: read or not, why (or what's odd about it) behind it, "" none */
+static void page_note(Call *c, int read, const char *url, const char *why)
+{
+    char u[460], line[540];
+    snprintf(u, sizeof u, "%.450s", url);
+    snprintf(line, sizeof line, read ? _("Read: %s") : _("Not read: %s"), u);
+    snprintf(c->note, sizeof c->note, *why ? "%s (%.50s)" : "%s", line, why);
+}
+
 /* what it needs: 1 ready to go, 0 not one of ours (result says why) */
 static int prepare(Call *c, const char *name, const char *args, char *why, size_t wn)
 {
@@ -894,13 +903,13 @@ static int prepare(Call *c, const char *name, const char *args, char *why, size_
         const char *u = sx_json_str(sx_json_get(a, "url"));
         c->part = (int) sx_json_int(sx_json_get(a, "part"), 1);
         c->kind = K_PAGE;
-        snprintf(c->note, sizeof c->note, "reading: %s", u ? u : "");
+        page_note(c, 0, u ? u : "", "");
         if (!u || !web_address(u, c->url, sizeof c->url, &c->guessed)) {
             snprintf(why, wn, "Not a web address.");
-            snprintf(c->note, sizeof c->note, "reading: %.500s (not a web address)", u ? u : "");
+            page_note(c, 0, u ? u : "", "not a web address");
         } else if (looks_like_file(c->url)) {
             snprintf(why, wn, "That's a file (a picture or such), not a page: it can't be read.");
-            snprintf(c->note, sizeof c->note, "reading: %.500s (a file, not a page)", c->url);
+            page_note(c, 0, c->url, "a file, not a page");
         } else {
             snprintf(c->asked, sizeof c->asked, "%s", c->url);
             ok = 1;
@@ -964,7 +973,7 @@ static int other_address(Call *c, int code)
 static char *no_page(Call *c, const char *why)
 {
     char *r = NULL;
-    snprintf(c->note, sizeof c->note, "reading: %.450s (%s)", c->asked, why);
+    page_note(c, 0, c->asked, why);
     if (asprintf(&r, "%s" NO_PAGE "%s.", c->asked, why) < 0)
         return strdup("The page couldn't be read.");
     return r;
@@ -1029,9 +1038,9 @@ static char *page_result(Call *c, int code, const char *out)
             free(r);
             r = more;
         }
-        snprintf(c->note, sizeof c->note, "reading: %.450s (hardly any words: it needs JavaScript)", url);
+        page_note(c, 1, url, "hardly any words: it needs JavaScript");
     } else
-        snprintf(c->note, sizeof c->note, "reading: %.500s", url);
+        page_note(c, 1, url, "");
     links_free(&l);
     free(text);
     free(html);

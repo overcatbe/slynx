@@ -19,7 +19,6 @@
  *     voice-server: voice-s2pro        the voice server: none of the two, as in slynxsys → AI → Defaults
  *     files: read                      this machine's files: read, or write (each change asks you first)
  *     mail: 100                       slynxmail's newest 100 mails, only to read; no web for it then
- *     slynxnews: read                 the news slynxnews has collected, and their links
  *     machines: here, box, server     the machines it may reach: here = this one, the others Hosts in
  *                                      ~/.ssh/config; it looks there, nothing more
  *     handbook: yes                    it knows slynx's Handbook, always the installed one (knowledge.c)
@@ -211,8 +210,7 @@ static const char *read_head(const char *text, Persona *p, PersonaSettings *s, B
                 p->mail = n < 0 ? 0 : n > 1000 ? 1000 : n;
                 used = 1;
             } else if (p && !strcmp(key, "slynxnews")) {
-                p->news = !strcmp(value, "read");
-                used = 1;
+                used = 1;               /* a chat's and a job's own switch now: the line goes with the next save */
             } else if (p && !strcmp(key, "machines")) {
                 snprintf(p->machines, sizeof p->machines, "%s", value);
                 used = 1;
@@ -616,8 +614,6 @@ int persona_save(const Persona *p)
     }
     if (p->mail > 0)
         buf_putf(&b, "mail: %d\n", p->mail);
-    if (p->news)
-        buf_puts(&b, "slynxnews: read\n");
     if (*p->machines) {
         buf_puts(&b, "machines: ");
         buf_puts(&b, p->machines);

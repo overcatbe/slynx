@@ -66,7 +66,7 @@ typedef struct {
     SysPage page;
     Persona ep;
     Job ej;                         /* as saved (id "" for a new one) */
-    SxWidget *name, *when, *day, *time, *every, *date, *task, *paused, *post, *tool[3], *model, *save, *revert;
+    SxWidget *name, *when, *day, *time, *every, *date, *task, *paused, *post, *tool[4], *model, *save, *revert;
     char mids[64][64], mnames[64][128];
     int n_models, loading;
     /* what waits for "Not saved": the job to show next, a new one, closing */
@@ -249,8 +249,8 @@ static void edit_fill(List *l)
     sx_textbox_set(l->task, j->task ? j->task : "");
     sx_check_set(l->paused, j->paused);
     sx_check_set(l->post, j->post);
-    for (int k = 0; k < 3; k++)
-        sx_check_set(l->tool[k], j->tools & (1 << k));
+    for (int k = 0; k < 4; k++)
+        sx_check_set(l->tool[k], (j->tools & TOOL_BITS[k]) != 0);
     int m = 0;
     for (int i = 0; i < l->n_models; i++)
         if (!strcasecmp(l->mids[i], j->model))
@@ -370,9 +370,9 @@ static int edit_save(List *l)
     j.paused = sx_check_get(l->paused);
     j.post = sx_check_get(l->post);
     j.tools = 0;
-    for (int k = 0; k < 3; k++)
+    for (int k = 0; k < 4; k++)
         if (sx_check_get(l->tool[k]))
-            j.tools |= 1 << k;
+            j.tools |= TOOL_BITS[k];
     int mi = sx_dropdown_get(l->model);
     snprintf(j.model, sizeof j.model, "%s", mi > 0 && mi <= l->n_models ? l->mids[mi - 1] : "");
     int err = job_save(&l->ep, &j);
@@ -767,12 +767,12 @@ static void build_form(List *l)
     sx_widget_on_change(l->every, edit_touched, l);
     form_row(f, _("Every"), l->every);
     form_group(f, 0);
-    const char *tnames[3] = { _("Web"), _("Pictures"), _("Voice") };
-    for (int k = 0; k < 3; k++) {
+    const char *tnames[4] = { _("Web"), _("Pictures"), _("Voice"), "slynxnews" };
+    for (int k = 0; k < 4; k++) {
         l->tool[k] = sx_check_new(win, tnames[k], 0);
         sx_widget_on_change(l->tool[k], edit_touched, l);
     }
-    form_line(f, _("Tools"), l->tool, 3);
+    form_line(f, _("Tools"), l->tool, 4);
     l->n_models = slynx_models(l->mids, l->mnames, 64);
     const char *mitems[65];
     mitems[0] = _("The persona's model");

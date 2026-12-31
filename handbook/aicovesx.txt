@@ -27,7 +27,8 @@ key: Ctrl+Q | close
 
 They apply to each message sent while they are on.
 
-- Web/links: opens links in the message first. The AI persona searches & opens pages itself; grey lines show which. Without a link a model that can't call tools gets one search with the message. Off: no connection
+- Web/links: opens links in the message first. The AI persona searches & opens pages itself; grey lines show which: Read or Not read. Without a link a model that can't call tools gets one search with the message. Off: no connection. Without a search server (SearXNG) there is no web search, then it opens only links from the user
+- slynxnews: the AI persona searches the news slynxnews has collected on this computer, by words, category & days. It opens the links of these entries & links from the user, no others: not those inside an article, none it made up. Web/links can stay off. Below the answer: Read or Not read with each link, "Read: nothing" if it searched the news but opened no page. It also works for an AI persona with access to mails, which never searches the web
 - Pictures: the AI persona writes the prompt & calls make_picture once for an answer. Requires a model that can call tools
 - Voice: the answer is read aloud
 - Thinking: the model thinks first, shown folded above the answer
@@ -78,7 +79,6 @@ An AI persona has no access to files, machines or mails until the user allows it
 
 set: Files | no access; own folder only (read own folder & chats, write knowledge & notes); read; read, and write after a question each time | no access
 set: Mail | No access, Newest 100, Newest 200 | No access
-set: News | Read slynxnews: the news collected by slynxnews | off
 set: Machines | this machine, hosts from ~/.ssh/config | none
 set: May | Look only; Look, and commands after your yes: each one is confirmed | Look only
 
@@ -90,13 +90,11 @@ Once an AI persona has read files or a machine in a chat, it asks before it open
 
 Mail gives read access to the newest mails of all mailboxes in [slynxmail > doc:slynxmail], without Sent, Drafts, Junk, Trash. It works in chats & in jobs, slynxmail doesn't have to be open. Mails can't be sent, changed or deleted, they stay unread. Links are passed on only as the name of the site. Web/links is off for this AI persona: a mail could otherwise make it send something to the internet.
 
-Read slynxnews lets the persona search the news slynxnews has collected on this computer, by words, category & days, in chats & in jobs. It opens the links of these entries & links from the user, no others: not those inside an article, none it made up. Web/links can stay off. This also counts for a persona with access to mails: it opens these links, but never searches the web.
-
-Without a search server (SearXNG) there is no web search: Web/links then opens only links from the user.
-
 == Jobs
 
 Tasks run by cron: daily, weekly, hourly, every few minutes or hours, once. Each run is a chat, a notification appears when it is done. If no model is running, the job starts one; a running one is used as it is.
+
+Tools: Web, Pictures, Voice & slynxnews, as the switches below the field. With Web or slynxnews the links that were read & those that weren't are listed below the answer. A page that couldn't be read isn't opened again in the same run.
 
 Post the result in AIchatSX: the answer & its pictures also appear in AIchatSX, in Main, as a message of the persona, on linked machines & [the phone > doc:aichatsx] as well. Ticked sessions read the message. If AIchatSX is closed, the result is only a chat here. Off by default.
 

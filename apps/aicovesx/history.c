@@ -8,7 +8,7 @@
  *   {
  *     "title": "…",                         a name you gave it (kept when the chat is written again)
  *     "model": "…",                         the model that answered a job's run (a note on top; kept)
- *     "tools": ["web", "pictures", "voice"], "thinking": "on", "length": "short", "style": "story",
+ *     "tools": ["web", "pictures", "voice", "slynxnews"], "thinking": "on", "length": "short", "style": "story",
  *     "mode": "Columnist"                   the persona's mode in this chat
  *                                           its own settings (none: as the persona has them)
  *     "story": [ { "text": "…", "covers": 36, "digest": "…", "edited": false, "made": "…" } … ]
@@ -116,13 +116,14 @@ void history_resolve(const Persona *p, const char *file, char *out, size_t n)
 }
 
 /* ---- writing ---- */
-static const char *const TOOL_NAMES[] = { "web", "pictures", "voice" };
+static const char *const TOOL_NAMES[] = { "web", "pictures", "voice", "slynxnews" };
+const int TOOL_BITS[4] = { TOOL_WEB, TOOL_PICTURES, TOOL_VOICE, TOOL_NEWS };
 
 void tools_text(int tools, char *out, size_t n)
 {
     *out = 0;
-    for (int i = 0; i < 3; i++)
-        if (tools & (1 << i)) {
+    for (int i = 0; i < 4; i++)
+        if (tools & TOOL_BITS[i]) {
             size_t l = strlen(out);
             snprintf(out + l, n - l, "%s%s", l ? ", " : "", TOOL_NAMES[i]);
         }
@@ -131,9 +132,9 @@ void tools_text(int tools, char *out, size_t n)
 int tools_parse(const char *text)
 {
     int t = 0;
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 4; i++)
         if (strstr(text, TOOL_NAMES[i]))
-            t |= 1 << i;
+            t |= TOOL_BITS[i];
     return t;
 }
 
@@ -370,10 +371,10 @@ int history_save(const Persona *p, char file[CHAT_FILE], SxWidget *chat, int too
     const char *model = sx_json_str_or(sx_json_get(old, "model"), "");
     if (*model)                         /* a job run's model stays with it */
         sx_json_set(d, "model", sx_json_new_string(model));
-    if (tools & 7) {
+    if (tools & (TOOL_WEB | TOOL_PICTURES | TOOL_VOICE | TOOL_NEWS)) {
         SxJson *t = sx_json_new_array();
-        for (int i = 0; i < 3; i++)
-            if (tools & (1 << i))
+        for (int i = 0; i < 4; i++)
+            if (tools & TOOL_BITS[i])
                 sx_json_push(t, sx_json_new_string(TOOL_NAMES[i]));
         sx_json_set(d, "tools", t);
     }

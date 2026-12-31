@@ -769,9 +769,9 @@ int job_run(const char *persona_id, const char *job_id)
         sx_json_push(msgs, m);
         sx_json_set(req, "stream", sx_json_new_bool(0));
         int web = (j.tools & TOOL_WEB) && p.mail <= 0;      /* with the mails: no web */
-        int pages = web || p.news, searches = web && aitools_can_search();
+        int news = (j.tools & TOOL_NEWS) != 0, pages = web || news, searches = web && aitools_can_search();
         SxJson *defs = aitools_defs((j.tools & ~TOOL_WEB) | (web ? TOOL_WEB : pages ? AITOOLS_PAGES : 0));
-        SxJson *nt = news_tools(p.news);
+        SxJson *nt = news_tools(news);
         for (int i = 0; i < (int) sx_json_len(nt); i++) {
             if (!defs)
                 defs = sx_json_new_array();
@@ -894,7 +894,7 @@ int job_run(const char *persona_id, const char *job_id)
                     else if (p.mail > 0 && mail_is_tool(name))
                         result = mail_run_now(p.mail, name, args);
                     else if (news_is_tool(name))
-                        result = p.news ? news_run_now(args) : strdup("You may not read slynxnews.");
+                        result = news ? news_run_now(args) : strdup("You may not read slynxnews.");
                     else if (knowledge_is_tool(name))
                         result = knowledge_run(&p, name, args ? args : "{}");
                     else
@@ -915,7 +915,7 @@ int job_run(const char *persona_id, const char *job_id)
                         buf_puts(&opened, url);
                         buf_puts(&opened, "\n");
                     }
-                    if (news_is_tool(name) && result && p.news) {
+                    if (news_is_tool(name) && result && news) {
                         buf_puts(&given, "\n");
                         buf_puts(&given, result);
                         buf_puts(&found, "\n");

@@ -82,7 +82,7 @@ static struct {
     int chosen;                     /* a persona has been chosen (at the start: nobody) */
     char (*files)[CHAT_FILE];       /* each persona's chat: its file in chats/ ("" not saved yet) */
     int *tools;                     /* each persona's chat: the tools it may use (TOOL_*) */
-    SxWidget *tool_btn[4];          /* Web/links, Pictures, Voice, Thinking: lit when on (for the chat shown) */
+    SxWidget *tool_btn[5];          /* Web/links, Pictures, Voice, Thinking, slynxnews: lit when on (for the chat shown) */
     SxWidget *len_drop, *style_drop;    /* the chat's length and style ("Length", "Style": as set) */
     SxWidget *mode_drop;                /* its mode ("Mode": none); there only when the persona has modes */
     char mode_names[MODES_MAX][MODE_NAME];
@@ -1299,7 +1299,7 @@ static void on_done(const char *error, void *data)
     }
     /* a server started without its model's own template takes no tools: Web and Pictures the plain way then */
     if (error && strstr(error, "--jinja") && !A.no_calls && !A.rounds && !A.stopped &&
-        ((A.tools[A.stream_of] & (TOOL_WEB | TOOL_PICTURES)) || A.p[A.stream_of].news)) {
+        (A.tools[A.stream_of] & (TOOL_WEB | TOOL_PICTURES | TOOL_NEWS))) {
         A.no_calls = 1;
         chat_remove(A.chats[A.stream_of], A.answer);
         if (A.web_log)                  /* your link is read already */
@@ -1335,6 +1335,19 @@ static void web_keep(const char *kind, const char *what, const char *found)
     if (!A.web_log)
         A.web_log = sx_json_new_array();
     sx_json_push(A.web_log, w);
+}
+
+/* this answer searched slynxnews and read no page */
+static int nothing_read(void)
+{
+    int news = 0;
+    for (size_t i = 0; i < sx_json_len(A.web_log); i++) {
+        const SxJson *o = sx_json_at(A.web_log, i);
+        news |= sx_json_get(o, "news") != NULL;
+        if (sx_json_get(o, "page") && *sx_json_str_or(sx_json_get(o, "found"), "") == '[')
+            return 0;
+    }
+    return news;
 }
 
 /* the answer is over: tidy up, save, Send again */
@@ -1378,6 +1391,8 @@ static void end_answer(const char *error)
             chat_remove(chat, you);
         }
     }
+    if (!empty && nothing_read())        /* the news searched, no page of them read: seen at once */
+        chat_add(chat, CHAT_INFO, _("Read: nothing"));
     if (error) {
         chat_add(chat, CHAT_NOTE, error);
         tell("%s", error);
@@ -1472,8 +1487,11 @@ static long made_seed(SxWidget *chat, int i)
 /* Web is on in its chat; never for one that reads your mails: what a stranger wrote to you could send it somewhere */
 static int web_on(int who) { return (A.tools[who] & TOOL_WEB) && A.p[who].mail <= 0; }
 
-/* it may open pages: Web is on, or it reads slynxnews (then only links it was given: given()) */
-static int pages_on(int who) { return web_on(who) || A.p[who].news; }
+/* it reads slynxnews: its switch is on in its chat */
+static int news_on(int who) { return (A.tools[who] & TOOL_NEWS) != 0; }
+
+/* it may open pages: Web is on, or slynxnews (then only links it was given: given()) */
+static int pages_on(int who) { return web_on(who) || news_on(who); }
 
 /* it searches the web itself: then it opens what it finds, too */
 static int searches(int who) { return web_on(who) && aitools_can_search(); }
@@ -2733,7 +2751,7 @@ static void tool_done(char *result, const char *note, const char *picture, void 
     const char *tool = sx_json_str(sx_json_get(asked, "name"));
     if (tool && (files_is_tool(tool) || machines_is_tool(tool)))    /* kept with the chat: from now on (looked) */
         made_put(chat, A.answer, "looked", sx_json_new_bool(1));
-    if (news_is_tool(tool) && result) {
+    if (news_is_tool(tool) && result && news_on(A.stream_of)) {
         SxJson *a = sx_json_parse(sx_json_str_or(sx_json_get(asked, "arguments"), "{}"), (size_t) -1, NULL);
         web_keep("news", sx_json_str(sx_json_get(a, "words")), result);
         sx_json_free(a);
@@ -2747,8 +2765,12 @@ static void tool_done(char *result, const char *note, const char *picture, void 
         sx_json_free(a);
         made_put(chat, A.answer, "search", sx_json_copy(A.web_log));
     }
+    int there = 0;                  /* the same page again (its next part): one line for it */
+    for (int i = A.answer + 1; note && aitools_is_web(tool) && i < chat_count(chat); i++)
+        there |= chat_who(chat, i) == CHAT_INFO && !strcmp(chat_text(chat, i), note);
     if (note && *note) {
-        chat_add(chat, CHAT_INFO, note);
+        if (!there)
+            chat_add(chat, CHAT_INFO, note);
         tell("%s", note);
     }
     if (A.call_paints) {            /* done painting, made or not */
@@ -3022,7 +3044,7 @@ static void next_call(void)
             return;
         }
         if (news_is_tool(name)) {           /* the collected news: slynxnews searches its own list */
-            if (!A.p[A.stream_of].news) {
+            if (!news_on(A.stream_of)) {
                 tool_done(strdup("You may not read slynxnews."), NULL, NULL, NULL);
                 return;
             }
@@ -3553,7 +3575,7 @@ static SxJson *tools_for(int who)
     SxJson *defs = files_tools(A.p[who].files), *parts[5] = { machines_tools(A.p[who].machines, A.p[who].machine_commands),
                                                               A.look_up ? knowledge_tools() : NULL,
                                                               A.no_calls ? NULL : aitools_defs(t), mail_tools(A.p[who].mail),
-                                                              A.no_calls ? NULL : news_tools(A.p[who].news) };
+                                                              A.no_calls ? NULL : news_tools(news_on(who)) };
     SxJson *look = defs && model_sees() ? files_look_tool(A.p[who].files) : NULL;     /* eyes and files: pictures too */
     if (look)
         sx_json_push(defs, look);
@@ -4269,9 +4291,9 @@ static void answer_go(int who)
     A.answer = chat_add(chat, CHAT_MODEL, "");
     A.bring_back = llama_running(NULL, 0) != 0;     /* here: back after its picture and voice if they need */
     SxJson *on = sx_json_new_array();   /* what it's made with: the switches as they are now */
-    static const char *const ON[] = { "web", "pictures", "voice" };
-    for (int b = 0; b < 3; b++)
-        if (A.tools[who] & (1 << b))
+    static const char *const ON[] = { "web", "pictures", "voice", "slynxnews" };
+    for (int b = 0; b < 4; b++)
+        if (A.tools[who] & TOOL_BITS[b])
             sx_json_push(on, sx_json_new_string(ON[b]));
     made_put(chat, A.answer, "on", on);
     if (A.web_for == who && A.web_log)  /* and what the web gave it, in order */
@@ -4532,11 +4554,11 @@ static void tool_clicked(SxWidget *w, void *d)
     if (k == 3)                     /* thinking: the chat's own from now on */
         A.tools[A.cur] = (A.tools[A.cur] & ~CHAT_THINK_ON) | CHAT_THINK_SET | (((Pill *) w)->on ? CHAT_THINK_ON : 0);
     else if (((Pill *) w)->on)
-        A.tools[A.cur] |= 1 << k;
+        A.tools[A.cur] |= TOOL_BITS[k > 3 ? 3 : k];
     else
-        A.tools[A.cur] &= ~(1 << k);
+        A.tools[A.cur] &= ~TOOL_BITS[k > 3 ? 3 : k];
     save_settings();
-    static const char *const NAMES[] = { N_("Web/links"), N_("Pictures"), N_("Voice"), N_("Thinking") };
+    static const char *const NAMES[] = { N_("Web/links"), N_("Pictures"), N_("Voice"), N_("Thinking"), "slynxnews" };
     tell(((Pill *) w)->on ? _("%s on for this chat") : _("%s off for this chat"), _(NAMES[(int) (intptr_t) d]));
 }
 
@@ -4636,9 +4658,9 @@ static int thinks(int who)
 static void show_tools(void)
 {
     int on = A.np && A.chosen;
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 5; k++) {
         sx_widget_show(A.tool_btn[k], on && (k || A.p[A.cur].mail <= 0));     /* reads your mails: no web */
-        pill_set(A.tool_btn[k], on && (k < 3 ? (A.tools[A.cur] & (1 << k)) != 0 : thinks(A.cur)));
+        pill_set(A.tool_btn[k], on && (k == 3 ? thinks(A.cur) : (A.tools[A.cur] & TOOL_BITS[k > 3 ? 3 : k]) != 0));
     }
     sx_widget_show(A.len_drop, on);
     sx_widget_show(A.style_drop, on);
@@ -5408,8 +5430,9 @@ static void layout(SxWindow *w, void *d)
     right -= p;                     /* so far the tools and lists may go */
     SxWidget *drop[] = { A.len_drop, A.style_drop, A.mode_drop };
     int drops = A.mode_drop->visible ? 3 : 2, ddw = sx_pt(A.app, 97.5), fw = sx_pt(A.app, 82.5);
-    int tool_w[4], tool_h[4], all = 0;
-    for (int k = 0; k < 4; k++) {   /* Pictures and Voice with where they're made beside them */
+    int tool_w[5], tool_h[5], all = 0;
+    static const int ROW[5] = { 0, 4, 1, 2, 3 };    /* slynxnews beside Web/links */
+    for (int k = 0; k < 5; k++) {   /* Pictures and Voice with where they're made beside them */
         sx_widget_size(A.tool_btn[k], &tool_w[k], &tool_h[k]);
         if (!A.tool_btn[k]->visible)
             continue;
@@ -5426,7 +5449,8 @@ static void layout(SxWindow *w, void *d)
     }
     for (int pass = 0; pass < 2; pass++) {  /* first how many lines, then placed: the last one at the bottom */
         int tx = x, at = 0, lines = line + 1;
-        for (int k = 0; k < 4; k++) {
+        for (int o = 0; o < 5; o++) {
+            int k = ROW[o];
             if (!A.tool_btn[k]->visible)
                 continue;
             int from = (k == 1 || k == 2) && A.from_drop[k - 1]->visible, need = tool_w[k] + (from ? p / 2 + fw : 0);
@@ -5738,8 +5762,8 @@ int main(int argc, char **argv)
     sx_textbox_wrap(A.input, 1);    /* long messages go on in the next row */
     sx_widget_on_change(A.input, input_changed, NULL);
     A.send = sx_button_new(A.win, _("Send"), SX_BUTTON_ACCENT);
-    const char *tnames[4] = { _("Web/links"), _("Pictures"), _("Voice"), _("Thinking") };
-    for (int k = 0; k < 4; k++) {
+    const char *tnames[5] = { _("Web/links"), _("Pictures"), _("Voice"), _("Thinking"), "slynxnews" };
+    for (int k = 0; k < 5; k++) {
         A.tool_btn[k] = pill_new(A.win, tnames[k]);
         sx_widget_on_change(A.tool_btn[k], tool_clicked, (void *) (intptr_t) k);
     }
