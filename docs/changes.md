@@ -44,7 +44,9 @@ The downloads, with the full lists, are on the
 - slynxsys, AI: whisper.cpp & stable-diffusion.cpp are found in the same places as llama.cpp, also in folders with a version in the name (random_guy). Before, only in ~/src, ~ & /opt.
 - slynxsys, AI: of several versions of llama.cpp, whisper.cpp or stable-diffusion.cpp the newest is taken. Before, the first by name.
 - AIcoveSX, jobs: a crontab that can't be read is left as it is. Before, all other lines in it could be lost.
-- slynxterm: a long line that goes on over several rows is copied as one line.
+- slynxterm: long lines flow when the window changes its width, in the scrollback too. Wider: a line broken by slynxterm comes together again; narrower: it is broken anew. Before, it stayed broken or was cut off (SCerovec).
+- slynxterm: a long line that goes on over several rows is copied as one line, after a change of the width too.
+- slynxterm: a selection stays on its text when the scrollback is full and output goes on. Before, it moved down line by line.
 - Programs & contacts are sorted alphabetically, capitals no longer come first. slynxnav, Show all: each category is one list from A to Z.
 
 ## 0.6.2

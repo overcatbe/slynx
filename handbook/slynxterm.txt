@@ -48,6 +48,8 @@ Pasted text is stripped of control characters, except tab and line breaks.
 
 Output doesn't move a scrolled-back view. Typing or pasting returns to the prompt. In less or man the wheel sends the arrow keys.
 
+Long lines flow when the window changes its width: broken by slynxterm, they come together again or are broken anew, in the scrollback too. A program that draws the screen itself (vim, less, mc) does that by itself.
+
 == Links
 
 Addresses starting with http://, https://, file:// or www. are underlined under the mouse, also across wrapped lines. Ctrl+click opens them with xdg-open.

@@ -195,11 +195,31 @@ static void clear_cells(Cell *c, int n)
         c[i] = b;
 }
 
-static void sb_push(Cell *l)
+/* Ctrl+Shift+F's bar at the bottom, like slynxedit's: Find [ ] and "Not found." (the code: further
+ * down, find_show / find_go). While it's open the terminal is that much shorter */
+static struct {
+    SxWidget *label, *entry, *note;
+    int open;
+    int have, ay, x;                    /* the last one found: its line and first cell */
+} FIND;
+
+/* the scrollback is full, its oldest line goes: what is counted from there moves up */
+static void sb_lost_one(void)
 {
     if (T.on_alt)
-        return;
-    /* cell 0 keeps the line's width: after a resize old lines are narrower or wider */
+        return;                         /* a selection there counts the program's screen */
+    if (T.sel_active || T.selecting || T.anchor) {
+        T.sel_y0--, T.sel_y1--;
+        if (T.sel_y0 < 0 || T.sel_y1 < 0)
+            T.sel_active = T.selecting = T.anchor = T.sel_y0 = T.sel_y1 = 0;
+    }
+    if (FIND.have && --FIND.ay < 0)
+        FIND.have = 0;
+}
+
+static void sb_keep(const Cell *l)
+{
+    /* cell 0 keeps the line's width: a line that fits isn't touched by a resize */
     Cell *copy = malloc(sizeof(Cell) * (T.cols + 1));
     if (!copy)
         return;                     /* no memory: this line isn't kept */
@@ -209,6 +229,7 @@ static void sb_push(Cell *l)
     if (T.sb_n == T.sb_max) {
         slot = T.sb_head;
         T.sb_head = (T.sb_head + 1) % T.sb_max;
+        sb_lost_one();
     } else {
         T.sb_n++;
     }
@@ -216,6 +237,12 @@ static void sb_push(Cell *l)
     T.sb[slot] = copy;
     if (T.view_off)                 /* keep looking at the same lines while output scrolls */
         T.view_off = T.view_off + 1 > T.sb_n ? T.sb_n : T.view_off + 1;
+}
+
+static void sb_push(Cell *l)
+{
+    if (!T.on_alt)
+        sb_keep(l);
 }
 
 /* move lines top … bot up by n (new blank lines at the bottom) */
@@ -1337,7 +1364,345 @@ static void on_pty(SxApp *app, void *data)
     }
 }
 
-/* ---- size ---- */
+/* ---- size: the lines flow ----
+ * A line longer than the window goes on in the next row, A_WRAP on the last cell says so. With another width those rows
+ * become one line again and are broken anew, in the scrollback too; a line that ended itself stays one. What has a place
+ * in the text (the cursor, a selection, the row scrolled to) moves with it.
+ * The line you type in belongs to the shell: told of the new size, it goes up as many rows as the line had, and draws it
+ * again. So its rows are only kept free. Programs that draw the screen themselves get it as it was, cut or padded. */
+enum { FLOW_ALL,                        /* plain output */
+       FLOW_SHELL,                      /* a shell waits: the cursor's line is drawn by it */
+       FLOW_FAR,                        /* perhaps a shell, behind ssh or su: as above, but nothing is taken away */
+       FLOW_KEPT };                     /* a program draws the screen (less, claude, python): only the scrollback flows */
+
+static int flow_kind(void)
+{
+    static const char *const SHELL[] = { "bash", "zsh", "fish" }, *const FAR[] = { "ssh", "mosh-client", "telnet", "su", "sudo", "doas" };
+    struct termios t;
+    char path[64], name[32] = "";
+    if (T.on_alt || T.pty <= 0 || tcgetattr(T.pty, &t) != 0 || (t.c_lflag & ICANON))
+        return FLOW_ALL;
+    pid_t pg = tcgetpgrp(T.pty);
+    snprintf(path, sizeof path, "/proc/%d/comm", (int) pg);
+    FILE *f = pg > 0 ? fopen(path, "re") : NULL;
+    if (f) {
+        if (!fgets(name, sizeof name, f))
+            *name = 0;
+        fclose(f);
+        name[strcspn(name, "\n")] = 0;
+    }
+    for (size_t i = 0; i < sizeof SHELL / sizeof *SHELL; i++)
+        if (!strcmp(name, SHELL[i]))
+            return FLOW_SHELL;
+    for (size_t i = 0; i < sizeof FAR / sizeof *FAR; i++)
+        if (!strcmp(name, FAR[i]))      /* bash & zsh want pasted text bracketed while they wait, not while a command runs */
+            return T.mode_bpaste ? FLOW_SHELL : FLOW_FAR;
+    return FLOW_KEPT;
+}
+
+typedef struct {
+    Cell **v;                           /* rows as the scrollback has them: cell 0 the width */
+    unsigned char *old;                 /* that one is an old row as it was, not a new one */
+    long n, room;
+    int failed;                         /* no memory */
+} Rows;
+
+typedef struct {
+    long row;                           /* a place in the text: before … */
+    int x;
+    long to;                            /* … and after; -1: gone */
+    int to_x;
+} Place;
+enum { P_CURSOR, P_SAVED, P_TOP, P_VIEW, P_SEL0, P_SEL1, P_FIND, PLACES };
+
+static const Cell EMPTY = { .fg = COL_DEFAULT, .bg = COL_DEFAULT };
+
+static Cell *row_new(int cols)
+{
+    Cell *o = malloc(sizeof(Cell) * (size_t) (cols + 1));
+    for (int x = 1; o && x <= cols; x++)
+        o[x] = EMPTY;
+    if (o)
+        o[0] = EMPTY, o[0].ch = (uint32_t) cols;
+    return o;
+}
+
+static void rows_add(Rows *r, Cell *row, int old)
+{
+    if (row && r->n == r->room) {
+        long room = r->room ? r->room * 2 : 1024;
+        Cell **v = realloc(r->v, sizeof *v * (size_t) room);
+        if (v)
+            r->v = v;
+        unsigned char *o = v ? realloc(r->old, (size_t) room) : NULL;
+        if (o)
+            r->old = o, r->room = room;
+    }
+    if (!row || r->n == r->room) {
+        r->failed = 1;
+        if (!old)
+            free(row);
+        return;
+    }
+    r->old[r->n] = (unsigned char) old;
+    r->v[r->n++] = row;
+}
+
+static int row_wraps(const Cell *l)
+{
+    int w = (int) l[0].ch;
+    return w > 0 && (l[w].attr & A_WRAP);
+}
+
+/* its cells that count: up to the last one written; all of a row that goes on, but the empty one a wide character left */
+static int row_len(const Cell *l)
+{
+    int w = (int) l[0].ch;
+    if (row_wraps(l))
+        return l[w].ch ? w : w - 1;
+    while (w > 0 && !l[w].ch)
+        w--;
+    return w;
+}
+
+/* rows a … b, one line, into rows of this width */
+static void flow_line(Rows *out, Cell *const *in, long a, long b, int cols, Place *p)
+{
+    Cell *o = row_new(cols);
+    int x = 0;
+    for (long i = a; i <= b; i++) {
+        const Cell *l = in[i] + 1;
+        int w = (int) in[i][0].ch, n = row_len(in[i]);
+        if (i == b && p[P_CURSOR].row == i && p[P_CURSOR].x > n)
+            n = p[P_CURSOR].x < w ? p[P_CURSOR].x : w;      /* blanks up to the cursor are text */
+        for (int c = 0; c < n; c++) {
+            int wide = c + 1 < w && l[c + 1].ch == WIDE_TAIL;
+            if (x + 1 + wide > cols) {
+                if (o) {
+                    if (x == cols && !o[cols].ch)       /* empty there means: no room for a wide one */
+                        o[cols].ch = ' ';
+                    o[cols].attr |= A_WRAP;
+                }
+                rows_add(out, o, 0);
+                o = row_new(cols);
+                x = 0;
+            }
+            for (int k = 0; k < PLACES; k++)
+                if (p[k].row == i && p[k].x == c)
+                    p[k].to = out->n, p[k].to_x = x;
+            if (o) {
+                o[x + 1] = l[c];
+                o[x + 1].attr &= (uint8_t) ~A_WRAP;
+            }
+            x++;
+        }
+        for (int k = 0; k < PLACES; k++)        /* behind the text */
+            if (p[k].row == i && p[k].x >= n)
+                p[k].to = out->n, p[k].to_x = x;
+        if (i == b && o && w > 0 && !l[w - 1].ch && !row_wraps(in[i]) && l[w - 1].bg != COL_DEFAULT)
+            for (int c = x; c < cols; c++)      /* a coloured line stays coloured to the edge */
+                o[c + 1] = l[w - 1];
+        if (i == b && o && row_wraps(in[i]) && x == cols)
+            o[cols].attr |= A_WRAP;             /* it goes on in what isn't flowed */
+    }
+    rows_add(out, o, 0);
+}
+
+/* the main screen and its scrollback for another width, the screen's height as it is. 0: no memory, nothing changed */
+static int reflow(int cols, int kind)
+{
+    int sbn = T.sb_n, rows = T.rows, old = T.cols, used = 0;
+    Pen *cur = T.on_alt ? &T.saved_alt : &T.cur;
+    int cy = cur->y < 0 ? 0 : cur->y >= rows ? rows - 1 : cur->y, cx = !T.on_alt && T.wrapnext ? old : cur->x;
+    Rows in = { 0 }, out = { 0 };
+    Cell *grid = calloc((size_t) cols * (size_t) rows, sizeof(Cell));
+    unsigned char *in_use = calloc((size_t) (sbn + rows + 1), 1);       /* goes on as it is */
+    in.v = malloc(sizeof *in.v * (size_t) (sbn + rows + 1));
+    if (!grid || !in.v || !in_use) {
+        free(grid), free(in.v), free(in_use);
+        return 0;
+    }
+    for (int i = 0; i < cols * rows; i++)
+        grid[i] = EMPTY;
+    for (int i = 0; i < sbn; i++)
+        in.v[in.n++] = T.sb[(T.sb_head + i) % T.sb_max];
+    for (int y = 0; kind != FLOW_KEPT && y < rows; y++) {
+        const Cell *l = T.screen + (size_t) y * old;
+        for (int x = 0; x < old && used <= y; x++)
+            if (l[x].ch || l[x].bg != COL_DEFAULT)
+                used = y + 1;
+    }
+    if (kind != FLOW_KEPT && used <= cy)
+        used = cy + 1;
+    for (int y = 0; y < used; y++) {
+        Cell *l = row_new(old);
+        if (!l) {
+            while (in.n > sbn)
+                free(in.v[--in.n]);
+            free(grid), free(in.v), free(in_use);
+            return 0;
+        }
+        memcpy(l + 1, T.screen + (size_t) y * old, sizeof(Cell) * (size_t) old);
+        in.v[in.n++] = l;
+    }
+    Place p[PLACES];
+    for (int k = 0; k < PLACES; k++)
+        p[k] = (Place) { -1, 0, -1, 0 };
+    if (kind != FLOW_KEPT) {
+        p[P_CURSOR] = (Place) { sbn + cy, cx, -1, 0 };
+        if (!T.on_alt)
+            p[P_SAVED] = (Place) { sbn + T.saved.y, T.saved.x, -1, 0 };
+        p[P_TOP] = (Place) { sbn, 0, -1, 0 };
+    }
+    if (T.view_off && !T.on_alt)
+        p[P_VIEW] = (Place) { sbn - T.view_off, 0, -1, 0 };
+    if (T.sel_active && !T.on_alt)
+        p[P_SEL0] = (Place) { T.sel_y0, T.sel_x0, -1, 0 }, p[P_SEL1] = (Place) { T.sel_y1, T.sel_x1, -1, 0 };
+    if (FIND.have && !T.on_alt)
+        p[P_FIND] = (Place) { FIND.ay, FIND.x, -1, 0 };
+    long own0 = -1, own1 = -1, end = in.n;      /* the line you type in */
+    if (kind == FLOW_SHELL || kind == FLOW_FAR) {
+        own0 = own1 = sbn + cy;
+        while (own0 > 0 && row_wraps(in.v[own0 - 1]))
+            own0--;
+        while (own1 + 1 < in.n && row_wraps(in.v[own1]))
+            own1++;
+        if (kind == FLOW_SHELL)
+            end = own0;
+    }
+    for (long a = 0, b; a < end; a = b + 1) {
+        int fits = 1;
+        for (b = a; ; b++) {            /* one line's rows; broken for this width already: nothing to do */
+            int goes_on = row_wraps(in.v[b]), w = (int) in.v[b][0].ch;
+            fits &= goes_on || b > a ? w == cols : row_len(in.v[b]) <= cols && (p[P_CURSOR].row != b || p[P_CURSOR].x <= cols) &&
+                    (w >= cols || in.v[b][w].ch || in.v[b][w].bg == COL_DEFAULT);       /* coloured to the edge: to the new one */
+            if (!goes_on || b + 1 >= end)
+                break;
+        }
+        int as_is = kind == FLOW_FAR && cols > old && a <= own0 && own0 <= b;       /* it goes up as many rows as before */
+        if (!fits && !as_is) {
+            flow_line(&out, in.v, a, b, cols, p);
+            continue;
+        }
+        for (long i = a; i <= b; i++) {
+            for (int k = 0; k < PLACES; k++)
+                if (p[k].row == i)
+                    p[k].to = out.n, p[k].to_x = p[k].x;
+            rows_add(&out, in.v[i], 1);
+            in_use[i] = 1;
+        }
+    }
+    if (kind == FLOW_SHELL) {
+        for (long i = end; i < in.n; i++) {
+            for (int k = 0; k < PLACES; k++)
+                if (p[k].row == i)
+                    p[k].to = k == P_SEL0 || k == P_SEL1 || k == P_FIND ? -1 : out.n + (i - own0), p[k].to_x = p[k].x;
+        }
+        for (long i = own0; i <= sbn + cy; i++)
+            rows_add(&out, row_new(cols), 0);
+    }
+    if (out.failed) {                   /* everything as it was */
+        for (long i = 0; i < out.n; i++)
+            if (!out.old[i])
+                free(out.v[i]);
+        for (long i = sbn; i < in.n; i++)
+            free(in.v[i]);
+        free(out.v), free(out.old), free(in.v), free(in_use), free(grid);
+        return 0;
+    }
+    for (long i = 0; i < in.n; i++)     /* the rows that are new ones now */
+        if (!in_use[i])
+            free(in.v[i]);
+    free(in.v), free(in_use), free(out.old);
+    /* which rows the window shows: a full one stays full, else its first row stays the first */
+    long top = out.n, at = p[P_CURSOR].to;
+    if (kind != FLOW_KEPT) {
+        top = used == rows || p[P_TOP].to < 0 ? out.n - rows : p[P_TOP].to;
+        if (out.n - top > rows)
+            top = out.n - rows;
+        if (at >= 0 && top > at)
+            top = at;
+        if (at >= 0 && at - top >= rows)
+            top = at - rows + 1;
+        if (top < 0)
+            top = 0;
+    }
+    long gone = top > T.sb_max ? top - T.sb_max : 0;        /* narrower: more rows than the scrollback keeps */
+    for (long i = 0; i < gone; i++)
+        free(out.v[i]);
+    memset(T.sb, 0, sizeof *T.sb * (size_t) T.sb_max);
+    T.sb_head = 0;
+    T.sb_n = (int) (top - gone);
+    for (long i = gone; i < top; i++)
+        T.sb[i - gone] = out.v[i];
+    for (long i = top; i < out.n; i++) {
+        int w = (int) out.v[i][0].ch;
+        if (i - top < rows)
+            memcpy(grid + (size_t) (i - top) * (size_t) cols, out.v[i] + 1, sizeof(Cell) * (size_t) (w < cols ? w : cols));
+        free(out.v[i]);
+    }
+    free(out.v);
+    if (kind == FLOW_KEPT) {
+        for (int y = 0; y < rows; y++)
+            memcpy(grid + (size_t) y * (size_t) cols, T.screen + (size_t) y * (size_t) old, sizeof(Cell) * (size_t) (old < cols ? old : cols));
+    } else if (at >= 0) {
+        int x = p[P_CURSOR].to_x;
+        cur->y = (int) (at - top);
+        cur->x = x < cols ? x : cols - 1;
+        if (!T.on_alt)
+            T.wrapnext = x == cols;
+        if (p[P_SAVED].to >= top && p[P_SAVED].to - top < rows)
+            T.saved.y = (int) (p[P_SAVED].to - top), T.saved.x = p[P_SAVED].to_x < cols ? p[P_SAVED].to_x : cols - 1;
+    }
+    free(T.screen);
+    T.screen = grid;
+    if (!T.on_alt) {
+        T.view_off = p[P_VIEW].to >= gone && p[P_VIEW].to < top ? (int) (top - p[P_VIEW].to) : 0;
+        long last = top + rows;         /* behind it: fell off the screen */
+        for (int k = P_SEL0; k <= P_FIND; k++)
+            if (p[k].to_x >= cols)
+                p[k].to_x = cols - 1;
+        if (T.sel_active && p[P_SEL0].to >= gone && p[P_SEL1].to >= gone && p[P_SEL0].to < last && p[P_SEL1].to < last) {
+            T.sel_y0 = (int) (p[P_SEL0].to - gone), T.sel_x0 = p[P_SEL0].to_x;
+            T.sel_y1 = (int) (p[P_SEL1].to - gone), T.sel_x1 = p[P_SEL1].to_x;
+        } else if (T.sel_active && (kind != FLOW_KEPT || T.sel_y0 < sbn || T.sel_y1 < sbn)) {
+            T.sel_active = T.selecting = 0;
+        } else if (T.sel_active) {      /* on the screen that was kept */
+            T.sel_y0 += T.sb_n - sbn, T.sel_y1 += T.sb_n - sbn;
+        }
+        T.anchor = 0;
+        if (p[P_FIND].to >= gone && p[P_FIND].to < last)
+            FIND.ay = (int) (p[P_FIND].to - gone), FIND.x = p[P_FIND].to_x;
+        else
+            FIND.have = 0;
+    }
+    return 1;
+}
+
+static Cell *grid_new(int cols, int rows)
+{
+    Cell *n = calloc((size_t) cols * (size_t) rows, sizeof(Cell));
+    for (int i = 0; n && i < cols * rows; i++)
+        n[i] = EMPTY;
+    return n;
+}
+
+/* a grid's rows from row "from" on into an empty one of another size, cut or padded */
+static void grid_cut(Cell *n, const Cell *g, int from, int old, int old_rows, int cols, int rows)
+{
+    for (int y = 0; g && y < rows && y + from < old_rows; y++)
+        memcpy(n + (size_t) y * (size_t) cols, g + (size_t) (y + from) * (size_t) old, sizeof(Cell) * (size_t) (cols < old ? cols : old));
+}
+
+/* what the shell wrote for the size as it is, before that changes */
+static void catch_up(void)
+{
+    unsigned char buf[65536];
+    ssize_t n;
+    for (int i = 0; T.pty > 0 && i < 16 && (n = read(T.pty, buf, sizeof buf)) > 0; i++)
+        feed(buf, (size_t) n);          /* its end is on_pty's: read says so again */
+}
+
 static void resize_grid(int cols, int rows)
 {
     if (cols < 2)
@@ -1346,47 +1711,59 @@ static void resize_grid(int cols, int rows)
         rows = 1;
     if (cols == T.cols && rows == T.rows)
         return;
-    Cell *ns = calloc((size_t) cols * rows, sizeof(Cell)), *na = calloc((size_t) cols * rows, sizeof(Cell));
-    for (int i = 0; i < cols * rows; i++)
-        ns[i] = na[i] = (Cell) { .ch = 0, .fg = COL_DEFAULT, .bg = COL_DEFAULT };
+    uint8_t *tabs = calloc((size_t) cols, 1);
+    Cell *main = grid_new(cols, rows), *alt = grid_new(cols, rows);
+    int old = T.cols, wide = old;       /* wide: the main screen's width now */
+    if (!tabs || !main || !alt) {       /* no memory: the old size stays */
+        free(tabs), free(main), free(alt);
+        return;
+    }
+    if (T.screen && cols != old) {
+        catch_up();
+        sug_line_done();
+        if (reflow(cols, flow_kind()))
+            wide = cols;
+    }
+    /* another height: the bottom stays (where the cursor usually is), rows that fall off the top go to the scrollback */
+    Pen *cur = T.on_alt ? &T.saved_alt : &T.cur;
+    int off = cur->y - (rows - 1) > 0 ? cur->y - (rows - 1) : 0, alt_off = T.on_alt && T.cur.y > rows - 1 ? T.cur.y - (rows - 1) : 0;
+    grid_cut(main, T.screen, off, wide, T.rows, cols, rows);
+    grid_cut(alt, T.on_alt ? T.alt : NULL, alt_off, old, T.rows, cols, rows);
     if (T.screen) {
-        /* keep the bottom of the old screen (where the cursor usually is); lines that fall off the
-         * top go to the scrollback */
-        int shift = T.cur.y - (rows - 1);
-        if (shift < 0)
-            shift = 0;
-        for (int y = 0; y < shift && !T.on_alt; y++)
-            sb_push(T.screen + (size_t) y * T.cols);
-        int keep_c = cols < T.cols ? cols : T.cols;
-        for (int y = 0; y < rows && y + shift < T.rows; y++) {
-            memcpy(ns + (size_t) y * cols, T.screen + (size_t) (y + shift) * T.cols, sizeof(Cell) * keep_c);
-            memcpy(na + (size_t) y * cols, T.alt + (size_t) (y + shift) * T.cols, sizeof(Cell) * keep_c);
-        }
-        T.cur.y -= shift;
+        T.cols = wide;                  /* sb_keep's width */
+        for (int y = 0; y < off && y < T.rows; y++)
+            sb_keep(T.screen + (size_t) y * (size_t) wide);
+        cur->y -= off;
+        T.saved.y -= T.on_alt ? 0 : off;
+        T.cur.y -= alt_off;
         free(T.screen), free(T.alt), free(T.tabs);
     }
-    T.screen = ns;
-    T.alt = na;
-    T.tabs = calloc(cols, 1);
+    T.screen = main;
+    T.alt = alt;
+    T.tabs = tabs;
     for (int x = 0; x < cols; x++)
         T.tabs[x] = x % 8 == 0;
-    /* scrollback lines keep their old width; drawn cut or padded */
     T.cols = cols;
     T.rows = rows;
     T.top = 0;
     T.bot = rows - 1;
+    if (cols != old && T.cur.x < cols - 1)
+        T.wrapnext = 0;
     clamp_cursor();
+    Pen *const kept[] = { &T.saved, &T.saved_alt };
+    for (int i = 0; i < 2; i++) {       /* gone back to later (ESC 8, vim's end): inside the window too */
+        kept[i]->x = kept[i]->x < 0 ? 0 : kept[i]->x >= cols ? cols - 1 : kept[i]->x;
+        kept[i]->y = kept[i]->y < 0 ? 0 : kept[i]->y >= rows ? rows - 1 : kept[i]->y;
+    }
+    int all = (T.on_alt ? 0 : T.sb_n) + rows;
+    if (T.sel_y0 >= all || T.sel_y1 >= all)     /* lower: rows below the cursor went */
+        T.sel_active = T.selecting = T.anchor = T.sel_y0 = T.sel_y1 = 0;
+    if (FIND.ay >= all)
+        FIND.have = 0;
+    CHANGED++;                          /* a link found under the mouse is somewhere else now */
     if (T.pty > 0)
         tell_size();
 }
-
-/* Ctrl+Shift+F's bar at the bottom, like slynxedit's: Find [ ] and "Not found." (the code: further
- * down, find_show / find_go). While it's open the terminal is that much shorter */
-static struct {
-    SxWidget *label, *entry, *note;
-    int open;
-    int have, ay, x;                    /* the last one found: its line and first cell */
-} FIND;
 
 static int bar_height(void)
 {
