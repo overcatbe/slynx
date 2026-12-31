@@ -87,7 +87,41 @@ static int own_address(const struct sockaddr *s)
     return (b[0] & 0xe0) != 0x20;               /* 2000::/3 is the internet, the rest isn't */
 }
 
-typedef struct { char host[300]; int port, bad; } Host;
+typedef struct { char host[300]; int port, bad; } Host;     /* bad: 1 no such name, 2 into the own network */
+
+/* curl goes through a proxy there, and that looks the name up: its own rules (an empty variable is none, HTTP_PROXY isn't
+ * read). socks4 & socks5 look up here, socks4a & socks5h there. A name that may be in no_proxy: directly */
+static int by_proxy(const char *url, const char *host)
+{
+    const char *safe = !strncasecmp(url, "https", 5) ? "https_proxy" : "http_proxy", *p = getenv(safe), *no = getenv("no_proxy");
+    if ((!p || !*p) && safe[4] == 's')
+        p = getenv("HTTPS_PROXY");
+    if (!p || !*p)
+        p = getenv("all_proxy");
+    if (!p || !*p)
+        p = getenv("ALL_PROXY");
+    if (!p || !*p || !strncasecmp(p, "socks4:", 7) || !strncasecmp(p, "socks5:", 7))
+        return 0;
+    if (!no || !*no)
+        no = getenv("NO_PROXY");
+    size_t h = strlen(host);
+    while (h && host[h - 1] == '.')
+        h--;
+    for (const char *s = no ? no : ""; *s;) {
+        s += strspn(s, ", \t");
+        size_t l = strcspn(s, ", \t"), name = strcspn(s, ":, \t");     /* "a.com:8080": the port is left out */
+        const char *t = s;
+        s += l;
+        l = name;
+        while (l && *t == '.')
+            t++, l--;
+        while (l && t[l - 1] == '.')
+            l--;
+        if (l && (*t == '*' || (l <= h && !strncasecmp(host + h - l, t, l))))
+            return 0;
+    }
+    return 1;
+}
 
 /* the name looked up once and held on to: curl goes where it was looked at, a name can't point elsewhere a moment later.
  * 0: into the own network, or nowhere. Behind a proxy the proxy looks names up */
@@ -107,7 +141,7 @@ static int name_ok(const char *url, Host **hosts, int *n, Buf *ask)
     snprintf(o->host, sizeof o->host, "%s", host);
     o->port = port;
     o->bad = 0;
-    if (getenv("https_proxy") || getenv("HTTPS_PROXY") || getenv("http_proxy") || getenv("all_proxy") || getenv("ALL_PROXY"))
+    if (by_proxy(url, host))
         return 1;
     struct addrinfo want = { .ai_socktype = SOCK_STREAM }, *all = NULL;
     Buf to = { 0 };
@@ -119,13 +153,22 @@ static int name_ok(const char *url, Host **hosts, int *n, Buf *ask)
             continue;
         buf_putf(&to, a->ai_family == AF_INET6 ? "%s[%s]" : "%s%s", to.len ? "," : "", num);
     }
+    o->bad = to.len ? 0 : all ? 2 : 1;
     if (all)
         freeaddrinfo(all);
-    o->bad = !to.len;
     if (to.len)
         buf_putf(ask, "resolve = \"%s:%d:%s\"\n", host, port, to.s);
     free(to.s);
     return !o->bad;
+}
+
+/* a host's name as names are: curl reads 127.0.0%2e1 as 127.0.0.1, and some signs of other scripts as dots and digits */
+static int odd_name(const char *url)
+{
+    char host[300];
+    int port;
+    host_of(url, host, sizeof host, &port);
+    return !*host || host[strspn(host, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._")];
 }
 
 /* an address in this computer or its own network: a stranger's feed has no business there */
@@ -189,7 +232,7 @@ static int kind_of(const char *path)
             w = 1 + (b[24] | b[25] << 8 | b[26] << 16), h = 1 + (b[27] | b[28] << 8 | b[29] << 16);
         else if (!memcmp(b + 12, "VP8L", 4))
             w = 1 + (b[21] | (b[22] & 63) << 8), h = 1 + (b[22] >> 6 | b[23] << 2 | (b[24] & 15) << 10);
-        else
+        else if (!memcmp(b + 12, "VP8 ", 4) && !memcmp(b + 23, "\x9d\x01\x2a", 3))
             w = (b[26] | b[27] << 8) & 0x3fff, h = (b[28] | b[29] << 8) & 0x3fff;
     }
     free(b);
@@ -207,13 +250,13 @@ int news_outside(const char *url, char *pin, size_t n)
 {
     Host *hosts = NULL;
     Buf line = { 0 };
-    int nh = 0, ok = !at_home(url) && name_ok(url, &hosts, &nh, &line);
+    int nh = 0, ok = !odd_name(url) && !at_home(url) && name_ok(url, &hosts, &nh, &line), nowhere = nh && hosts[0].bad == 1;
     *pin = 0;
     if (ok && line.s)                           /* resolve = "host:port:address" */
         snprintf(pin, n, "%.*s", (int) strcspn(strchr(line.s, '"') + 1, "\""), strchr(line.s, '"') + 1);
     free(hosts);
     free(line.s);
-    return ok;
+    return ok ? 1 : nowhere ? -1 : !at_home(url) && odd_name(url) ? -2 : 0;
 }
 
 int news_pictures_fetch(const SxJson *list)
@@ -256,7 +299,9 @@ int news_pictures_fetch(const SxJson *list)
             snprintf(path, sizeof path, "%s.%s", base, EXT[e]);
             have = access(path, F_OK) == 0;
         }
-        if (have || at_home(u) || strpbrk(u, "\"\\\r\n"))
+        for (size_t k = 0; k < nw && !have; k++)    /* in the list and in the archive: once */
+            have = !strcmp(want[k], base);
+        if (have || odd_name(u) || at_home(u) || strpbrk(u, "\"\\\r\n"))
             continue;
         from[nw] = strdup(u);
         want[nw++] = strdup(base);
@@ -269,7 +314,7 @@ int news_pictures_fetch(const SxJson *list)
         free(hosts);
         hosts = NULL, nh = 0, left = 0;
         for (size_t i = 0; i < nw; i++)
-            if (from[i] && !at_home(from[i]) && !strpbrk(from[i], "\"\\\r\n") && name_ok(from[i], &hosts, &nh, &names)) {
+            if (from[i] && !odd_name(from[i]) && !at_home(from[i]) && !strpbrk(from[i], "\"\\\r\n") && name_ok(from[i], &hosts, &nh, &names)) {
                 buf_putf(&ask, "url = \"%s\"\noutput = \"%s.part\"\n", from[i], want[i]);
                 left = 1;
             }

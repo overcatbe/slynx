@@ -120,6 +120,8 @@ static void categories(void)
             P.n_cats++;
         }
     }
+    if (P.tab >= P.n_cats)              /* fewer than before: changed in slynxedit */
+        P.tab = 0;
 }
 
 static int votes_of(int feed)
@@ -355,6 +357,11 @@ static void on_save(SxWidget *w, void *data)
         sys_dialog_status(W.d, _("The address begins with https:// or http://"));
         return;
     }
+    for (int i = 0; i < P.n; i++)
+        if (i != W.feed && !strcmp(P.f[i].url, url)) {
+            sys_dialog_status(W.d, _("This link is in the list already."));
+            return;
+        }
     sx_trim(name);
     if (*name && strcmp(name, f.name)) {
         news_cut(f.name, sizeof f.name, name);

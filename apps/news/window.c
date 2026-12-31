@@ -114,6 +114,10 @@ static void find(int from_top)
     snprintf(words, sizeof words, "%s", sx_entry_get(N.search));
     int kept = in_archive();
     const SxJson *from = kept ? N.archive : N.list;
+    char open_for[1100] = "";                   /* a right-click menu is open: its entry, wherever it goes now */
+    if (N.menu_card >= 0 && N.menu_card < N.n)
+        snprintf(open_for, sizeof open_for, "%s", str(sx_json_at(N.found, (size_t) N.menu_card), "url"));
+    N.menu_card = -1;
     NewsAsk q = { .words = words, .cat = cat_now(), .most = N.most, .plain = kept };
     cards_free();
     N.found = news_find(from, &q, time(NULL));
@@ -127,6 +131,8 @@ static void find(int from_top)
         const char *url = str(sx_json_at(N.found, (size_t) i), "url");
         N.card[i].vote = news_voted(voted, url);
         N.card[i].star = news_archived(N.archive, url);
+        if (*open_for && !strcmp(open_for, url))
+            N.menu_card = i;
     }
     sx_json_free(voted);
     colours();
@@ -873,7 +879,7 @@ int window_main(void)
     sx_widget_on_change(N.fetch, on_fetch, NULL);
     N.grid->base.cls = &GRID;
     N.grid->base.visible = N.grid->base.focusable = 1;
-    N.grid->hot = -1;
+    N.grid->hot = N.menu_card = -1;
     sx_window_add(N.win, &N.grid->base);
     load();
     N.win->layout = layout;

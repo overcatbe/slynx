@@ -79,7 +79,7 @@ int news_star(const SxJson *o, const char *colour);     /* colour: its medium's,
 
 /* ---- images.c ---- */
 int news_picture(const SxJson *o, char *out, size_t n);     /* its file; 0: none */
-int news_outside(const char *url, char *pin, size_t n);     /* an address on the internet, not in this computer or its network */
+int news_outside(const char *url, char *pin, size_t n);     /* 1 an address on the internet; 0 in this computer or its network; -1 no such name; -2 not a name as names are */
 int news_pictures_fetch(const SxJson *list);    /* those missing, old ones away; how many came */
 
 /* ---- window.c ---- */

@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <wctype.h>
 #include <unistd.h>
 
 static const char *str(const SxJson *o, const char *key)
@@ -257,14 +258,49 @@ static int in_word(unsigned c)
                     : c >= 0xc0 && c != 0xd7 && c != 0xf7 && !(c >= 0x2000 && c < 0x2c00) && !(c >= 0x3000 && c < 0x3040);
 }
 
+/* the next character of *s as searched for: small, without its accents ("βουλη" finds Βουλή, "malaga" Málaga) */
+static unsigned bare(const char **s)
+{
+    static const char LATIN[] = "aaaaaa.ceeeeiiii.nooooo.ouuuuy.y",         /* U+00E0 to U+00FF; a dot: stays */
+        EXT[] = "aaaaaaccccccccdd.deeeeeeeeeegggggggghh.hiiiiiiiiii..jjkk.llllll."
+                "l.lnnnnnn...oooooo..rrrrrrsssssssstttt.tuuuuuuuuuuuuwwyyyzzzzzz.";       /* U+0100 to U+017F */
+    static const unsigned GREEK[][2] = { { 0x3ac, 0x3b1 }, { 0x3ad, 0x3b5 }, { 0x3ae, 0x3b7 }, { 0x3af, 0x3b9 }, { 0x3cc, 0x3bf }, { 0x3cd, 0x3c5 },
+        { 0x3ce, 0x3c9 }, { 0x3ca, 0x3b9 }, { 0x390, 0x3b9 }, { 0x3cb, 0x3c5 }, { 0x3b0, 0x3c5 }, { 0x3c2, 0x3c3 } };
+    unsigned c = (unsigned) towlower((wint_t) next_char(s));
+    if (c >= 0xe0 && c <= 0xff)
+        c = LATIN[c - 0xe0] != '.' ? (unsigned) LATIN[c - 0xe0] : c;
+    else if (c >= 0x100 && c <= 0x17f)
+        c = EXT[c - 0x100] != '.' ? (unsigned) EXT[c - 0x100] : c;
+    for (size_t i = 0; c >= 0x390 && c <= 0x3ce && i < sizeof GREEK / sizeof *GREEK; i++)
+        if (c == GREEK[i][0]) {
+            c = GREEK[i][1];
+            break;
+        }
+    for (const char *p = *s; *p; *s = p) {      /* an accent written as a sign of its own */
+        unsigned mark = next_char(&p);
+        if (mark < 0x300 || mark > 0x36f)
+            break;
+    }
+    return c;
+}
+
+/* w at the beginning of s: what comes behind it, NULL no */
+static const char *starts(const char *s, const char *w)
+{
+    while (*w)
+        if (!*s || bare(&s) != bare(&w))
+            return NULL;
+    return s;
+}
+
 /* w stands in s: at the beginning of a word, or as a whole one; exact: capitals count */
 static int word_in(const char *s, const char *w, int whole, int exact)
 {
     size_t l = strlen(w);
     int before = 0;
     for (const char *p = s; *p;) {
-        if (!before && (exact ? !strncmp(p, w, l) : sx_fold_prefix(p, w))) {
-            const char *e = p + strnlen(p, l);
+        const char *e = before ? NULL : !exact ? starts(p, w) : !strncmp(p, w, l) ? p + l : NULL;
+        if (e) {
             if (!whole || !*e || !in_word(next_char(&e)))
                 return 1;
         }
@@ -322,9 +358,9 @@ static int question(const char *q, char w[ASKED][60])
         char *o = w[n];
         snprintf(o, sizeof w[0], "%.*s", (int) (e - b), b);
         size_t k = 1;                       /* U.K: a letter, a dot, a letter … */
-        while (k < strlen(o) && (k % 2 ? o[k] == '.' : in_word((unsigned char) o[k])))
+        while (k < strlen(o) && (k % 2 ? o[k] == '.' : (o[k] | 32) >= 'a' && (o[k] | 32) <= 'z'))
             k++;
-        if (k > 2 && k == strlen(o) && k % 2) {
+        if ((*o | 32) >= 'a' && (*o | 32) <= 'z' && k > 2 && k == strlen(o) && k % 2) {
             for (size_t x = 1; 2 * x < k; x++)
                 o[x] = o[2 * x];
             o[(k + 1) / 2] = 0;

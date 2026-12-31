@@ -13,6 +13,8 @@
 #include "../../lib/slynx.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <langinfo.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,16 +44,24 @@ static void why_not(int code, char *why, size_t n)      /* curl's exit code */
     snprintf(why, n, "%s", code == 6 ? "no such site" : code == 28 ? "no answer" : code == 63 ? "too big" : "not reached");
 }
 
+static const char *no_way(int ok)               /* news_outside's answer */
+{
+    return ok == -2 ? "write its name with xn--, as the browser copies it" : ok < 0 ? "no such site" : "leads into your own network";
+}
+
 /* the feed at url into the file body, the answer's headers into heads (NULL: not wanted); tag, since: headers to send ("").
  * A redirect is followed by hand: a feed from outside may not lead into this computer's own network, one that is there
  * itself may. The site's answer (200, 304 …), 0: why says it */
 static int download(const char *url, const char *tag, const char *since, const char *heads, const char *body, char *why, size_t wn)
 {
     char at[2000], pin[700], to[2000];
-    int outside = news_outside(url, pin, sizeof pin);
-    *pin = 0;                               /* the first address is the user's own choice */
+    int ok = news_outside(url, pin, sizeof pin), outside = ok == 1;     /* 0: in the own network, the user's own choice */
     snprintf(at, sizeof at, "%s", url);
     *why = 0;
+    if (ok < 0) {
+        snprintf(why, wn, "%s", no_way(ok));
+        return 0;
+    }
     for (int hop = 0; hop < 6; hop++) {
         char *argv[40] = { "curl", "-sg", "--compressed", "--proto", "=http,https", "--connect-timeout", "10", "--max-time", "30",
                            "--max-filesize", FEED_MOST, "-A", AGENT, "-o", (char *) body, "-w", "%{http_code} %{redirect_url}" };
@@ -82,8 +92,8 @@ static int download(const char *url, const char *tag, const char *since, const c
                 snprintf(why, wn, "%d", status);
             return status >= 400 ? 0 : status;
         }
-        if (outside && !news_outside(to, pin, sizeof pin)) {
-            snprintf(why, wn, "leads into your own network");
+        if (outside && (ok = news_outside(to, pin, sizeof pin)) != 1) {
+            snprintf(why, wn, "%s", no_way(ok));
             return 0;
         }
         snprintf(at, sizeof at, "%s", to);
@@ -279,7 +289,10 @@ static void categories_say(void)                /* asked for one there isn't: th
         snprintf(all, sizeof all, "%s", f[i].cats);
         while ((c = strsep(&s, ","))) {
             snprintf(one, sizeof one, "%s\n", sx_trim(c));
-            if (one[0] != '\n' && !strstr(seen, one) && !news_cat_off(sx_trim(c)) && strlen(seen) + strlen(one) < sizeof seen)
+            const char *at = strstr(seen, one);     /* a whole line: "East" isn't "Middle East" */
+            while (at && at > seen && at[-1] != '\n')
+                at = strstr(at + 1, one);
+            if (one[0] != '\n' && !at && !news_cat_off(sx_trim(c)) && strlen(seen) + strlen(one) < sizeof seen)
                 strcat(seen, one);
         }
     }
@@ -369,6 +382,8 @@ int main(int argc, char **argv)
 {
     if (sx_help(argc, argv, "slynxnews"))
         return 0;
+    if (!setlocale(LC_CTYPE, "") || strcasecmp(nl_langinfo(CODESET), "UTF-8"))     /* capitals of every script */
+        setlocale(LC_CTYPE, "C.UTF-8");
     if (argc == 1)
         return window_main();
     if (argc == 2 && !strcmp(argv[1], "--fetch"))

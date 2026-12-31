@@ -15,7 +15,7 @@ cmd: slynxnews --search --category Science --days 1 | only this category, only t
 
 == Window
 
-The categories are tabs, All shows everything. The search looks for all words in the category shown. If no entry has all of them, those with the most are shown.
+The categories are tabs, All shows everything. The search looks for all words in the category shown, capitals & accents make no difference. If no entry has all of them, those with the most are shown.
 
 - A story reported by several media is one card, "also:" names the others
 - ▲ & ▼ vote for the medium in the category shown, under All in all categories of the article. Its articles move up or down in the list, the same click again takes the vote back
@@ -33,7 +33,7 @@ The last tab. Its articles stay with their categories & preview image, whatever 
 
 == Feeds
 
-The list comes with feeds in nine categories. In the settings, per category: switch the category or a link on & off, edit a link, add one. A link can belong to several categories. Edit the list opens all links in slynxedit; new categories are made there. If the list can't be read, the settings name the line & the last good list is used.
+The list comes with feeds in nine categories. In the settings, per category: switch the category or a link on & off, edit a link, add one. A link can belong to several categories. Edit the list opens all links in slynxedit; new categories are made there. A feed on a server in the own network works too. A name with letters such as ü is written with xn--. If the list can't be read, the settings name the line & the last good list is used.
 
 == AI personas
 

@@ -95,7 +95,7 @@ static int write_list(const SxJson *list, const char *name)
     static const char *const FIRST[] = { "link", "name", "on", "colour" };
     char path[1200], tmp[1220];
     in_dir(name, path, sizeof path);
-    snprintf(tmp, sizeof tmp, "%s.new", path);
+    snprintf(tmp, sizeof tmp, "%s.%d", path, (int) getpid());     /* two at once, each its own */
     FILE *f = sx_mkdirs_for(path, 0700) == 0 ? fopen(tmp, "we") : NULL;
     if (!f)
         return -1;
