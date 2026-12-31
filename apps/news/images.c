@@ -218,7 +218,9 @@ int news_outside(const char *url, char *pin, size_t n)
 
 int news_pictures_fetch(const SxJson *list)
 {
-    size_t n = sx_json_len(list), nk = 0, nw = 0;
+    int bad;
+    SxJson *archive = news_archive_load(&bad);  /* theirs stay, too */
+    size_t all = sx_json_len(list), n = all + sx_json_len(archive), nk = 0, nw = 0;
     char dir[1000], img[1100], **keep = calloc(n + 1, sizeof *keep), **want = calloc(n + 1, sizeof *want), **from = calloc(n + 1, sizeof *from);
     struct { char name[80]; int n; } cat[64] = { 0 };
     int nc = 0, got = 0;
@@ -228,13 +230,14 @@ int news_pictures_fetch(const SxJson *list)
         free(keep);
         free(want);
         free(from);
+        sx_json_free(archive);
         return 0;
     }
     for (size_t i = 0; i < n; i++) {            /* the list is newest first */
-        const SxJson *o = sx_json_at(list, i), *c = sx_json_get(o, "cats");
+        const SxJson *o = i < all ? sx_json_at(list, i) : sx_json_at(archive, i - all), *c = sx_json_get(o, "cats");
         const char *u = sx_json_str_or(sx_json_get(o, "image"), "");
-        int room = 0;
-        for (size_t x = 0; x < sx_json_len(c); x++) {
+        int room = i >= all;
+        for (size_t x = 0; i < all && x < sx_json_len(c); x++) {
             const char *name = sx_json_str_or(sx_json_at(c, x), "");
             int k = 0;
             while (k < nc && strcasecmp(cat[k].name, name))
@@ -322,7 +325,8 @@ int news_pictures_fetch(const SxJson *list)
         free(want[i]);
     }
     qsort(keep, nk, sizeof *keep, by_name);
-    DIR *d = opendir(img);
+    sx_json_free(archive);
+    DIR *d = bad ? NULL : opendir(img);         /* the archive can't be read: nobody knows which are its */
     for (struct dirent *e; d && (e = readdir(d));) {
         char name[300], *p = name, path[1400];
         snprintf(name, sizeof name, "%.*s", (int) strcspn(e->d_name, "."), e->d_name);

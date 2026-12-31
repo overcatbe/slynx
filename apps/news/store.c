@@ -501,7 +501,7 @@ SxJson *news_find(const SxJson *list, NewsAsk *a, time_t now)
     int some_off = sx_setting_get("news", "off") != NULL;
     for (size_t i = 0; i < all; i++) {
         SxJson *o = sx_json_at(list, i);
-        if (some_off && !shown(o))
+        if (some_off && !a->plain && !shown(o))
             continue;
         if ((a->cat && *a->cat && !has_cat(o, a->cat)) || (a->days > 0 && now - time_of(o) > (time_t) a->days * 86400))
             continue;
@@ -524,7 +524,8 @@ SxJson *news_find(const SxJson *list, NewsAsk *a, time_t now)
         }
     n = k;
     a->partly = n && top_have < asked;
-    stories(it, n);
+    if (!a->plain)
+        stories(it, n);
     for (int i = 0; i < n; i++)             /* the medium with the best votes tells it; the same votes: the newest */
         if (it[i].first == i) {
             int best = i;
@@ -555,6 +556,8 @@ SxJson *news_find(const SxJson *list, NewsAsk *a, time_t now)
             double age = (double) (now - time_of(it[i].o)) / 3600,
                    v = 2 * log2(1 + it[i].others) - log2(1 + (age > 0 ? age : 0) / 6) - 0.6 * (taken[i] >> 1) / it[i].weight +
                        log(it[i].weight);
+            if (a->plain)
+                v = (double) time_of(it[i].o);
             double more = best < 0 || !a->voted ? 0 : it[i].weight - it[best].weight;
             if (best < 0 || more > 1e-9 || (more > -1e-9 && v > top))
                 best = i, top = v;
@@ -576,7 +579,10 @@ SxJson *news_find(const SxJson *list, NewsAsk *a, time_t now)
                 taken[i] += 2;              /* bit 0: chosen; above it: how many of its medium are */
         }
         taken[best] |= 1;
-        sx_json_set(o, "also", also);
+        if (a->plain)                           /* as it was when it got its star */
+            sx_json_free(also);
+        else
+            sx_json_set(o, "also", also);
         sx_json_push(out, o);
     }
     free(taken);
@@ -639,4 +645,48 @@ int news_vote(const SxJson *o, const char *cat, int dir)
         now = was;
     sx_json_free(voted);
     return now;
+}
+
+/* ---- the archive ---- */
+SxJson *news_archive_load(int *bad)
+{
+    char path[1200];
+    list_path("archive.json", path, sizeof path);
+    SxJson *j = sx_json_read_file(path, NULL);
+    int there = access(path, F_OK) == 0, ok = sx_json_is(j, SX_JSON_ARRAY);
+    if (bad)
+        *bad = there && !ok;
+    if (ok)
+        return j;
+    sx_json_free(j);
+    return sx_json_new_array();
+}
+
+int news_archived(const SxJson *archive, const char *url)
+{
+    for (size_t i = 0; i < sx_json_len(archive); i++)
+        if (!strcmp(str(sx_json_at(archive, i), "url"), url))
+            return 1;
+    return 0;
+}
+
+int news_star(const SxJson *o, const char *colour)
+{
+    int bad;
+    const char *url = str(o, "url");
+    SxJson *was = news_archive_load(&bad), *now = sx_json_new_array();
+    int in = news_archived(was, url);
+    for (size_t i = 0; i < sx_json_len(was); i++)
+        if (strcmp(str(sx_json_at(was, i), "url"), url))
+            sx_json_push(now, sx_json_copy(sx_json_at(was, i)));
+    if (!in) {
+        SxJson *mine = sx_json_copy(o);
+        sx_json_set(mine, "colour", sx_json_new_string(colour));
+        sx_json_push(now, mine);
+    }
+    if (!bad && *url && save_as("archive.json", now) == 0)
+        in = !in;
+    sx_json_free(was);
+    sx_json_free(now);
+    return in;
 }

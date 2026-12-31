@@ -57,6 +57,7 @@ void news_trim(SxJson **list);                  /* sorted, so many of each categ
 typedef struct {
     const char *words, *cat;                    /* NULL or "": all */
     int days, most;                             /* days 0: all */
+    int plain;                                  /* the archive: every entry, the newest first, no story hides another */
     int voted;                                  /* the media with the best votes first, whatever else counts */
     int partly;                                 /* out: no entry has all the words, these have the most of them */
 } NewsAsk;
@@ -69,6 +70,12 @@ SxJson *news_find(const SxJson *list, NewsAsk *a, time_t now);
 int news_vote(const SxJson *o, const char *cat, int dir);
 SxJson *news_voted_load(void);                  /* the entries voted for */
 int news_voted(const SxJson *voted, const char *url);
+
+/* the archive (archive.json): entries with a star, as they were, with their categories; no fetch touches them, no AI is given them.
+ * bad (or NULL): it's there and can't be read, then nothing is written over it. news_star: in or out again; what it is now, 1 in it */
+SxJson *news_archive_load(int *bad);            /* an array */
+int news_archived(const SxJson *archive, const char *url);
+int news_star(const SxJson *o, const char *colour);     /* colour: its medium's, for when the feed is gone */
 
 /* ---- images.c ---- */
 int news_picture(const SxJson *o, char *out, size_t n);     /* its file; 0: none */

@@ -2,7 +2,8 @@
  * Copyright (C) 2026 overcatbe */
 /* The window: the categories, a search field, the news as cards of one size. A card without a picture has a gradient in
  * its medium's colour. ▲▼ votes for the medium in the category shown (under All: in all of the entry's); the order
- * follows with the next fetch or tab, no card jumps away under the mouse. */
+ * follows with the next fetch or tab, no card jumps away under the mouse. ★ puts an entry into the archive, the last
+ * tab, with a choice of its categories. */
 #define _GNU_SOURCE
 #include "news.h"
 #include "../../lib/slynx.h"
@@ -21,7 +22,7 @@
 typedef struct {
     SxImage *im;
     int state;                          /* 0 not looked for yet, 1 there, -1 none */
-    int vote;
+    int vote, star;
     XftColor colour;                    /* its medium's */
 } Card;
 
@@ -30,21 +31,24 @@ typedef struct {
     int hot, part;                      /* the card under the mouse; PART_* */
 } Grid;
 
-enum { PART_CARD, PART_UP, PART_DOWN };
+enum { PART_CARD, PART_STAR, PART_UP, PART_DOWN };
 
 static struct {
     SxApp *a;
     SxWindow *win;
-    SxWidget *tabs, *drop, *search, *say, *fetch;
+    SxWidget *tabs, *drop, *kinds, *search, *say, *fetch;
     Grid *grid;
     SxScroll *scroll;
-    SxJson *list, *found;               /* all of it; what's shown */
+    SxJson *list, *archive, *found;     /* all of it; those with a star; what's shown */
+    int bad;                            /* the archive can't be read */
     Card *card;
     int n, most, partly;
     NewsFeed *feed;
     int n_feeds;
     char *cat[CATS];                    /* [0] "": all */
-    int n_cats, at;
+    int n_cats, at;                     /* at n_cats: the archive */
+    char *kind[CATS];                   /* its categories, [0] "": all */
+    int n_kinds, kind_at;
     int fetching, loader, typed;
     struct timespec stamp;
     int menu_card;
@@ -57,15 +61,23 @@ static const char *str(const SxJson *o, const char *key)
 }
 
 /* ---- the colours ---- */
-static void colour_of(const char *source, char out[8])
+/* its medium's colour as the list has it; a feed that's gone: as it was when the entry got its star */
+static const char *colour_in_list(const SxJson *o)
 {
-    const char *colour = "0";
     for (int i = 0; i < N.n_feeds; i++)
-        if (!strcmp(N.feed[i].name, source)) {
-            colour = N.feed[i].colour;
-            break;
-        }
-    news_colour(N.a, colour, out);
+        if (!strcmp(N.feed[i].name, str(o, "source")))
+            return N.feed[i].colour;
+    return sx_json_str_or(sx_json_get(o, "colour"), "0");
+}
+
+static int in_archive(void)
+{
+    return N.at == N.n_cats;
+}
+
+static const char *cat_now(void)
+{
+    return in_archive() ? N.n_kinds ? N.kind[N.kind_at] : "" : N.cat[N.at];
 }
 
 /* ---- the list ---- */
@@ -85,7 +97,7 @@ static void colours(void)
 {
     for (int i = 0; i < N.n; i++) {
         char hex[8];
-        colour_of(str(sx_json_at(N.found, (size_t) i), "source"), hex);
+        news_colour(N.a, colour_in_list(sx_json_at(N.found, (size_t) i)), hex);
         N.card[i].colour = sx_color_rgb(N.a, (uint32_t) strtoul(hex + 1, NULL, 16));
     }
 }
@@ -94,25 +106,32 @@ static void find(int from_top)
 {
     char words[400];
     snprintf(words, sizeof words, "%s", sx_entry_get(N.search));
-    NewsAsk q = { .words = words, .cat = N.cat[N.at], .most = N.most };
+    int kept = in_archive();
+    const SxJson *from = kept ? N.archive : N.list;
+    NewsAsk q = { .words = words, .cat = cat_now(), .most = N.most, .plain = kept };
     cards_free();
-    N.found = news_find(N.list, &q, time(NULL));
+    N.found = news_find(from, &q, time(NULL));
     N.partly = q.partly;
     N.n = (int) sx_json_len(N.found);
     N.card = calloc((size_t) N.n + 1, sizeof *N.card);
     if (!N.card)
         N.n = 0;
     SxJson *voted = news_voted_load();
-    for (int i = 0; i < N.n; i++)
-        N.card[i].vote = news_voted(voted, str(sx_json_at(N.found, (size_t) i), "url"));
+    for (int i = 0; i < N.n; i++) {
+        const char *url = str(sx_json_at(N.found, (size_t) i), "url");
+        N.card[i].vote = news_voted(voted, url);
+        N.card[i].star = news_archived(N.archive, url);
+    }
     sx_json_free(voted);
     colours();
     N.grid->hot = -1;
-    int empty = !sx_json_len(N.list);
-    sx_label_set(N.say, N.fetching ? _("Fetching …") : empty ? _("No news yet") : !N.n ? _("Nothing found")
+    int empty = !sx_json_len(from);
+    sx_label_set(N.say, kept && N.bad ? _("The archive can't be read: archive.json") : kept && empty ? _("Nothing in the archive yet. ★ on a card puts it here.")
+                 : N.fetching && !kept ? _("Fetching …") : empty ? _("No news yet") : !N.n ? _("Nothing found")
                  : N.partly ? _("No entry has all these words. These have the most of them:") : "");
-    sx_widget_show(N.say, N.fetching || empty || !N.n || N.partly);
-    sx_widget_show(N.fetch, empty && !N.fetching);
+    sx_widget_show(N.say, (N.fetching && !kept) || empty || !N.n || N.partly);
+    sx_widget_show(N.fetch, empty && !N.fetching && !kept);
+    sx_widget_show(N.kinds, kept && N.n_kinds > 2);     /* one category: no choice */
     sx_window_relayout(N.win);
     if (from_top)
         sx_scroll_to(N.scroll, 0);
@@ -135,12 +154,50 @@ static int stamp_now(struct timespec *t)
 }
 
 static void on_tab(SxWidget *w, void *data);
+static void on_kind(SxWidget *w, void *data);
+
+/* the categories in the archive: they stay with an entry, whatever becomes of its feed */
+static void archive_load(void)
+{
+    char was[80];
+    snprintf(was, sizeof was, "%s", N.n_kinds ? N.kind[N.kind_at] : "");
+    for (int i = 0; i < N.n_kinds; i++)
+        free(N.kind[i]);
+    N.n_kinds = 1, N.kind_at = 0;
+    N.kind[0] = strdup("");
+    sx_json_free(N.archive);
+    N.archive = news_archive_load(&N.bad);
+    for (size_t i = 0; i < sx_json_len(N.archive); i++) {
+        const SxJson *c = sx_json_get(sx_json_at(N.archive, i), "cats");
+        for (size_t x = 0; x < sx_json_len(c); x++) {
+            const char *one = sx_json_str_or(sx_json_at(c, x), "");
+            int k = 1;
+            while (k < N.n_kinds && strcasecmp(N.kind[k], one))
+                k++;
+            if (*one && k == N.n_kinds && k < CATS)
+                N.kind[N.n_kinds++] = strdup(one);
+        }
+    }
+    const char *name[CATS];
+    for (int i = 0; i < N.n_kinds; i++) {
+        name[i] = i ? N.kind[i] : N_("All");
+        if (!strcasecmp(N.kind[i], was))
+            N.kind_at = i;
+    }
+    int shown = N.kinds && N.kinds->visible;
+    if (N.kinds)
+        sx_widget_destroy(N.kinds);
+    N.kinds = sx_dropdown_new(N.win, name, N.n_kinds, N.kind_at);
+    sx_widget_show(N.kinds, shown && N.n_kinds > 2);
+    sx_widget_on_change(N.kinds, on_kind, NULL);
+}
 
 /* the categories as the feeds have them, in their order: tabs when they fit, else a dropdown */
 static void categories(void)
 {
     char was[80];
-    snprintf(was, sizeof was, "%s", N.n_cats ? N.cat[N.at] : "");
+    int kept = N.n_cats && in_archive();
+    snprintf(was, sizeof was, "%s", N.n_cats && !kept ? N.cat[N.at] : "");
     for (int i = 0; i < N.n_cats; i++)
         free(N.cat[i]);
     N.n_cats = 1, N.at = 0;
@@ -158,18 +215,22 @@ static void categories(void)
                 N.cat[N.n_cats++] = strdup(one);
         }
     }
-    const char *name[CATS];
+    const char *name[CATS + 1];
     for (int i = 0; i < N.n_cats; i++) {
         name[i] = i ? N.cat[i] : N_("All");
         if (!strcasecmp(N.cat[i], was))
             N.at = i;
     }
+    /* TRANSLATORS: slynxnews' last tab: the entries with a star */
+    name[N.n_cats] = N_("Archive");
+    if (kept)
+        N.at = N.n_cats;
     if (N.tabs)
         sx_widget_destroy(N.tabs);
     if (N.drop)
         sx_widget_destroy(N.drop);
-    N.tabs = sx_tabs_new(N.win, name, N.n_cats, N.at);
-    N.drop = sx_dropdown_new(N.win, name, N.n_cats, N.at);
+    N.tabs = sx_tabs_new(N.win, name, N.n_cats + 1, N.at);
+    N.drop = sx_dropdown_new(N.win, name, N.n_cats + 1, N.at);
     sx_widget_on_change(N.tabs, on_tab, NULL);
     sx_widget_on_change(N.drop, on_tab, NULL);
 }
@@ -182,6 +243,7 @@ static void load(void)
     N.n_feeds = news_feeds_load(&N.feed, NULL);
     stamp_now(&N.stamp);
     categories();
+    archive_load();
 }
 
 /* ---- the pictures: one after the other, those in sight first ---- */
@@ -284,6 +346,8 @@ static void when_text(time_t t, char *out, size_t n)
     else {
         char fmt[40];
         sx_date_format(fmt, sizeof fmt, SX_DATE_SHORT);
+        if (tm.tm_year != now.tm_year && !strstr(fmt, "%Y") && !strstr(fmt, "%y"))
+            strncat(fmt, " %Y", sizeof fmt - strlen(fmt) - 1);
         sx_strftime(out, n, fmt, &tm);
     }
 }
@@ -300,6 +364,24 @@ static void arrow(SxCanvas *c, int x, int y, int up, int lit, int hot)
         sx_triangle(c, col, m - r, cy + r * 0.7, m + r, cy + r * 0.7, m, cy - r * 0.8);
     else
         sx_triangle(c, col, m - r, cy - r * 0.7, m + r, cy - r * 0.7, m, cy + r * 0.8);
+}
+
+/* five points: three triangles over each other, along its lines */
+static void star(SxCanvas *c, int x, int y, int lit, int hot)
+{
+    static const double P[5][2] = { { 0, -1 }, { 0.951, -0.309 }, { 0.588, 0.809 }, { -0.588, 0.809 }, { -0.951, -0.309 } },
+        I[3][2] = { { 0.363, 0.118 }, { 0, 0.382 }, { -0.363, 0.118 } };   /* between them: right, below, left */
+    static const int T[3][3] = { { 4, 1, 1 }, { 0, 2, 2 }, { 0, 3, 0 } };   /* two points, then one of I */
+    SxTheme *t = &N.a->theme;
+    int s = arrow_size();
+    double m = x + s / 2.0, r = s * 0.32, cy = y + s / 2.0 + r * 0.05;
+    if (hot)
+        sx_rrect(c, &t->bg, x, y, s, s, sx_line_px(N.a, 4));
+    const XftColor *col = lit ? &t->accent : hot ? &t->fg : &t->dim;
+    for (int k = 0; k < 3; k++) {
+        const double *a = P[T[k][0]], *b = P[T[k][1]], *i = I[T[k][2]];
+        sx_triangle(c, col, m + r * a[0], cy + r * a[1], m + r * b[0], cy + r * b[1], m + r * i[0], cy + r * i[1]);
+    }
 }
 
 static void paint_card(SxCanvas *c, int i, int x, int y)
@@ -347,7 +429,7 @@ static void paint_card(SxCanvas *c, int i, int x, int y)
         sx_text(c, a->font_small, &t->fg, tx, ty, fit);
     }
     ty += small + sx_space(a, SX_ROW);
-    int as = arrow_size(), left = room - 2 * as - p;
+    int as = arrow_size(), left = room - 3 * as - p;
     double r = small * 0.3;
     char when[60], line[300], fit[300];
     sx_circle(c, &k->colour, tx + r, ty + small / 2.0, r);
@@ -363,6 +445,7 @@ static void paint_card(SxCanvas *c, int i, int x, int y)
     sx_text_fit(a, a->font_small, line, left, fit, sizeof fit);
     sx_text(c, a->font_small, &t->dim, tx, ty, fit);
     int ax = x + N.cw - p / 2 - 2 * as, ay = y + N.ch - p / 2 - as;
+    star(c, ax - as, ay, k->star, hot && N.grid->part == PART_STAR);
     arrow(c, ax, ay, 1, k->vote > 0, hot && N.grid->part == PART_UP);
     arrow(c, ax + as, ay, 0, k->vote < 0, hot && N.grid->part == PART_DOWN);
 }
@@ -391,12 +474,17 @@ static int card_at(int x, int y, int *part)
         card_box(i, &cx, &cy);
         if (x < cx || x >= cx + N.cw || y < cy || y >= cy + N.ch)
             continue;
-        int ax = cx + N.cw - p / 2 - 2 * as, ay = cy + N.ch - p / 2 - as;
-        if (y >= ay && x >= ax && x < ax + 2 * as && y < ay + as)
-            *part = x < ax + as ? PART_UP : PART_DOWN;
+        int ax = cx + N.cw - p / 2 - 3 * as, ay = cy + N.ch - p / 2 - as;
+        if (y >= ay && x >= ax && x < ax + 3 * as && y < ay + as)
+            *part = x < ax + as ? PART_STAR : x < ax + 2 * as ? PART_UP : PART_DOWN;
         return i;
     }
     return -1;
+}
+
+static const char *star_text(int i)
+{
+    return N.card[i].star ? _("Remove from the archive") : _("Add to the archive");
 }
 
 static void grid_motion(SxWidget *w, int x, int y)
@@ -410,16 +498,20 @@ static void grid_motion(SxWidget *w, int x, int y)
     if (i >= 0 && part != PART_CARD) {
         const SxJson *o = sx_json_at(N.found, (size_t) i), *cats = sx_json_get(o, "cats");
         char where[300] = "", tip[500];
-        snprintf(where, sizeof where, "%s", N.at ? sx_tr(N.cat[N.at]) : "");
-        for (size_t s = 0; !N.at && s < sx_json_len(cats); s++) {
+        const char *cat = cat_now();
+        snprintf(where, sizeof where, "%s", *cat ? sx_tr(cat) : "");
+        for (size_t s = 0; !*cat && s < sx_json_len(cats); s++) {
             size_t l = strlen(where);
             snprintf(where + l, sizeof where - l, "%s%s", l ? ", " : "", sx_tr(sx_json_str_or(sx_json_at(cats, s), "")));
         }
         /* TRANSLATORS: a medium, a category: "More from BBC World in Science" */
-        snprintf(tip, sizeof tip, part == PART_UP ? _("More from %s in %s") : _("Less from %s in %s"), str(o, "source"), where);
+        if (part == PART_STAR)
+            snprintf(tip, sizeof tip, "%s", star_text(i));
+        else
+            snprintf(tip, sizeof tip, part == PART_UP ? _("More from %s in %s") : _("Less from %s in %s"), str(o, "source"), where);
         int cx, cy, as = arrow_size(), p = sx_space(N.a, SX_INSIDE);
         card_box(i, &cx, &cy);
-        sx_tip(w, w->x + cx + N.cw - p / 2 - (part == PART_UP ? 2 : 1) * as, w->y + cy + N.ch - p / 2 - as, as, as, tip);
+        sx_tip(w, w->x + cx + N.cw - p / 2 - (part == PART_STAR ? 3 : part == PART_UP ? 2 : 1) * as, w->y + cy + N.ch - p / 2 - as, as, as, tip);
     } else
         sx_tip_hide();
 }
@@ -437,6 +529,25 @@ static void m_open(SxMenu *m, int item, void *data)
 {
     (void) m; (void) item; (void) data;
     open_card(N.menu_card);
+}
+
+/* in or out; the card stays where it is till the next tab or search, so a wrong click is taken back at once */
+static void star_card(int i)
+{
+    if (i < 0 || i >= N.n)
+        return;
+    const SxJson *o = sx_json_at(N.found, (size_t) i);
+    N.card[i].star = news_star(o, colour_in_list(o));
+    sx_tip_hide();                              /* it says what a click did before */
+    archive_load();
+    sx_window_relayout(N.win);
+    sx_window_redraw(N.win);
+}
+
+static void m_star(SxMenu *m, int item, void *data)
+{
+    (void) m; (void) item; (void) data;
+    star_card(N.menu_card);
 }
 
 static void m_copy(SxMenu *m, int item, void *data)
@@ -500,6 +611,7 @@ static void grid_press(SxWidget *w, int x, int y, int button)
         if (i >= 0) {
             sx_menu_add(m, _("Open"), m_open, NULL);
             sx_menu_add(m, _("Copy address"), m_copy, NULL);
+            sx_menu_add(m, star_text(i), m_star, NULL);
             sx_menu_add_separator(m);
         }
         sx_menu_add(m, _("Fetch now"), m_fetch, NULL);
@@ -517,7 +629,11 @@ static void grid_release(SxWidget *w, int x, int y, int inside)
         open_card(i);
         return;
     }
-    N.card[i].vote = news_vote(sx_json_at(N.found, (size_t) i), N.cat[N.at], part == PART_UP ? 1 : -1);
+    if (part == PART_STAR) {
+        star_card(i);
+        return;
+    }
+    N.card[i].vote = news_vote(sx_json_at(N.found, (size_t) i), cat_now(), part == PART_UP ? 1 : -1);
     stamp_now(&N.stamp);                        /* the vote is in the list of links: no reason to read all anew */
     sx_widget_redraw(w);
 }
@@ -555,11 +671,16 @@ static void layout(SxWindow *w, void *data)
     sx_widget_size(N.search, &sw, &sh);
     sx_widget_size(N.drop, &dw, &dh);
     sw = sx_pt(a, 165);
-    int room = w->w - 2 * e - sw - between, tabs = tw <= room, h = th > sh ? th : sh;
+    int kw = 0, kh = 0;
+    if (N.kinds->visible) {                     /* the archive's categories, before the search field */
+        sx_widget_size(N.kinds, &kw, &kh);
+        kw += between;
+    }
+    int room = w->w - 2 * e - sw - between - kw, tabs = tw <= room, h = th > sh ? th : sh;
     if (!tabs && dw > room) {                   /* narrow: the search field gives way, not the category's name */
         int least = sx_pt(a, 60);
-        sw = w->w - 2 * e - between - dw < least ? least : w->w - 2 * e - between - dw;
-        room = w->w - 2 * e - sw - between;
+        sw = w->w - 2 * e - between - dw - kw < least ? least : w->w - 2 * e - between - dw - kw;
+        room = w->w - 2 * e - sw - between - kw;
     }
     sx_widget_show(N.tabs, tabs);
     sx_widget_show(N.drop, !tabs);
@@ -567,6 +688,8 @@ static void layout(SxWindow *w, void *data)
         sx_widget_place(N.tabs, e, y, room, h);
     else
         sx_widget_place(N.drop, e, y + (h - dh) / 2, dw < room ? dw : room, dh);
+    if (kw)
+        sx_widget_place(N.kinds, w->w - e - sw - kw, y + (h - kh) / 2, kw - between, kh);
     sx_widget_place(N.search, w->w - e - sw, y + (h - sh) / 2, sw, sh);
     y += h + row;
     if (N.say->visible) {
@@ -605,13 +728,24 @@ static void on_tab(SxWidget *w, void *data)
 {
     (void) data;
     int i = w == N.tabs ? sx_tabs_get(w) : sx_dropdown_get(w);
-    if (i < 0 || i >= N.n_cats || i == N.at)
+    if (i < 0 || i > N.n_cats || i == N.at)
         return;
     N.at = i;
     if (w == N.tabs)
         sx_dropdown_set(N.drop, i);
     else
         sx_tabs_set(N.tabs, i);
+    N.most = PAGE;
+    find(1);
+}
+
+static void on_kind(SxWidget *w, void *data)
+{
+    (void) data;
+    int i = sx_dropdown_get(w);
+    if (i < 0 || i >= N.n_kinds || i == N.kind_at)
+        return;
+    N.kind_at = i;
     N.most = PAGE;
     find(1);
 }
