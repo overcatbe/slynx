@@ -20,6 +20,7 @@ The downloads, with the full lists, are on the
 - NVIDIA: cards are recognised more easily, load, temperature & memory may be missing. Before, one missing value & the card wasn't shown.
 - slynxsys, AI: whisper.cpp & stable-diffusion.cpp are found in the same places as llama.cpp, also in folders with a version in the name (random_guy). Before, only in ~/src, ~ & /opt.
 - slynxsys, AI: of several versions of llama.cpp, whisper.cpp or stable-diffusion.cpp the newest is taken. Before, the first by name.
+- slynxterm: a long line that goes on over several rows is copied as one line.
 
 ## 0.6.2
 

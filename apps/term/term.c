@@ -2120,6 +2120,9 @@ static char *selection_text(void)
         for (int x = from; x <= to && x < lw; x++)          /* trailing blanks don't count */
             if (l[x].ch && l[x].ch != ' ' && l[x].ch != WIDE_TAIL)
                 last = x;
+        int goes_on = y < y1 && lw > 0 && (l[lw - 1].attr & A_WRAP);
+        if (goes_on)                        /* one line with the next: its blanks count (0: no room for a wide one) */
+            last = l[lw - 1].ch ? lw - 1 : lw - 2;
         for (int x = from; x <= last; x++) {
             if (len + 16 > cap)
                 s = realloc(s, cap *= 2);
@@ -2129,7 +2132,7 @@ static char *selection_text(void)
             if (l[x].comb)                  /* its mark comes along (é stays é) */
                 len += (size_t) utf8_put(l[x].comb, s + len);
         }
-        if (y < y1) {
+        if (y < y1 && !goes_on) {
             if (len + 2 > cap)
                 s = realloc(s, cap *= 2);
             s[len++] = '\n';
