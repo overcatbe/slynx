@@ -16,6 +16,8 @@ The downloads, with the full lists, are on the
 
 ### Fixed
 
+- Laptops with two batteries: both count together, in slynx-power, slynxbar, slynxlock, slynxcontrol & slynxsys. Before, only the first one, slynx could sleep too early.
+- slynxcontrol: a wireless mouse's battery isn't taken for the computer's.
 - slynxsys, Updates on a Slackware release (15.0): waiting patches & security fixes are shown. Before, the packages of the first day counted as newer, an update would have gone back to them.
 - Slackware: the package & meson install no longer write into rc.local & rc.local_shutdown. The lines come when the traffic guard, the charge limit or slynx-net is switched on at boot in slynxsys. Lines that are there already stay.
 - slynx builds on Slackware 15.0 again. Before, AIchatSX needed glibc 2.36 (arc4random).

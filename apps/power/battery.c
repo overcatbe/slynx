@@ -85,47 +85,22 @@ static int nothing_flows(long power, long energy, long full)
     return S.reads >= STILL_READS && now - S.since >= STILL_MS ? 1 : -1;
 }
 
-int battery_read(Battery *b)
+/* one battery's own numbers; Wh, W; -1 unknown */
+typedef struct {
+    int charging, idle, full, percent, limit, cycles;
+    double now, whole, design, watts;
+    long raw_now, raw_full;             /* as the kernel has them, µWh or µAh */
+    char model[70];
+} One;
+
+static void read_one(const char *bat, One *o)
 {
-    memset(b, 0, sizeof *b);
-    b->minutes = b->cycles = -1;
-    /* SLYNX_POWER_SUPPLY: another folder of the same shape, for tests (a battery charging, low …) */
-    const char *root = getenv("SLYNX_POWER_SUPPLY");
-    if (!root || !*root)
-        root = "/sys/class/power_supply";
-    DIR *d = opendir(root);
-    if (!d)
-        return 0;
-    struct dirent *e;
-    char bat[512] = "";
-    while ((e = readdir(d))) {
-        if (e->d_name[0] == '.')
-            continue;
-        char dir[512], type[32];
-        snprintf(dir, sizeof dir, "%.250s/%.250s", root, e->d_name);
-        if (!read_line(dir, "type", type, sizeof type))
-            continue;
-        if (!strcmp(type, "Mains") && read_num(dir, "online", 0))
-            b->plugged = 1;
-        else if (!strcmp(type, "Battery") && !*bat && read_num(dir, "present", 1)) {
-            /* a wireless mouse's, keyboard's or gamepad's battery is a Battery too, with scope
-             * "Device" (the kernel's HID driver): not the computer's. A desktop with one isn't a
-             * laptop, and its low battery must never put the computer to sleep */
-            char scope[32] = "";
-            read_line(dir, "scope", scope, sizeof scope);
-            if (strcmp(scope, "Device"))
-                snprintf(bat, sizeof bat, "%s", dir);
-        }
-    }
-    closedir(d);
-    if (!*bat)
-        return 0;
-    b->present = 1;
-    char status[32] = "";
+    char status[32] = "", maker[32] = "", model[32] = "";
     read_line(bat, "status", status, sizeof status);
-    b->charging = !strcmp(status, "Charging");
-    b->full = !strcmp(status, "Full");
-    b->percent = (int) read_num(bat, "capacity", -1);
+    o->charging = !strcmp(status, "Charging");
+    o->full = !strcmp(status, "Full");
+    o->idle = !strcmp(status, "Discharging") || o->full || !strcmp(status, "Not charging");
+    o->percent = (int) read_num(bat, "capacity", -1);
     /* energy in µWh, or charge in µAh times the voltage */
     double scale = 1e-6;
     long now = read_num(bat, "energy_now", -1), full = read_num(bat, "energy_full", -1),
@@ -139,31 +114,100 @@ int battery_read(Battery *b)
         scale = volts * 1e-6;
         power = cur >= 0 ? (long) (cur * volts) : -1;    /* µA × V = µW */
     }
-    b->now_wh = now >= 0 ? now * scale : 0;
-    b->full_wh = full >= 0 ? full * scale : 0;
-    b->design_wh = design >= 0 ? design * scale : 0;
-    b->watts = power > 0 ? power * 1e-6 : 0;
+    o->raw_now = now, o->raw_full = full;
+    o->now = now >= 0 ? now * scale : 0;
+    o->whole = full >= 0 ? full * scale : 0;
+    o->design = design >= 0 ? design * scale : 0;
+    o->watts = power >= 0 ? power * 1e-6 : -1;
+    if (o->percent < 0)
+        o->percent = o->whole > 0 ? (int) (100 * o->now / o->whole + 0.5) : 0;
+    o->limit = (int) read_num(bat, "charge_control_end_threshold", 0);
+    o->cycles = (int) read_num(bat, "cycle_count", -1);
+    read_line(bat, "manufacturer", maker, sizeof maker);
+    read_line(bat, "model_name", model, sizeof model);
+    snprintf(o->model, sizeof o->model, "%s%s%s", maker, *maker && *model ? " " : "", model);
+}
+
+/* Two batteries (many a ThinkPad: one inside, one to take out) are one here: their energy together. The computer empties
+ * one after the other, so one of them at 5 % says nothing yet */
+int battery_read(Battery *b)
+{
+    memset(b, 0, sizeof *b);
+    b->minutes = b->cycles = -1;
+    /* SLYNX_POWER_SUPPLY: another folder of the same shape, for tests (a battery charging, low …) */
+    const char *root = getenv("SLYNX_POWER_SUPPLY");
+    if (!root || !*root)
+        root = "/sys/class/power_supply";
+    DIR *d = opendir(root);
+    if (!d)
+        return 0;
+    struct dirent *e;
+    One o[4];
+    int n = 0;
+    while ((e = readdir(d))) {
+        if (e->d_name[0] == '.')
+            continue;
+        char dir[512], type[32];
+        snprintf(dir, sizeof dir, "%.250s/%.250s", root, e->d_name);
+        if (!read_line(dir, "type", type, sizeof type))
+            continue;
+        if (!strcmp(type, "Mains") && read_num(dir, "online", 0))
+            b->plugged = 1;
+        else if (!strcmp(type, "Battery") && n < 4 && read_num(dir, "present", 1)) {
+            /* a wireless mouse's, keyboard's or gamepad's battery is a Battery too, with scope
+             * "Device" (the kernel's HID driver): not the computer's. A desktop with one isn't a
+             * laptop, and its low battery must never put the computer to sleep */
+            char scope[32] = "";
+            read_line(dir, "scope", scope, sizeof scope);
+            if (strcmp(scope, "Device"))
+                read_one(dir, &o[n++]);
+        }
+    }
+    closedir(d);
+    if (!n)
+        return 0;
+    /* a dead one, one without numbers, or one that can't be read right now: the others are what there is. Its 0 % would
+     * pull them down & put the computer to sleep */
+    int good = 0;
+    for (int i = 0; i < n; i++)
+        good += o[i].whole > 0 && o[i].raw_now >= 0;
+    for (int i = 0, k = 0; good && good < n && i < n; i++)
+        if (o[i].whole > 0 && o[i].raw_now >= 0)
+            o[k++] = o[i];
+    n = good ? good : n;
+    b->present = b->full = 1;
+    int idle = 1, sum = 0, known = 1;
+    double power = 0, top = 0;
+    for (int i = 0; i < n; i++) {
+        b->charging |= o[i].charging;
+        b->full &= o[i].full;
+        idle &= o[i].idle;
+        sum += o[i].percent;
+        known &= o[i].whole > 0;
+        b->now_wh += o[i].now, b->full_wh += o[i].whole, b->design_wh += o[i].design;
+        power = power < 0 || o[i].watts < 0 ? -1 : power + o[i].watts;
+        b->watts += o[i].watts > 0 ? o[i].watts : 0;
+        /* charging: to where it stops, the charge limit when there is one (not to 100 %) */
+        top += o[i].limit > 0 && o[i].limit < 100 ? o[i].whole * o[i].limit / 100 : o[i].whole;
+        b->limit = b->limit ? b->limit : o[i].limit;
+        b->cycles = o[i].cycles > b->cycles ? o[i].cycles : b->cycles;
+        size_t l = strlen(b->model);
+        if (*o[i].model)
+            snprintf(b->model + l, sizeof b->model - l, "%s%s", l ? " + " : "", o[i].model);
+    }
+    b->percent = n == 1 ? o[0].percent : known ? (int) (100 * b->now_wh / b->full_wh + 0.5) : sum / n;
     /* full on a charger the firmware misses: "Full" or "Not charging" then, still "not plugged in" */
-    int idle = !strcmp(status, "Discharging") || b->full || !strcmp(status, "Not charging");
-    int still = nothing_flows(!b->plugged && idle ? power : -1, now, full);
+    long now = n == 1 ? o[0].raw_now : known ? (long) (b->now_wh * 1e6) : -1,
+         full = n == 1 ? o[0].raw_full : (long) (b->full_wh * 1e6);
+    int still = nothing_flows(!b->plugged && idle && power >= 0 ? (long) (power * 1e6) : -1, now, full);
     if (b->charging || still > 0)       /* whatever the mains says */
         b->plugged = 1;
     b->unsure = still < 0;
-    if (b->percent < 0)
-        b->percent = b->full_wh > 0 ? (int) (100 * b->now_wh / b->full_wh + 0.5) : 0;
-    b->limit = (int) read_num(bat, "charge_control_end_threshold", 0);
     if (b->watts > 0.1) {
-        /* charging: to where it stops, the charge limit when there is one (not to 100 %) */
-        double top = b->limit > 0 && b->limit < 100 ? b->full_wh * b->limit / 100 : b->full_wh;
         double hours = b->charging ? (top - b->now_wh) / b->watts : b->now_wh / b->watts;
         if (!b->full && (b->charging || !b->plugged) && hours > 0)
             b->minutes = (int) (hours * 60 + 0.5);
     }
-    b->cycles = (int) read_num(bat, "cycle_count", -1);
-    char maker[32] = "", model[32] = "";
-    read_line(bat, "manufacturer", maker, sizeof maker);
-    read_line(bat, "model_name", model, sizeof model);
-    snprintf(b->model, sizeof b->model, "%s%s%s", maker, *maker && *model ? " " : "", model);
     return 1;
 }
 

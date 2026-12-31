@@ -198,7 +198,7 @@ slynx_wm_exe = executable('slynx-wm', 'apps/wm/wm.c', 'apps/wm/plug.c', 'apps/wm
   dependencies : [slynx, dependency('xcomposite'), dependency('xdamage'), dependency('xfixes'),
                   dependency('xpresent'), dependency('xext'), dependency('xtst'), dependency('xrandr'), xi], install : true)
 slynxterm_exe = executable('slynxterm', 'apps/term/term.c', 'apps/term/order.c', dependencies : slynx, install : true)
-slynxcontrol_exe = executable('slynxcontrol', 'apps/control/control.c', 'apps/control/tray.c', 'apps/control/launchers.c',
+slynxcontrol_exe = executable('slynxcontrol', 'apps/control/control.c', 'apps/control/tray.c', 'apps/control/launchers.c', 'apps/power/battery.c',
   'apps/nav/conf.c', 'apps/bar/status.c', 'apps/slynxsys/net.c', 'apps/slynxsys/netsx.c',     # the bar's status: told, not polled
   include_directories : include_directories('apps/nav', 'apps/bar', 'apps/slynxsys'),
   dependencies : [slynx, dependency('dbus-1'), dependency('libpulse'), dependency('threads'), dependency('xfixes'), m],

@@ -17,6 +17,7 @@
  *
  * The tray's icons (tray.c) sit at the top right: what programs gave slynx's watcher. A click opens
  * the program, a middle click does its second thing, a right click asks for its menu. */
+#include "../power/power.h"
 #include "slynx.h"
 #include "nav.h"
 #include "tray.h"
@@ -640,18 +641,6 @@ static void tile_destroy(SxWidget *w)
 static const SxClass TILE = { .name = "program tile", .paint = tile_paint, .press = tile_press, .key = tile_key,
                               .destroy = tile_destroy };
 
-/* ---- the status: clock, battery, volume, network ---- */
-static void read_first_line(const char *path, char *out, size_t n)
-{
-    out[0] = 0;
-    FILE *f = fopen(path, "r");
-    if (f) {
-        if (fgets(out, (int) n, f))
-            out[strcspn(out, "\n")] = 0;
-        fclose(f);
-    }
-}
-
 static void read_status(void)
 {
     char t[128], day[48];
@@ -663,32 +652,14 @@ static void read_status(void)
     strftime(t, sizeof t, day, tm);
     sx_label_set(C.date, t);
 
-    /* the battery: the first power supply that is one */
-    char text[160], path[300], v[64];
+    char text[160], charge[16];
+    Battery b;
     snprintf(text, sizeof text, "%s", _("No battery"));
-    DIR *d = opendir("/sys/class/power_supply");
-    struct dirent *e;
-    while (d && (e = readdir(d))) {
-        if (e->d_name[0] == '.')
-            continue;
-        snprintf(path, sizeof path, "/sys/class/power_supply/%s/type", e->d_name);
-        read_first_line(path, v, sizeof v);
-        if (strcmp(v, "Battery"))
-            continue;
-        char cap[16], st[32];
-        snprintf(path, sizeof path, "/sys/class/power_supply/%s/capacity", e->d_name);
-        read_first_line(path, cap, sizeof cap);
-        snprintf(path, sizeof path, "/sys/class/power_supply/%s/status", e->d_name);
-        read_first_line(path, st, sizeof st);
-        /* the kernel's words, as in slynxsys → Power */
-        const char *say = !strcmp(st, "Full") ? _("full") : !strcmp(st, "Charging") ? _("charging")
-                          : !strcmp(st, "Not charging") ? _("plugged in, not charging")
-                          : !strcmp(st, "Discharging") ? _("on battery") : "?";
-        snprintf(text, sizeof text, _("Battery %s %%, %s"), cap, say);
-        break;
+    if (battery_read(&b)) {                 /* the words as in slynxsys → Power */
+        snprintf(charge, sizeof charge, "%d", b.percent);
+        snprintf(text, sizeof text, _("Battery %s %%, %s"), charge,
+                 b.full ? _("full") : b.charging ? _("charging") : b.plugged ? _("plugged in, not charging") : _("on battery"));
     }
-    if (d)
-        closedir(d);
     sx_button_set_text(C.battery, text);
 }
 
