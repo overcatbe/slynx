@@ -58,8 +58,12 @@ static long long clock_ms(clockid_t which)
 #define STILL_BASE_MS (30 * 60 * 1000)      /* 1 % in half an hour: less than any laptop needs, more than an idle battery loses */
 static int nothing_flows(long power, long energy, long full)
 {
-    static struct { int reads, wrong; long long since, last, slept, base_at; long base; } S;
+    static struct { int reads, wrong; long long since, last, slept, base_at; long base, full; } S;
     long long now = clock_ms(CLOCK_MONOTONIC), slept = clock_ms(CLOCK_BOOTTIME) - now;
+    /* a second battery taken out or put in: less energy, but nothing was used. Not a little drift: some count with the
+     * voltage of the moment */
+    if (full != S.full && (S.full <= 0 || labs(full - S.full) > S.full / 10))
+        S.reads = S.wrong = 0, S.full = full;
     if (S.wrong || power < 0 || power >= 100000) {
         S.reads = 0;
         return 0;
