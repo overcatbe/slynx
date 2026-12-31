@@ -1487,8 +1487,19 @@ static long made_seed(SxWidget *chat, int i)
     return seed;
 }
 
-/* Web is on in its chat; never for one that reads your mails: what a stranger wrote to you could send it somewhere */
-static int web_on(int who) { return (A.tools[who] & TOOL_WEB) && A.p[who].mail <= 0; }
+/* mails were read in this chat (tool_done, jobs.c): what they say may stand in its answers from then on */
+static int mails_in(SxWidget *chat)
+{
+    for (int i = 0; i < chat_count(chat); i++)
+        if (strstr(chat_made(chat, i), "\"mails\""))
+            return 1;
+    return 0;
+}
+
+/* Web may be on here: never for one that reads your mails (what a stranger wrote to you could send it somewhere), nor in a
+ * chat where it has read them, also when it may no longer */
+static int web_may(int who) { return A.p[who].mail <= 0 && !mails_in(A.chats[who]); }
+static int web_on(int who) { return (A.tools[who] & TOOL_WEB) && web_may(who); }
 
 /* it reads slynxnews: its switch is on in its chat */
 static int news_on(int who) { return (A.tools[who] & TOOL_NEWS) != 0; }
@@ -2754,6 +2765,8 @@ static void tool_done(char *result, const char *note, const char *picture, void 
     const char *tool = sx_json_str(sx_json_get(asked, "name"));
     if (tool && (files_is_tool(tool) || machines_is_tool(tool)))    /* kept with the chat: from now on (looked) */
         made_put(chat, A.answer, "looked", sx_json_new_bool(1));
+    if (tool && mail_is_tool(tool) && A.p[A.stream_of].mail > 0)
+        made_put(chat, A.answer, "mails", sx_json_new_bool(1));
     if (news_is_tool(tool) && result && news_on(A.stream_of)) {
         SxJson *a = sx_json_parse(sx_json_str_or(sx_json_get(asked, "arguments"), "{}"), (size_t) -1, NULL);
         web_keep("news", sx_json_str(sx_json_get(a, "words")), result);
@@ -4702,7 +4715,7 @@ static void show_tools(void)
 {
     int on = A.np && A.chosen;
     for (int k = 0; k < 5; k++) {
-        sx_widget_show(A.tool_btn[k], on && (k || A.p[A.cur].mail <= 0));     /* reads your mails: no web */
+        sx_widget_show(A.tool_btn[k], on && (k || web_may(A.cur)));     /* reads your mails, or has read them here: no web */
         pill_set(A.tool_btn[k], on && (k == 3 ? thinks(A.cur) : (A.tools[A.cur] & TOOL_BITS[k > 3 ? 3 : k]) != 0));
     }
     sx_widget_show(A.len_drop, on);

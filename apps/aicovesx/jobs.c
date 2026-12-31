@@ -644,13 +644,19 @@ static int start_model(const Persona *p, const char *wanted, char *running, size
 
 /* a message of the chat it makes, as history_save writes them: who "you", "model" (name: the persona's)
  * or "picture" */
-static void put_message(SxJson *messages, const char *who, const char *name, const char *text)
+/* mails: it has read some for this: the chat remembers (main.c mails_in) */
+static void put_message(SxJson *messages, const char *who, const char *name, const char *text, int mails)
 {
     SxJson *m = sx_json_new_object();
     sx_json_set(m, "who", sx_json_new_string(who));
     if (name)
         sx_json_set(m, "name", sx_json_new_string(name));
     sx_json_set(m, "text", sx_json_new_string(text));
+    if (mails) {
+        SxJson *made = sx_json_new_object();
+        sx_json_set(made, "mails", sx_json_new_bool(1));
+        sx_json_set(m, "made", made);
+    }
     sx_json_push(messages, m);
 }
 
@@ -700,6 +706,7 @@ int job_run(const char *persona_id, const char *job_id)
     char running[300], err[700] = "";
     int ok = answering(running, sizeof running) || start_model(&p, j.model, running, sizeof running, err, sizeof err);
     char *answer = NULL;
+    int mails = 0;
     char pics[8][200];              /* pictures it made */
     char cfile[CHAT_FILE] = "";     /* its chat (chats/<when>/chat.json): named with its first picture, else at the end */
     int n_pics = 0;
@@ -867,7 +874,7 @@ int job_run(const char *persona_id, const char *job_id)
                     else if (machines_is_tool(name))
                         result = machines_look_now(&p, name, args ? args : "{}");
                     else if (p.mail > 0 && mail_is_tool(name))
-                        result = mail_run_now(p.mail, name, args);
+                        result = mail_run_now(p.mail, name, args), mails = 1;
                     else if (news_is_tool(name))
                         result = news ? news_run_now(args, n_ctx) : strdup("You may not read slynxnews.");
                     else if (knowledge_is_tool(name))
@@ -982,10 +989,10 @@ int job_run(const char *persona_id, const char *job_id)
         SxJson *c = sx_json_new_object(), *ms = sx_json_new_array();
         sx_json_set(c, "title", sx_json_new_string(title ? title : j.name));
         sx_json_set(c, "model", sx_json_new_string(model));
-        put_message(ms, "you", NULL, j.task);
-        put_message(ms, "model", p.name, answer);
+        put_message(ms, "you", NULL, j.task, 0);
+        put_message(ms, "model", p.name, answer, mails);
         for (int k = 0; k < n_pics; k++)
-            put_message(ms, "picture", NULL, pics[k]);
+            put_message(ms, "picture", NULL, pics[k], 0);
         sx_json_set(c, "messages", ms);
         char *text = sx_json_write(c, 1);
         sx_json_free(c);

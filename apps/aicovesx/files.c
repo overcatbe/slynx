@@ -1057,7 +1057,8 @@ static char *do_own(const Rules *r, const char **outcome)
 /* ---- writing: shown to you first, then done ---- */
 #define SHOWN_MAX 200000            /* bytes of a change that are shown (the question scrolls) */
 /* What you are shown before saying yes: a new file's start, or the change as diff -U1 shows it */
-static char *change_summary(const char *path, const char *old, const char *new, const Rules *r)
+/* dir: the persona's folder */
+static char *change_summary(const char *dir, const char *path, const char *old, const char *new, const Rules *r)
 {
     Buf b = { 0 };
     write_warnings(path, r, &b);
@@ -1080,11 +1081,11 @@ static char *change_summary(const char *path, const char *old, const char *new, 
             buf_putf(&b, "\n… (%zu bytes more, not shown)", strlen(p));
         return buf_take(&b);
     }
-    /* the two into files of ours, diff between them */
-    const char *run = getenv("XDG_RUNTIME_DIR");
+    /* the two into files beside its chats (yours alone), diff between them, then they go */
     char a[1200], z[1200];
-    snprintf(a, sizeof a, "%s/aicovesx-diff-%d-a", run && *run ? run : "/tmp", (int) getpid());
-    snprintf(z, sizeof z, "%s/aicovesx-diff-%d-b", run && *run ? run : "/tmp", (int) getpid());
+    snprintf(a, sizeof a, "%s/chats/.diff-%d-a", dir, (int) getpid());
+    snprintf(z, sizeof z, "%s/chats/.diff-%d-b", dir, (int) getpid());
+    sx_mkdirs_for(a, 0700);
     const char *texts[] = { old, new }, *names[] = { a, z };
     for (int k = 0; k < 2; k++) {
         int fd = open(names[k], O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
@@ -1273,7 +1274,7 @@ static FilesWrite *prepare_change(const Persona *p, const char *given, const cha
     w->old = old;
     w->new = new;
     *title = fmt("%s wants to write a file", p->name);
-    *message = change_summary(path, old, new, &r);
+    *message = change_summary(p->dir, path, old, new, &r);
     rules_free(&r);
     return w;
 }

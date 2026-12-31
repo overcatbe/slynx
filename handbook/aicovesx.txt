@@ -88,7 +88,7 @@ The question before a write or a command shows all of it & starts on No. Command
 
 Once an AI persona has read files or a machine in a chat, it asks before it opens an address it made up itself: the address could carry the text to the internet. Addresses from the user, from searches & pages open without a question. A job doesn't open such an address.
 
-Mail gives read access to the newest mails of all mailboxes in [slynxmail > doc:slynxmail], without Sent, Drafts, Junk, Trash. It works in chats & in jobs, slynxmail doesn't have to be open. Mails can't be sent, changed or deleted, they stay unread. Links are passed on only as the name of the site. Web/links is off for this AI persona: a mail could otherwise make it send something to the internet.
+Mail gives read access to the newest mails of all mailboxes in [slynxmail > doc:slynxmail], without Sent, Drafts, Junk, Trash. It works in chats & in jobs, slynxmail doesn't have to be open. Mails can't be sent, changed or deleted, they stay unread. Links are passed on only as the name of the site. Web/links is off for this AI persona: a mail could otherwise make it send something to the internet. A chat in which mails were read stays without Web, also after the access is taken away.
 
 == Jobs
 
