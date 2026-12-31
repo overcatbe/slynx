@@ -16,6 +16,7 @@ The downloads, with the full lists, are on the
 
 ### Fixed
 
+- slynxsys, Updates on a Slackware release (15.0): waiting patches & security fixes are shown. Before, the packages of the first day counted as newer, an update would have gone back to them.
 - Slackware: the package & meson install no longer write into rc.local & rc.local_shutdown. The lines come when the traffic guard, the charge limit or slynx-net is switched on at boot in slynxsys. Lines that are there already stay.
 - slynx builds on Slackware 15.0 again. Before, AIchatSX needed glibc 2.36 (arc4random).
 - AIcoveSX: web pages up to 20 MB are read. Before, only up to 3 MB, the front page of CNN was too big.

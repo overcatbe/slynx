@@ -7,7 +7,8 @@
  *   available        /var/lib/slackpkg/pkglist: repository, name, version, arch, build, full name
  *                    (as of the last `slackpkg update`: its date is the file's)
  *   which one wins   slackpkg+'s rules from /etc/slackpkg/slackpkgplus.conf: PKGS_PRIORITY first,
- *                    then Slackware's own (slackware64, extra, patches), then REPOPLUS in its order;
+ *                    then Slackware's own as slackpkg.conf's PRIORITY has them (patches before
+ *                    slackware64, or a release's fixes would never show), then REPOPLUS in its order;
  *                    testing and pasture only when asked for, so never here
  *   held             /etc/slackpkg/blacklist (patterns, as slackpkg reads them: on the name)
  *   security         /var/lib/slackpkg/ChangeLog.txt marks those "(* Security fix *)"
@@ -89,8 +90,16 @@ static void words(const char *v, int plus)
 static void read_order(void)
 {
     N_ORDER = 0;
-    char prio[600] = "", plus[600] = "";      /* as long as the line they come from */
-    FILE *f = fopen("/etc/slackpkg/slackpkgplus.conf", "r");
+    char prio[600] = "", plus[600] = "", own[600] = "";     /* as long as the line they come from */
+    FILE *f = fopen("/etc/slackpkg/slackpkg.conf", "r");
+    if (f) {
+        char l[600];
+        while (fgets(l, sizeof l, f))
+            if (!strncmp(l, "PRIORITY=", 9))
+                snprintf(own, sizeof own, "%.*s", (int) strcspn(l + 9, "#"), l + 9);
+        fclose(f);
+    }
+    f = fopen("/etc/slackpkg/slackpkgplus.conf", "r");
     if (f) {
         char l[600];
         while (fgets(l, sizeof l, f)) {
@@ -108,8 +117,16 @@ static void read_order(void)
         if (*c == ':')
             *c = ' ';               /* repo:pkg: the repo counts, the rest isn't a repository */
     words(p2, 1);
+    for (char *w = strtok(own, " ()\t\n\"'"); w; w = strtok(NULL, " ()\t\n\"'")) {
+        if (!strcmp(w, "%PKGMAIN")) {
+            add_order("slackware64");
+            add_order("slackware");     /* 32 bit */
+        } else if (strcmp(w, "pasture") && strcmp(w, "testing") && !strchr(w, ':'))
+            add_order(w);
+    }
+    add_order("patches");               /* those it doesn't name, and all without a slackpkg.conf */
     add_order("slackware64");
-    add_order("patches");
+    add_order("slackware");
     add_order("extra");
     words(plus, 1);
 }
@@ -213,27 +230,74 @@ void upd_changelog(const char *full, char *out, size_t n)
 static char (*SEC)[160];
 static int N_SEC;
 
+static void sec_add(const char *full)
+{
+    if (N_SEC < 2000)
+        snprintf(SEC[N_SEC++], sizeof SEC[0], "%.159s", full);
+}
+
+/* built from the same source, as far as the names say: kernel-huge-5.15.227 & kernel-source-5.15.227, glibc-2.33 &
+ * aaa_glibc-solibs-2.33 (one version, one word), xorg-server-xephyr & xorg-server-xwayland (two words) */
+static int same_source(const char *a, const char *b)
+{
+    char na[160], nb[160];
+    name_of(a, na, sizeof na), name_of(b, nb, sizeof nb);
+    size_t la = strlen(na), lb = strlen(nb), wa = strcspn(na, "-"), wb = strcspn(nb, "-");
+    if (!la || !lb)
+        return 0;
+    if (na[wa] && nb[wb]) {
+        size_t ta = wa + 1 + strcspn(na + wa + 1, "-"), tb = wb + 1 + strcspn(nb + wb + 1, "-");
+        if (ta == tb && !strncmp(na, nb, ta))
+            return 1;
+    }
+    const char *va = a + la + 1, *vb = b + lb + 1;
+    size_t n = strcspn(va, "-");
+    if (n != strcspn(vb, "-") || strncmp(va, vb, n))
+        return 0;
+    return (wa == wb && !strncmp(na, nb, wa)) || strstr(na, nb) || strstr(nb, na);
+}
+
+/* the ChangeLog often names several packages in a row & writes the text under the last one. It is for those built with
+ * it; the others above have nothing to do with it */
 static void read_security(void)
 {
     N_SEC = 0;
     if (!SEC)
         SEC = calloc(2000, sizeof *SEC);
     FILE *f = fopen(CHANGELOG, "r");
-    if (!f)
+    if (!f || !SEC) {
+        if (f)
+            fclose(f);
         return;
-    char l[600], last[160] = "";
+    }
+    char l[600], row[64][160];
+    int n = 0, text = 0, told = 0;          /* row: those since the last text, the newest at the end */
     while (fgets(l, sizeof l, f)) {
         if (l[0] != ' ' && l[0] != '\t') {
-            /* "a/openssl-3.5.2-x86_64-1.txz:  Upgraded." */
-            char *colon = strstr(l, ".t");
-            char *slash = strchr(l, '/');
-            last[0] = 0;
-            if (colon && slash && slash < colon && strstr(l, ":  "))
-                snprintf(last, sizeof last, "%.*s", (int) (colon - slash - 1), slash + 1);
+            /* "a/openssl-3.5.2-x86_64-1.txz:  Upgraded.", "patches/packages/openssl-1.1.1za-x86_64-1_slack15.0.txz:  …" */
+            char *colon = strstr(l, ":  "), *slash = NULL, *dot = NULL;
+            if (colon) {
+                *colon = 0;
+                slash = strrchr(l, '/'), dot = strrchr(l, '.');
+            }
+            if (text || !slash || dot < slash || dot[1] != 't')
+                n = text = told = 0;
+            if (slash && dot > slash && dot[1] == 't') {
+                if (n == 64)
+                    memmove(row, row + 1, sizeof row - sizeof row[0]), n--;
+                snprintf(row[n++], sizeof row[0], "%.*s", (int) (dot - slash - 1), slash + 1);
+                if (strstr(colon + 1, "Security fix"))
+                    sec_add(row[n - 1]), told = 1;
+            }
+            continue;
         }
-        if (*last && strstr(l, "Security fix") && N_SEC < 2000) {
-            snprintf(SEC[N_SEC++], sizeof SEC[0], "%s", last);
-            last[0] = 0;
+        text = 1;
+        if (n && !told && strstr(l, "Security fix")) {
+            told = 1;
+            sec_add(row[n - 1]);
+            for (int i = 0; i < n - 1; i++)
+                if (same_source(row[i], row[n - 1]))
+                    sec_add(row[i]);
         }
     }
     fclose(f);
