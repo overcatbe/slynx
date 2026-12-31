@@ -16,6 +16,7 @@ The downloads, with the full lists, are on the
 
 ### Fixed
 
+- Menu: Windows programs that Wine puts there start. Before, a backslash or a space in their path was read wrong.
 - slynxsys, Touchpad: tap to click, natural scrolling & speed work with the driver synaptics, Slackware's default, too. Before, only with libinput. The touchpad keeps its values until the first Apply.
 - slynxsys: Firefox's extensions & saved passwords are found in ~/.config/mozilla/firefox too, the place of new profiles since Firefox 147. Before, only in ~/.mozilla.
 - Laptops with two batteries: both count together, in slynx-power, slynxbar, slynxlock, slynxcontrol & slynxsys. Before, only the first one, slynx could sleep too early.

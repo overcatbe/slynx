@@ -428,7 +428,7 @@ char **sx_program_argv(const SxProgram *a, const char *file)
             if (*p == '"') {
                 quoted = !quoted;
                 p++;
-            } else if (quoted && *p == '\\' && p[1]) {
+            } else if (*p == '\\' && p[1]) {     /* outside quotes too: Wine's "C:\\users\\…\\Start\ Menu" */
                 buf[len++] = p[1];
                 p += 2;
             } else if (*p == '%' && p[1]) {
