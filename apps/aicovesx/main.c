@@ -3074,7 +3074,7 @@ static void next_call(void)
             if (!strcmp(name, "read_web_page"))
                 aitools_page_url(args, url, sizeof url);
             if (!searches(A.stream_of) && !given(A.chats[A.stream_of], url)) {
-                tool_done(strdup(!*url ? "There is no web search here."
+                tool_done(strdup(!strcmp(name, "read_web_page") && !*url ? "Not a web address." : !*url ? "There is no web search here."
                                        : "Not opened: only links from read_slynxnews or from the user are opened."), NULL, NULL, NULL);
                 return;
             }

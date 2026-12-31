@@ -467,27 +467,8 @@ static int run(char *const argv[], const char *input, Buf *out)
 /* ---- cron ---- */
 int jobs_cron_sync(char *msg, size_t n)
 {
-    const char *file = getenv("AICOVESX_CRONTAB");
-    Buf old = { 0 };
-    if (file && *file) {
-        char *t = file_text(file);
-        if (t) {
-            buf_puts(&old, t);
-            free(t);
-        }
-    } else {
-        char *argv[] = { "crontab", "-l", NULL };
-        run(argv, NULL, &old);      /* none yet: nothing (and a non-zero exit) */
-    }
     Buf now = { 0 };
     buf_puts(&now, "");
-    for (char *save = NULL, *line = strtok_r(old.s ? old.s : (char[]) { 0 }, "\n", &save); line;
-         line = strtok_r(NULL, "\n", &save))
-        if (!strstr(line, MARK)) {  /* yours: as it is */
-            buf_puts(&now, line);
-            buf_puts(&now, "\n");
-        }
-    free(old.s);
     char exe[1024];
     aicovesx_path(exe, sizeof exe);
     Persona *ps;
@@ -506,13 +487,7 @@ int jobs_cron_sync(char *msg, size_t n)
         jobs_free(js, nj);
     }
     personas_free(ps, np);
-    int err;
-    if (file && *file) {
-        err = text_write(file, now.s);
-    } else {
-        char *argv[] = { "crontab", "-", NULL };
-        err = run(argv, now.s, NULL) == 0 ? 0 : EIO;
-    }
+    int err = sx_crontab_set(MARK, now.s, getenv("AICOVESX_CRONTAB")) == 0 ? 0 : EIO;
     free(now.s);
     if (msg)
         snprintf(msg, n, err ? _("Couldn't write the crontab") : _("%d jobs in the crontab"), lines);
@@ -869,7 +844,7 @@ int job_run(const char *persona_id, const char *job_id)
                         result = strdup("The web is switched off.");
                     else if (aitools_is_web(name) && !searches && (!*url || !aitools_url_in(url, given.s))) {
                         useless += *url != 0;
-                        result = strdup(!*url ? "There is no web search here."
+                        result = strdup(!strcmp(name, "read_web_page") && !*url ? "Not a web address." : !*url ? "There is no web search here."
                                               : "Not opened: only links from read_slynxnews or from the task are opened.");
                     } else if (*url && looked && !aitools_url_in(url, found.s)) {    /* main.c asks you; here is nobody to ask */
                         useless++;
