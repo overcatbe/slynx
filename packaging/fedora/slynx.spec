@@ -49,6 +49,7 @@ BuildRequires:  pkgconfig(libarchive)
 Requires:       polkit
 Requires:       dbus
 Requires:       xrdb
+Recommends:     curl
 Recommends:     nftables
 Recommends:     openssh-clients
 Recommends:     fuse-sshfs

@@ -11,7 +11,8 @@ depends=('libx11' 'libxi' 'libxft' 'libxrender' 'fontconfig' 'libxcomposite' 'li
          'libwebp' 'dbus' 'libpulse' 'sqlite' 'libcrypto.so=3-64' 'libssl.so=3-64' 'qrencode' 'parted' 'libnetfilter_queue'
          'pam' 'keyutils' 'libarchive' 'polkit' 'xorg-xrdb')
 makedepends=('meson' 'ninja' 'gettext' 'openssl-3')
-optdepends=('nftables: the firewall (slynxsys → Security → Firewall)'
+optdepends=('curl: AIcoveSX, news in slynxnews'
+            'nftables: the firewall (slynxsys → Security → Firewall)'
             'openssh: SSH keys, remote machines'
             'sshfs: sftp:// network places in millerSX'
             'dhcpcd: slynx-net, instead of NetworkManager'
