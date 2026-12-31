@@ -225,3 +225,6 @@ apps/mail/smtp.c
 apps/mail/html.c
 apps/mail/tray.c
 apps/mail/contacts.c
+apps/news/window.c
+apps/news/main.c
+apps/slynxsys/pages/news.c
