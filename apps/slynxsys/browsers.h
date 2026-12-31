@@ -12,6 +12,7 @@ typedef struct {
     const char *name;               /* "Chromium" */
     const char *config;             /* Chromium's family: under ~/.config; Mozilla's: its profiles'
                                      * folder under your home (".mozilla/firefox") */
+    const char *moved;              /* Mozilla's: a new one's place under ~/.config (Firefox since 147), or NULL */
     const char *policy;             /* the folder of its managed policies (root's); NULL: not known
                                      * (Vivaldi, LibreWolf …): no Block */
     const char *external[4];        /* folders a package can put an extension into */

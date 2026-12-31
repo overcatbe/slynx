@@ -560,6 +560,8 @@ int saved_sources(SavedSource *out, int max)
         snprintf(p, sizeof p, "%s/%s", h ? h : ".", MOZ[i].dir);
         n = mozilla_profiles(p, MOZ[i].name, out, n, max);
     }
+    snprintf(p, sizeof p, "%s/mozilla/firefox", base);      /* a new one's place since Firefox 147 */
+    n = mozilla_profiles(p, "Firefox", out, n, max);
     if (n < max) {
         SavedSource *s = &out[n++];
         memset(s, 0, sizeof *s);

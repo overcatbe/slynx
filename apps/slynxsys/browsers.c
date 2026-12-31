@@ -41,17 +41,17 @@
 #include <unistd.h>
 
 const Browser BROWSERS[] = {
-    { "chromium", "Chromium", "chromium", "/etc/chromium/policies/managed",
+    { "chromium", "Chromium", "chromium", NULL, "/etc/chromium/policies/managed",
       { "/usr/share/chromium/extensions", "/usr/lib64/chromium/extensions", "/usr/lib/chromium/extensions" }, 0 },
-    { "chrome", "Google Chrome", "google-chrome", "/etc/opt/chrome/policies/managed",
+    { "chrome", "Google Chrome", "google-chrome", NULL, "/etc/opt/chrome/policies/managed",
       { "/usr/share/google-chrome/extensions", "/opt/google/chrome/extensions" }, 0 },
-    { "brave", "Brave", "BraveSoftware/Brave-Browser", "/etc/brave/policies/managed",
+    { "brave", "Brave", "BraveSoftware/Brave-Browser", NULL, "/etc/brave/policies/managed",
       { "/usr/share/brave/extensions" }, 0 },
-    { "vivaldi", "Vivaldi", "vivaldi", NULL, { NULL }, 0 },
-    { "firefox", "Firefox", ".mozilla/firefox", "/etc/firefox/policies", { NULL }, 1 },
-    { "librewolf", "LibreWolf", ".librewolf", NULL, { NULL }, 1 },
-    { "waterfox", "Waterfox", ".waterfox", NULL, { NULL }, 1 },
-    { "thunderbird", "Thunderbird", ".thunderbird", NULL, { NULL }, 1 },
+    { "vivaldi", "Vivaldi", "vivaldi", NULL, NULL, { NULL }, 0 },
+    { "firefox", "Firefox", ".mozilla/firefox", "mozilla/firefox", "/etc/firefox/policies", { NULL }, 1 },
+    { "librewolf", "LibreWolf", ".librewolf", NULL, NULL, { NULL }, 1 },
+    { "waterfox", "Waterfox", ".waterfox", NULL, NULL, { NULL }, 1 },
+    { "thunderbird", "Thunderbird", ".thunderbird", NULL, NULL, { NULL }, 1 },
 };
 
 int browser_count(void)
@@ -460,10 +460,17 @@ static void moz_perms(Ext *e, SxJson *up)
     }
 }
 
-static int moz_list(const Browser *b, const char *home, Ext *out, int n, int max)
+/* where its profiles are: k 0 under your home, 1 its new place under ~/.config (both may be there); 0: no such place */
+static int moz_root(const Browser *b, int k, const char *home, const char *conf, char *out, size_t n)
 {
-    char base[900];
-    snprintf(base, sizeof base, "%s/%s", home ? home : ".", b->config);
+    if (k && !b->moved)
+        return 0;
+    snprintf(out, n, "%s/%s", k ? conf : home ? home : ".", k ? b->moved : b->config);
+    return 1;
+}
+
+static int moz_list(const Browser *b, const char *base, Ext *out, int n, int max)
+{
     DIR *d = opendir(base);
     if (!d)
         return n;
@@ -535,7 +542,10 @@ int ext_list(Ext *out, int max)
     int n = 0;
     for (int b = 0; b < browser_count(); b++) {
         if (BROWSERS[b].mozilla) {
-            n = moz_list(&BROWSERS[b], h, out, n, max);
+            char place[900];
+            for (int k = 0; k < 2; k++)
+                if (moz_root(&BROWSERS[b], k, h, base, place, sizeof place))
+                    n = moz_list(&BROWSERS[b], place, out, n, max);
             continue;
         }
         char root[900];
@@ -609,14 +619,15 @@ long long ext_stamp(void)
         if (BROWSERS[b].policy)
             newest_in(BROWSERS[b].policy, &t);
         if (BROWSERS[b].mozilla) {      /* each profile's extensions.json */
-            snprintf(root, sizeof root, "%s/%s", h ? h : ".", BROWSERS[b].config);
-            DIR *md = opendir(root);
-            struct dirent *me;
-            while (md && (me = readdir(md)))
-                if (me->d_name[0] != '.' && snprintf(p, sizeof p, "%s/%.255s/extensions.json", root, me->d_name) < (int) sizeof p)
-                    newest(p, &t);
-            if (md)
-                closedir(md);
+            for (int k = 0; k < 2; k++) {
+                DIR *md = moz_root(&BROWSERS[b], k, h, base, root, sizeof root) ? opendir(root) : NULL;
+                struct dirent *me;
+                while (md && (me = readdir(md)))
+                    if (me->d_name[0] != '.' && snprintf(p, sizeof p, "%s/%.255s/extensions.json", root, me->d_name) < (int) sizeof p)
+                        newest(p, &t);
+                if (md)
+                    closedir(md);
+            }
             continue;
         }
         snprintf(root, sizeof root, "%s/%s", base, BROWSERS[b].config);
