@@ -11,6 +11,7 @@ The downloads, with the full lists, are on the
 - AIcoveSX: slynxnews, a switch below the chat's field and a check in jobs. The persona searches the collected news by words, category & days, gets all short texts found (the best voted media first, as many as fit) and opens their links. Off at first. Below the answer: "Read: …" & "Not read: …" with each link, "Read: nothing" when it opened no page. The list of the last search stays in its view while the switch is on.
 - AIcoveSX: without a search server (SearXNG) no web search is offered to a persona, it opens only links from slynxnews and from the user. Before, every search ended in an error.
 - AIcoveSX, jobs: a page that couldn't be read isn't opened again in the same run, and under the answer AIcoveSX itself lists the links that were read and those that weren't: "Read: …", "Not read: …". After three requests for such a link or for one the model made up, it has to answer. Before, such a job could go on without end.
+- AIcoveSX: a long chat with much knowledge or a list of slynxnews isn't summed up again with every message.
 - AIcoveSX: the voice cues are in the prompt only when Voice is on in the chat. Before, a persona with Sound tags was always told its answers are read aloud.
 
 ### Fixed

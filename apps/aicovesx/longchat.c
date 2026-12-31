@@ -512,7 +512,10 @@ static void keep_live(SxJson *j, const char *why, void *data)
      * with a message of the user's. */
     size_t sum = chars > (size_t) (lines - 1) && lines ? chars - (size_t) (lines - 1) : chars;   /* the lines, not their joins */
     double per_char = live / (double) (sum ? sum : 1);
-    double budget = LC_KEEP * k->n_ctx, used = 0;
+    double budget = LC_KEEP * k->n_ctx, used = 0, left = 0.6 * (LC_TRIGGER * k->n_ctx - k->base);
+    int tight = left < budget, yours = 0;   /* much goes with every message (a list of slynxnews, knowledge): fewer stay, */
+    if (tight)                              /* or it would be too long again with the next one */
+        budget = left;
     if (k->now && live / 2 < budget)
         budget = live / 2;
     int cut = -1;
@@ -521,10 +524,10 @@ static void keep_live(SxJson *j, const char *why, void *data)
         used += (double) strlen(l) * per_char + 8 +
                 (chat_who(k->chat, k->idx[i]) == CHAT_YOU && chat_picture(k->chat, k->idx[i]) ? PICTURE_TOKENS : 0);
         free(l);
-        if (used > budget && cut >= 0)
+        if (used > budget && cut >= 0 && (!tight || yours > 1))     /* always: your message before the new one, its answer */
             break;
         if (chat_who(k->chat, k->idx[i]) == CHAT_YOU)
-            cut = i;
+            cut = i, yours++;
     }
     if (cut < 0 || cut <= k->covered) {
         keep_end(k, 0, NULL);
