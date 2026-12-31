@@ -34,6 +34,7 @@
 #include "files.h"
 #include "machines.h"
 #include "mailtool.h"
+#include "newstool.h"
 #include "writewin.h"
 #include "never.h"
 #include "app.h"
@@ -1298,7 +1299,7 @@ static void on_done(const char *error, void *data)
     }
     /* a server started without its model's own template takes no tools: Web and Pictures the plain way then */
     if (error && strstr(error, "--jinja") && !A.no_calls && !A.rounds && !A.stopped &&
-        (A.tools[A.stream_of] & (TOOL_WEB | TOOL_PICTURES))) {
+        ((A.tools[A.stream_of] & (TOOL_WEB | TOOL_PICTURES)) || A.p[A.stream_of].news)) {
         A.no_calls = 1;
         chat_remove(A.chats[A.stream_of], A.answer);
         if (A.web_log)                  /* your link is read already */
@@ -1470,6 +1471,12 @@ static long made_seed(SxWidget *chat, int i)
 
 /* Web is on in its chat; never for one that reads your mails: what a stranger wrote to you could send it somewhere */
 static int web_on(int who) { return (A.tools[who] & TOOL_WEB) && A.p[who].mail <= 0; }
+
+/* it may open pages: Web is on, or it reads slynxnews (then only links it was given: given()) */
+static int pages_on(int who) { return web_on(who) || A.p[who].news; }
+
+/* it searches the web itself: then it opens what it finds, too */
+static int searches(int who) { return web_on(who) && aitools_can_search(); }
 
 /* a picture it painted: into its chat, with how it was asked for (where: the note beside it) */
 static void picture_into(SxWidget *chat, const char *picture, const char *asked, int me, const char *where)
@@ -2726,7 +2733,13 @@ static void tool_done(char *result, const char *note, const char *picture, void 
     const char *tool = sx_json_str(sx_json_get(asked, "name"));
     if (tool && (files_is_tool(tool) || machines_is_tool(tool)))    /* kept with the chat: from now on (looked) */
         made_put(chat, A.answer, "looked", sx_json_new_bool(1));
-    if (aitools_is_web(tool) && (A.tools[A.stream_of] & TOOL_WEB)) {    /* kept with the answer */
+    if (news_is_tool(tool) && result) {
+        SxJson *a = sx_json_parse(sx_json_str_or(sx_json_get(asked, "arguments"), "{}"), (size_t) -1, NULL);
+        web_keep("news", sx_json_str(sx_json_get(a, "words")), result);
+        sx_json_free(a);
+        made_put(chat, A.answer, "search", sx_json_copy(A.web_log));
+    }
+    if (aitools_is_web(tool) && pages_on(A.stream_of)) {    /* kept with the answer */
         const char *args = sx_json_str(sx_json_get(asked, "arguments"));
         SxJson *a = sx_json_parse(args ? args : "{}", (size_t) -1, NULL);
         int page = !strcmp(tool, "read_web_page");
@@ -2837,6 +2850,40 @@ static int made_up(SxWidget *chat, const char *url)
             return 0;
     }
     return 1;
+}
+
+static int in_news(const char *url, const SxJson *log)     /* a link slynxnews gave it, not one from inside a page */
+{
+    for (size_t i = 0; i < sx_json_len(log); i++) {
+        const SxJson *o = sx_json_at(log, i);
+        if (sx_json_get(o, "news") && aitools_url_in(url, sx_json_str(sx_json_get(o, "found"))))
+            return 1;
+    }
+    return 0;
+}
+
+/* without a search of the web a persona opens only what it was given: a link from slynxnews, one of yours */
+static int given(SxWidget *chat, const char *url)
+{
+    if (!*url || in_news(url, A.web_log))
+        return *url != 0;
+    for (int i = 0; i < chat_count(chat); i++) {
+        if (chat_who(chat, i) == CHAT_YOU && aitools_url_in(url, chat_text(chat, i)))
+            return 1;
+        const char *had = chat_made(chat, i);
+        SxJson *m = strstr(had, "\"news\"") ? sx_json_parse(had, (size_t) -1, NULL) : NULL;
+        int known = in_news(url, sx_json_get(m, "search"));
+        sx_json_free(m);
+        if (known)
+            return 1;
+    }
+    return 0;
+}
+
+static void news_done(char *result, const char *note, void *data)
+{
+    (void) data;
+    tool_done(result, note, NULL, NULL);
 }
 
 static void run_tool(const char *name, const char *args)
@@ -2974,6 +3021,15 @@ static void next_call(void)
             mail_run(A.app, A.p[A.stream_of].mail, name, args, mail_done, NULL);
             return;
         }
+        if (news_is_tool(name)) {           /* the collected news: slynxnews searches its own list */
+            if (!A.p[A.stream_of].news) {
+                tool_done(strdup("You may not read slynxnews."), NULL, NULL, NULL);
+                return;
+            }
+            tell(_("%s: in slynxnews …"), A.p[A.stream_of].name);
+            news_run(A.app, args, news_done, NULL);
+            return;
+        }
         if (knowledge_is_tool(name)) {      /* its knowledge: here, at once */
             char *result = knowledge_run(&A.p[A.stream_of], name, args ? args : "{}");
             char *note = knowledge_describe(name, args ? args : "{}");
@@ -2982,13 +3038,18 @@ static void next_call(void)
             return;
         }
         if (aitools_is_web(name)) {
-            if (!web_on(A.stream_of)) {     /* never offered: off is off */
+            if (!pages_on(A.stream_of)) {   /* never offered: off is off */
                 tool_done(strdup("The web is switched off."), NULL, NULL, NULL);
                 return;
             }
             char url[2000] = "";
             if (!strcmp(name, "read_web_page"))
                 aitools_page_url(args, url, sizeof url);
+            if (!searches(A.stream_of) && !given(A.chats[A.stream_of], url)) {
+                tool_done(strdup(!*url ? "There is no web search here."
+                                       : "Not opened: only links from read_slynxnews or from the user are opened."), NULL, NULL, NULL);
+                return;
+            }
             if (*url && looked(A.chats[A.stream_of]) && made_up(A.chats[A.stream_of], url)) {
                 char *message = NULL, *keep = strdup(args ? args : "{}");
                 if (!keep || asprintf(&message, _("%s has read your files or a machine in this chat and made up this "
@@ -3487,14 +3548,15 @@ static void join_content(SxJson *msg, SxJson *add)
 static SxJson *tools_for(int who)
 {
     /* as AIcove: the file tools (its "files:"), knowledge (when looked up), then web, pictures, voice */
-    int t = (web_on(who) ? TOOL_WEB : 0) | (paints(who) ? TOOL_PICTURES : 0);
-    SxJson *defs = files_tools(A.p[who].files), *parts[4] = { machines_tools(A.p[who].machines, A.p[who].machine_commands),
+    int t = (web_on(who) ? TOOL_WEB : pages_on(who) ? AITOOLS_PAGES : 0) | (paints(who) ? TOOL_PICTURES : 0);
+    SxJson *defs = files_tools(A.p[who].files), *parts[5] = { machines_tools(A.p[who].machines, A.p[who].machine_commands),
                                                               A.look_up ? knowledge_tools() : NULL,
-                                                              A.no_calls ? NULL : aitools_defs(t), mail_tools(A.p[who].mail) };
+                                                              A.no_calls ? NULL : aitools_defs(t), mail_tools(A.p[who].mail),
+                                                              A.no_calls ? NULL : news_tools(A.p[who].news) };
     SxJson *look = defs && model_sees() ? files_look_tool(A.p[who].files) : NULL;     /* eyes and files: pictures too */
     if (look)
         sx_json_push(defs, look);
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 5; k++) {
         if (!parts[k])
             continue;
         if (!defs)
@@ -4179,15 +4241,16 @@ static void answer_now(int who)
     int you = chat_count(chat) - 1;
     while (you >= 0 && chat_who(chat, you) != CHAT_YOU)
         you--;
-    if (web_on(who) && you >= 0 && *chat_text(chat, you)) {
+    if (pages_on(who) && you >= 0 && *chat_text(chat, you)) {
+        int search = A.no_calls && searches(who);
         A.web_n = aitools_links(chat_text(chat, you), A.web_links, (int) (sizeof A.web_links / sizeof A.web_links[0]));
-        if (!A.web_n && A.no_calls) {   /* the first words of yours: a search, not a page */
+        if (!A.web_n && search) {       /* the first words of yours: a search, not a page */
             snprintf(A.web_links[0], sizeof A.web_links[0], "%.390s", chat_text(chat, you));
             for (char *c = A.web_links[0]; *c; c++)
                 if (*c == '\n')
                     *c = ' ';
         }
-        if (A.web_n || A.no_calls) {
+        if (A.web_n || search) {
             web_next(who);
             return;
         }

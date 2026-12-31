@@ -88,13 +88,15 @@ const char PICTURES_HINT[] =
 
 SxJson *aitools_defs(int tools)
 {
-    if (!(tools & (TOOL_WEB | TOOL_PICTURES)))
+    if (!(tools & (TOOL_WEB | TOOL_PICTURES | AITOOLS_PAGES)))
         return NULL;
     SxJson *all = sx_json_new_array();
-    if (tools & TOOL_WEB) {
+    if ((tools & TOOL_WEB) && aitools_can_search()) {
         SxJson *q = sx_json_new_object();
         sx_json_set(q, "query", param("string", "Search words"));
         sx_json_push(all, tool("web_search", "Web search", q, "query"));
+    }
+    if (tools & (TOOL_WEB | AITOOLS_PAGES)) {
         SxJson *r = sx_json_new_object();
         sx_json_set(r, "url", param("string", "Address"));
         sx_json_set(r, "part", param("integer", "Part, from 1"));
@@ -622,6 +624,19 @@ static int answers(const char *addr)
     snprintf(url, sizeof url, "%s/", addr);
     char *argv[] = { "curl", "-s", "-o", "/dev/null", "--max-time", "2", url, NULL };
     return sx_run(argv, NULL, NULL, SX_RUN_QUIET, NULL) == 0;
+}
+
+int aitools_can_search(void)
+{
+    static time_t at;
+    static int can;
+    time_t now = time(NULL);
+    Tool t;
+    if (at && now - at < 30)                /* asked for each message, looked at twice a minute */
+        return can;
+    at = now;
+    can = find_tool(TOOL_KIND_SEARCH, NULL, NULL, &t, NULL, 0) || answers("http://127.0.0.1:8081");
+    return can;
 }
 
 /* its server is there: the picture models share a port (another machine's tunnel too), so for those the

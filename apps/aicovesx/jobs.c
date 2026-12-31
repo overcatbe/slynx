@@ -26,6 +26,7 @@
 #include "notice.h"
 #include "aitools.h"
 #include "mailtool.h"
+#include "newstool.h"
 #include "knowledge.h"
 #include "persona-settings.h"
 #include "files.h"
@@ -755,7 +756,16 @@ int job_run(const char *persona_id, const char *job_id)
         sx_json_set(m, "content", sx_json_new_string(j.task));
         sx_json_push(msgs, m);
         sx_json_set(req, "stream", sx_json_new_bool(0));
-        SxJson *defs = aitools_defs(p.mail > 0 ? j.tools & ~TOOL_WEB : j.tools);     /* with the mails: no web */
+        int web = (j.tools & TOOL_WEB) && p.mail <= 0;      /* with the mails: no web */
+        int pages = web || p.news, searches = web && aitools_can_search();
+        SxJson *defs = aitools_defs((j.tools & ~TOOL_WEB) | (web ? TOOL_WEB : pages ? AITOOLS_PAGES : 0));
+        SxJson *nt = news_tools(p.news);
+        for (int i = 0; i < (int) sx_json_len(nt); i++) {
+            if (!defs)
+                defs = sx_json_new_array();
+            sx_json_push(defs, sx_json_copy(sx_json_at(nt, i)));
+        }
+        sx_json_free(nt);
         SxJson *et = mail_tools(p.mail);
         for (int i = 0; i < (int) sx_json_len(et); i++) {
             if (!defs)
@@ -803,6 +813,8 @@ int job_run(const char *persona_id, const char *job_id)
         int looked = 0;                     /* it has read a file or a machine: from then on no address it made up */
         Buf found = { 0 };                  /* where addresses may come from: the task, searches, pages */
         buf_puts(&found, j.task);
+        Buf given = { 0 };                  /* without a search of the web only these: the task's, slynxnews' */
+        buf_puts(&given, j.task);
         while (!answer && !*err) {        /* no fixed number of rounds: the context ends it (job_fit) */
             char *mt = sx_json_write(msgs, 0);     /* the messages so far (with the tools' answers) */
             sx_json_set(req, "messages", mt ? sx_json_parse(mt, (size_t) -1, NULL) : sx_json_new_array());
@@ -836,7 +848,12 @@ int job_run(const char *persona_id, const char *job_id)
                         aitools_page_url(args, url, sizeof url);
                     if (name && (files_is_tool(name) || machines_is_tool(name)))
                         looked = 1;
-                    if (*url && looked && !aitools_url_in(url, found.s))    /* main.c asks you; here is nobody to ask */
+                    if (aitools_is_web(name) && !pages)     /* never offered: off is off */
+                        result = strdup("The web is switched off.");
+                    else if (aitools_is_web(name) && !searches && (!*url || !aitools_url_in(url, given.s)))
+                        result = strdup(!*url ? "There is no web search here."
+                                              : "Not opened: only links from read_slynxnews or from the task are opened.");
+                    else if (*url && looked && !aitools_url_in(url, found.s))    /* main.c asks you; here is nobody to ask */
                         result = strdup("Not opened: you have read files or a machine, so only addresses from the task or "
                                         "from web_search are opened.");
                     else if (files_is_write(name)) {     /* nobody here to ask: as AIcove, not approved */
@@ -853,8 +870,8 @@ int job_run(const char *persona_id, const char *job_id)
                         result = machines_look_now(&p, name, args ? args : "{}");
                     else if (p.mail > 0 && mail_is_tool(name))
                         result = mail_run_now(p.mail, name, args);
-                    else if (p.mail > 0 && aitools_is_web(name))   /* never offered: off is off */
-                        result = strdup("The web is switched off.");
+                    else if (news_is_tool(name))
+                        result = p.news ? news_run_now(args) : strdup("You may not read slynxnews.");
                     else if (knowledge_is_tool(name))
                         result = knowledge_run(&p, name, args ? args : "{}");
                     else
@@ -865,6 +882,12 @@ int job_run(const char *persona_id, const char *job_id)
                         history_chat_dir(&p, cfile, where, sizeof where);
                         result = aitools_run_now(p.dir, where, p.lora, name ? name : "", args ? args : "{}", pic,
                                                  sizeof pic);
+                    }
+                    if (news_is_tool(name) && result && p.news) {
+                        buf_puts(&given, "\n");
+                        buf_puts(&given, result);
+                        buf_puts(&found, "\n");
+                        buf_puts(&found, result);
                     }
                     if (aitools_is_web(name) && result && (!*url || !looked || aitools_url_in(url, found.s))) {
                         buf_puts(&found, "\n");
@@ -897,6 +920,7 @@ int job_run(const char *persona_id, const char *job_id)
         free(tool_sum);
         free(system);
         free(found.s);
+        free(given.s);
         used_now();
     }
     j.last_run = time(NULL);

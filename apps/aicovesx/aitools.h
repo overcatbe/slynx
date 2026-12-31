@@ -8,7 +8,10 @@
 
 /* the tools' descriptions for llama-server (TOOL_* bits from history.h); NULL: none */
 extern const char PICTURES_HINT[];    /* goes into the prompt when it has make_picture */
+#define AITOOLS_PAGES (1 << 20)       /* in tools: read_web_page alone, for links the persona was given */
 SxJson *aitools_defs(int tools);
+/* there is a search server (SearXNG): else no web_search is offered, and a persona opens only links it was given */
+int aitools_can_search(void);
 /* one call, in the background: done(result, note, picture) once (result malloc'd, the caller frees
  * it; note: what it did, "searching: …"; picture: a picture it made, "pictures/…" in dir, or NULL).
  * dir: the persona's folder; where: the chat's (its pictures go there; "" or NULL: dir) */

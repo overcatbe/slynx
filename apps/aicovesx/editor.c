@@ -74,6 +74,7 @@ struct Editor {
     SxWidget *lora_add, *lora_remove;   /* Remove: the LoRA picked, into the trash (asks first) */
     int lora_armed, lora_timer;
     SxWidget *files;                /* this machine's files: none, read, write */
+    SxWidget *news;                 /* it may read slynxnews */
     SxWidget *mail;                 /* slynxmail's mails: none, the newest 100, 200 */
     char voices[66][96];
     int n_voices;
@@ -493,6 +494,7 @@ static void fill(Editor *e)
         tags_state(e);
         sx_check_set(e->tags, p->sound_tags);
     }
+    sx_check_set(e->news, p->news);
     sx_dropdown_set(e->mail, p->mail <= 0 ? 0 : p->mail <= 100 ? 1 : 2);
     sx_dropdown_set(e->files, !strcmp(p->files, "own") ? 1 : !strcmp(p->files, "read") ? 2 : !strcmp(p->files, "write") ? 3 : 0);
     sx_dropdown_set(e->mcommands, p->machine_commands ? 1 : 0);
@@ -648,6 +650,7 @@ static int save(Editor *e)
     int mk = sx_dropdown_get(e->mail);      /* a number of your own in persona.txt stays while its line does */
     if (mk != (p.mail <= 0 ? 0 : p.mail <= 100 ? 1 : 2))
         p.mail = mk == 1 ? 100 : mk == 2 ? 200 : 0;
+    p.news = sx_check_get(e->news);
     int fk = sx_dropdown_get(e->files);
     snprintf(p.files, sizeof p.files, "%s", fk == 1 ? "own" : fk == 2 ? "read" : fk == 3 ? "write" : "");
     char *prompt = strdup(sx_textbox_get(e->prompt));
@@ -1733,6 +1736,9 @@ static void build(Editor *e)
         /* TRANSLATORS: a persona may read the user's mails (slynxmail): No access, Newest 100, Newest 200 */
         form_row(f, _("Mail"), e->mail);
         form_text(f, N_("From slynxmail, only to read. Web is off for it then."));
+        e->news = sx_check_new(win, _("Read slynxnews"), 0);
+        sx_widget_on_change(e->news, touched, e);
+        form_row(f, _("News"), e->news);
     }
 
     section(e, F_PICTURES, 0);

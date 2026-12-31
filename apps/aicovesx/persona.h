@@ -34,6 +34,7 @@ typedef struct {
                                      * another machine's), "" as in slynxsys → AI → Defaults */
     char voice_server[160];         /* voice-server: the same for its voice */
     char files[8];                  /* files: read | write: what it may do with this machine's files ("" nothing) */
+    int news;                       /* slynxnews: read: it may search the collected news and open their links */
     int mail;                       /* mail: how many of the newest mails it may read (slynxmail's), 0 none */
     char machines[512];             /* machines: the ones it may reach ("here, box, server": here = this one,
                                      * the rest Hosts in ~/.ssh/config), "" none */

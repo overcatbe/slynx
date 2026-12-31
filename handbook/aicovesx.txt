@@ -78,6 +78,7 @@ An AI persona has no access to files, machines or mails until the user allows it
 
 set: Files | no access; own folder only (read own folder & chats, write knowledge & notes); read; read, and write after a question each time | no access
 set: Mail | No access, Newest 100, Newest 200 | No access
+set: News | Read slynxnews: the news collected by slynxnews | off
 set: Machines | this machine, hosts from ~/.ssh/config | none
 set: May | Look only; Look, and commands after your yes: each one is confirmed | Look only
 
@@ -88,6 +89,10 @@ The question before a write or a command shows all of it & starts on No. Command
 Once an AI persona has read files or a machine in a chat, it asks before it opens an address it made up itself: the address could carry the text to the internet. Addresses from the user, from searches & pages open without a question. A job doesn't open such an address.
 
 Mail gives read access to the newest mails of all mailboxes in [slynxmail > doc:slynxmail], without Sent, Drafts, Junk, Trash. It works in chats & in jobs, slynxmail doesn't have to be open. Mails can't be sent, changed or deleted, they stay unread. Links are passed on only as the name of the site. Web/links is off for this AI persona: a mail could otherwise make it send something to the internet.
+
+Read slynxnews lets the persona search the news slynxnews has collected on this computer, by words, category & days, in chats & in jobs. It opens the links of these entries & links from the user, no others: not those inside an article, none it made up. Web/links can stay off. This also counts for a persona with access to mails: it opens these links, but never searches the web.
+
+Without a search server (SearXNG) there is no web search: Web/links then opens only links from the user.
 
 == Jobs
 
